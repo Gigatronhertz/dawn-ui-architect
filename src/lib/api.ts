@@ -107,7 +107,12 @@ export type PublicPlanResponse = {
   phoneRequired?:   boolean;
   /** Present when Karije is booking this friend trip: its price and pay-by date. */
   managed?:         { price: number; payBy: string | null } | null;
-  participants:     { name: string | null; paid: boolean; createdAt: number }[];
+  participants:     { name: string | null; paid: boolean; confirmed?: boolean; createdAt: number }[];
+  /** Places confirmed by a payment (in full, or a first instalment). */
+  confirmedCount?:  number;
+  /** True when joining only reserves a place until the first payment. */
+  reservesPlaces?:  boolean;
+  reservationDays?: number;
   /** Present only on curated trips — the Karije-run ones. */
   curated: {
     experienceId: string;
@@ -157,6 +162,7 @@ export type SquadResponse = {
 export type ParticipantsResponse = {
   count:          number;
   paidCount:      number;
+  confirmedCount?: number;
   totalCollected: number;
   names:          string[];
 };
@@ -469,6 +475,11 @@ export type AgencySquadMember = {
   /** Running total actually received — only populated for installment payers. */
   paidAmount: number | null;
   nextDueAt: number | null;
+  /** How many payments this traveller has made. */
+  paymentsMade?: number;
+  /** confirmed: paid something · reserved: joined, not paid yet · released: never paid in time. */
+  status?: "confirmed" | "reserved" | "released";
+  reservedUntil?: number | null;
 };
 
 /** One trip's money position — returned by both /api/pro/money and the admin equivalent. */
@@ -514,7 +525,7 @@ export type AgencyTripDetail = {
     collected: number; dueToOrganiser: number;
     paidOut: number; outstanding: number;
   } | null;
-  summary: { joined: number; paid: number; pending: number; collected: number };
+  summary: { joined: number; paid: number; pending: number; collected: number; confirmed?: number; reserved?: number; released?: number };
 };
 
 /** A trip an agency has chosen to list in the Karije catalog. */
@@ -672,7 +683,7 @@ export const api = {
     tripId: string,
     opts: { name?: string; email?: string; waNumber?: string; remindMe?: boolean } = {},
   ) =>
-    post<{ ok: boolean; count: number; participantId: string }>(
+    post<{ ok: boolean; count: number; participantId: string; reservedUntil?: number | null }>(
       `/api/public/plan/${tripId}/join`,
       {
         name:     opts.name     || null,
@@ -692,6 +703,7 @@ export const api = {
       paymentPlan: "full" | "installment"; installmentMonths: number | null;
       paidAmount: number | null; remaining: number | null; nextDueAt: number | null;
       autopay?: boolean; autopayCard?: string | null; autopayStopped?: boolean;
+      confirmed?: boolean; released?: boolean; reservedUntil?: number | null;
     }>(
       `/api/public/plan/${tripId}/participant/${participantId}`
     ),

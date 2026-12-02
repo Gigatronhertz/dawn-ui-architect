@@ -118,6 +118,14 @@ services:
       - key: KARIJE_SELLER_PHONE
         sync: false
 
+      # ── Payment alerts and reservations ───────────────────────────────────
+      # Karije's own "payment received" alerts (agencies get theirs at their
+      # account email), and how long an unpaid place stays reserved.
+      - key: ADMIN_NOTIFY_EMAIL
+        sync: false
+      - key: RESERVATION_DAYS
+        value: "7"
+
       # ── Scrapers ───────────────────────────────────────────────────────────
       - key: GOOGLE_API_KEY
         sync: false

@@ -27,6 +27,11 @@ function parseLocalDate(s: string): Date {
   return new Date(y, m - 1, d, 12, 0, 0);
 }
 
+/** "10 December 2026" from unix seconds. */
+function fmtUnixDate(t: number): string {
+  return new Date(t * 1000).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" });
+}
+
 function fmtDate(s: string): string {
   return parseLocalDate(s).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" });
 }
@@ -592,7 +597,10 @@ function JoinSection({
   perPerson, squadSize, groupMin, paymentsEnabled, justPaid, selectedDate,
   installmentsEnabled, installmentMinMonths, installmentMaxMonths, installmentMinAmount,
   paymentProvider, payFor, autoPay, phoneRequired,
+  reservesPlaces, initialConfirmedCount,
 }: {
+  /** Joining reserves a place until the first payment confirms it. */
+  reservesPlaces: boolean; initialConfirmedCount: number;
   paymentProvider: 'pandascrow' | 'paystack';
   /** Escrow trips need a phone number from everyone who joins. */
   phoneRequired: boolean;
@@ -608,6 +616,9 @@ function JoinSection({
   const storageKey = `msgo_pid_${tripId}`;
   const [count, setCount]             = useState(initialCount);
   const [paidCount, setPaidCount]     = useState(initialPaidCount);
+  const [confirmedCount, setConfirmed] = useState(initialConfirmedCount);
+  // This traveller's own place: confirmed by a payment, or reserved until a date.
+  const [mine, setMine] = useState<{ confirmed: boolean; released: boolean; reservedUntil: number | null } | null>(null);
   const [totalCollected, setTotal]    = useState(initialTotalCollected);
   const [names, setNames]             = useState<(string | null)[]>(initialNames);
   const [participantId, setPid]       = useState<string | null>(() => {
@@ -629,6 +640,7 @@ function JoinSection({
           const data = await api.getParticipants(tripId);
           setCount(data.count);
           setPaidCount(data.paidCount);
+          if (data.confirmedCount != null) setConfirmed(data.confirmedCount);
           setTotal(data.totalCollected);
           setNames(data.names);
         } catch { /* swallow */ }
@@ -638,6 +650,24 @@ function JoinSection({
     poll();
     return () => { if (pollRef.current) clearTimeout(pollRef.current); };
   }, [tripId]);
+
+  // Where this traveller's own place stands, on trips where it has to be paid for.
+  useEffect(() => {
+    if (!participantId || !reservesPlaces) { setMine(null); return; }
+    let live = true;
+    api.getMyPaymentStatus(tripId, participantId)
+      .then((s) => { if (live) setMine({ confirmed: !!s.confirmed || s.paid, released: !!s.released, reservedUntil: s.reservedUntil ?? null }); })
+      .catch(() => { /* the payment section surfaces problems */ });
+    return () => { live = false; };
+  }, [tripId, participantId, reservesPlaces, justPaid]);
+
+  /** Start again after a lapsed reservation. */
+  function joinAgain() {
+    try { localStorage.removeItem(storageKey); } catch { /* private mode */ }
+    setPid(null);
+    setMine(null);
+    setJoinState("name-input");
+  }
 
   /**
    * Claim a spot. `remindMe` is the "I'm in, not paying yet" path — we keep the
@@ -650,7 +680,7 @@ function JoinSection({
     setJoinState("loading");
     setError("");
     try {
-      const { count: newCount, participantId: pid } = await api.joinPlan(tripId, {
+      const { count: newCount, participantId: pid, reservedUntil } = await api.joinPlan(tripId, {
         name:     nameInput.trim()  || undefined,
         email:    emailInput.trim() || undefined,
         waNumber: phone || undefined,
@@ -660,6 +690,7 @@ function JoinSection({
       if (nameInput.trim()) setNames(prev => [...prev, nameInput.trim()]);
       localStorage.setItem(storageKey, pid);
       setPid(pid);
+      if (reservesPlaces) setMine({ confirmed: false, released: false, reservedUntil: reservedUntil ?? null });
       setJoinState(remindMe ? "reminding" : "joined");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -668,6 +699,8 @@ function JoinSection({
   }
 
   const displayNames    = names.filter(Boolean) as string[];
+  // Only paid places count towards the minimum on a trip that takes payment.
+  const headcount       = reservesPlaces ? confirmedCount : count;
   const target          = squadSize ? perPerson * squadSize : 0;
   const progressPct     = target > 0 ? Math.min(100, (totalCollected / target) * 100) : 0;
   const allPaid         = squadSize && squadSize > 0 && paidCount >= squadSize;
@@ -683,8 +716,8 @@ function JoinSection({
         </div>
       )}
 
-      {/* Payment progress bar */}
-      {paidCount > 0 && !allPaid && (
+      {/* Payment progress bar — instalments count towards it too */}
+      {(paidCount > 0 || totalCollected > 0) && !allPaid && (
         <div className="mb-5 pb-5 border-b border-border">
           <div className="flex items-center justify-between text-sm mb-2">
             <span className="font-medium">{fmtNGN(totalCollected)} collected</span>
@@ -705,8 +738,17 @@ function JoinSection({
       <div className="text-center mb-4">
         <div className="text-5xl mb-2">🙌</div>
         <div className="font-display text-2xl font-semibold">
-          {count === 0 ? "Be the first in!" : `${count} ${count === 1 ? "person" : "people"} already in`}
+          {count === 0
+            ? "Be the first in!"
+            : reservesPlaces
+              ? `${confirmedCount} confirmed`
+              : `${count} ${count === 1 ? "person" : "people"} already in`}
         </div>
+        {reservesPlaces && count > confirmedCount && (
+          <p className="text-xs text-muted-foreground mt-0.5">
+            + {count - confirmedCount} holding a place until they pay
+          </p>
+        )}
         {displayNames.length > 0 && (
           <p className="text-sm text-muted-foreground mt-1">
             {displayNames.slice(0, 6).join(", ")}
@@ -718,13 +760,13 @@ function JoinSection({
             happening, and gives them a reason to chase each other. */}
         {groupMin !== null && groupMin > 0 && (
           <div className="mt-3">
-            {count >= groupMin ? (
+            {headcount >= groupMin ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-google-green bg-google-green/10 ring-1 ring-google-green/20 px-3 py-1">
                 <Check className="w-3.5 h-3.5" /> Minimum reached — this trip is running
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground bg-secondary/60 ring-hairline px-3 py-1">
-                {groupMin - count} more {groupMin - count === 1 ? "person" : "people"} needed for this trip to run
+                {groupMin - headcount} more {groupMin - headcount === 1 ? "person" : "people"} needed for this trip to run
               </span>
             )}
           </div>
@@ -732,11 +774,29 @@ function JoinSection({
       </div>
 
       {/* Join + pay */}
-      {(joinState === "joined" || participantId) ? (
+      {participantId && mine?.released ? (
+        <div className="rounded-2xl bg-secondary/60 ring-hairline px-4 py-4 text-center space-y-2">
+          <div className="font-semibold text-sm">Your reservation expired</div>
+          <p className="text-sm text-muted-foreground">Places on this trip are only held for a few days until the first payment. Join again to get a new place.</p>
+          <button onClick={joinAgain} className="w-full rounded-lg bg-gradient-primary text-primary-foreground py-3 text-sm font-semibold">Join again</button>
+        </div>
+      ) : (joinState === "joined" || participantId) ? (
         <div className="space-y-3">
-          <div className="rounded-2xl bg-google-green/10 ring-1 ring-google-green/20 px-4 py-3 text-center">
-            <div className="flex items-center justify-center gap-1.5 text-google-green font-semibold text-sm"><Check className="w-4 h-4" /> You're in the squad!</div>
-          </div>
+          {reservesPlaces && mine && !mine.confirmed ? (
+            <div className="rounded-2xl bg-signal/15 ring-1 ring-signal/40 px-4 py-3 text-center">
+              <div className="font-semibold text-sm">Your place is reserved</div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Pay {installmentsEnabled ? "in full or your first instalment" : "your share"}
+                {mine.reservedUntil ? ` by ${fmtUnixDate(mine.reservedUntil)}` : ""} to confirm it. Unpaid places are released.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-google-green/10 ring-1 ring-google-green/20 px-4 py-3 text-center">
+              <div className="flex items-center justify-center gap-1.5 text-google-green font-semibold text-sm">
+                <Check className="w-4 h-4" /> {reservesPlaces ? "Your place is confirmed" : "You're in the squad!"}
+              </div>
+            </div>
+          )}
           {paymentProvider === "pandascrow" ? (
             paymentsEnabled ? (
               <EscrowPay tripId={tripId} participantId={participantId!} perPerson={perPerson} autoStart={autoPay} />
@@ -762,7 +822,9 @@ function JoinSection({
           <div className="text-2xl">👍</div>
           <div className="font-semibold text-sm">You're on the list</div>
           <p className="text-sm text-muted-foreground">
-            We'll message you a reminder before the squad locks it in. Pay whenever you're ready.
+            {reservesPlaces && mine?.reservedUntil
+              ? `Your place is reserved until ${fmtUnixDate(mine.reservedUntil)}. We'll remind you — pay by then to keep it.`
+              : "We'll message you a reminder before the squad locks it in. Pay whenever you're ready."}
           </p>
           <button
             onClick={() => setJoinState("joined")}
@@ -1225,6 +1287,8 @@ export default function PlanView() {
                 payFor={searchParams.get("p")}
                 autoPay={searchParams.get("pay") === "1"}
                 phoneRequired={!!data.phoneRequired}
+                reservesPlaces={!!data.reservesPlaces}
+                initialConfirmedCount={data.confirmedCount ?? data.paidCount}
               />
             )}
 

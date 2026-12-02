@@ -131,6 +131,49 @@ router.get('/revenue', requireAdmin, async (req, res) => {
   }
 });
 
+// ── Payments feed ──────────────────────────────────────────────────────────────
+// Every payment Karije has recorded, newest first: who paid, how much, for
+// which trip and whose trip it is, and what it was (in full / instalment k of n).
+router.get('/payments', requireAdmin, async (req, res) => {
+  try {
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200));
+    const rows = await db.rawAll(
+      `SELECT pp.id, pp.amount, pp.reference, pp.created_at, pp.trip_id, pp.participant_id,
+              p.name, p.email, p.payment_plan, p.installment_months, p.paid,
+              (SELECT COUNT(*) FROM participant_payments x WHERE x.participant_id = pp.participant_id AND x.rowid <= pp.rowid) AS seq,
+              t.title, t.destination, t.agent_id, t.collection_tier, t.plan, a.agency_name
+         FROM participant_payments pp
+         LEFT JOIN participants p ON p.id = pp.participant_id
+         LEFT JOIN trips t ON t.id = pp.trip_id
+         LEFT JOIN agents a ON a.id = t.agent_id
+        ORDER BY pp.created_at DESC, pp.rowid DESC
+        LIMIT ?`, [limit]);
+    const totals = await db.raw(
+      `SELECT COALESCE(SUM(CASE WHEN created_at >= unixepoch('now', 'start of day') THEN amount END), 0) AS today,
+              COALESCE(SUM(CASE WHEN created_at >= unixepoch('now', 'start of month') THEN amount END), 0) AS month,
+              COALESCE(SUM(amount), 0) AS all_time
+         FROM participant_payments`);
+    res.json({
+      totals: { today: Number(totals?.today || 0), month: Number(totals?.month || 0), allTime: Number(totals?.all_time || 0) },
+      payments: rows.map((r) => {
+        let plan = null; try { plan = r.plan ? JSON.parse(r.plan) : null; } catch (_) { /* bad JSON */ }
+        return {
+          id: r.id, amount: Number(r.amount), reference: r.reference, at: Number(r.created_at),
+          tripId: r.trip_id, tripName: r.title || plan?.curated?.name || r.destination || 'Trip',
+          seller: r.agent_id ? (r.agency_name || 'Agency') : r.collection_tier === 'managed' ? 'Karije books it' : 'Karije',
+          traveller: { name: r.name || null, email: r.email || null },
+          what: r.payment_plan === 'installment'
+            ? `Instalment ${Number(r.seq)}${r.installment_months ? ` of ${Number(r.installment_months)}` : ''}`
+            : 'Full payment',
+        };
+      }),
+    });
+  } catch (err) {
+    console.error('[admin] payments feed failed:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── "Karije books it" requests ─────────────────────────────────────────────────
 // Friend trips whose organiser asked Karije to book and sell the trip. Admin
 // quotes a price per person (Karije's margin included) and a pay-by date; the

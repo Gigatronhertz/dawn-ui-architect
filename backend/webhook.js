@@ -28,6 +28,8 @@ router.get('/pay/:participantId', async (req, res) => {
 
     // Never send someone to pay for something they've already paid for.
     if (participant.paid) return res.redirect(`${planUrl}?paid=1`);
+    // A lapsed reservation: the plan page explains and lets them join again.
+    if (participant.released_at) return res.redirect(planUrl);
 
     // With escrow, paying means a bank account shown on the plan page, not a
     // checkout to redirect to — open the plan with the pay panel up.
@@ -97,13 +99,20 @@ async function processPayment(reference) {
     // Idempotency lives on the reference now, not a boolean — a participant
     // on an installment plan legitimately pays more than once, each under a
     // fresh reference, so "already paid" can no longer be the only guard.
-    const { credited, paid } = await db.participants.recordPayment({
+    const { credited, paid, paidTotal } = await db.participants.recordPayment({
       id:       participant.id,
       tripId:   participant.trip_id,
       amount:   result.amountNGN,
       reference,
     });
     if (!credited) return false; // this reference was already recorded
+
+    // Tell the agency (and Karije) straight away. Non-blocking, and only on
+    // the first recording of this reference, so never twice.
+    require('./services/paymentAlerts').paymentReceived({
+      participant: { ...participant, ...(await db.participants.getById(participant.id)) },
+      amount: result.amountNGN, paid, paidTotal,
+    });
 
     // Auto-pay: keep the card from this instalment, only if the traveller
     // opted in and Paystack marked the card reusable.

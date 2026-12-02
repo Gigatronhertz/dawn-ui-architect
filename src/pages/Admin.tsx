@@ -25,7 +25,7 @@ import {
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
-type Tab = "experiences" | "nightlife" | "events" | "attractions" | "money" | "agents" | "revenue" | "payments" | "risk" | "bookings";
+type Tab = "experiences" | "nightlife" | "events" | "attractions" | "money" | "agents" | "revenue" | "payments" | "risk" | "bookings" | "received";
 
 type MoneyTrip = {
   tripId: string; name: string; destination: string | null; tripDate: string | null;
@@ -1232,6 +1232,78 @@ function RevenueCard({ title, children, right }: { title: string; children: Reac
       </div>
       {children}
     </section>
+  );
+}
+
+// ── Payments received ────────────────────────────────────────────────────────
+
+type ReceivedPayment = {
+  id: string; amount: number; reference: string; at: number;
+  tripId: string; tripName: string; seller: string;
+  traveller: { name: string | null; email: string | null }; what: string;
+};
+
+/** Every payment as it lands — recorded automatically from Paystack. */
+function ReceivedSection({ adminKey }: { adminKey: string }) {
+  const [data, setData] = useState<{ totals: { today: number; month: number; allTime: number }; payments: ReceivedPayment[] } | null>(null);
+  const [err, setErr]   = useState("");
+  const [q, setQ]       = useState("");
+
+  const load = useCallback(() => {
+    apiFetch<{ totals: { today: number; month: number; allTime: number }; payments: ReceivedPayment[] }>("/admin/payments", adminKey)
+      .then(setData).catch(e => setErr(e.message));
+  }, [adminKey]);
+  useEffect(() => {
+    load();
+    const id = setInterval(load, 30_000); // new payments appear without a refresh
+    return () => clearInterval(id);
+  }, [load]);
+
+  if (!data) return <div className="mx-auto max-w-6xl px-6 py-8 text-sm text-gray-400">{err || "Loading…"}</div>;
+  const needle = q.trim().toLowerCase();
+  const rows = needle
+    ? data.payments.filter(p => [p.tripName, p.seller, p.traveller.name, p.traveller.email, p.reference].some(v => (v || "").toLowerCase().includes(needle)))
+    : data.payments;
+  const th = "text-left text-[11px] uppercase tracking-wide text-gray-500 font-medium px-4 py-2";
+  const td = "px-4 py-2.5 text-sm text-gray-800 align-top";
+
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-8 space-y-5">
+      <div className="grid grid-cols-3 gap-3">
+        {[{ label: "Today", v: data.totals.today }, { label: "This month", v: data.totals.month }, { label: "All time", v: data.totals.allTime }].map(t => (
+          <div key={t.label} className="bg-white border border-gray-200 rounded-xl p-4">
+            <div className="text-xs text-gray-500">{t.label}</div>
+            <div className="text-xl font-semibold text-gray-900 tabular-nums">{naira(t.v)}</div>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-gray-600">Recorded automatically when Paystack confirms a payment. Settlements to your bank are net of Paystack's fees.</p>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search trip, traveller, reference"
+          className="text-sm border border-gray-300 rounded-lg px-3 py-2 w-64 shrink-0" />
+      </div>
+      {err && <div className="text-sm text-red-600">{err}</div>}
+      <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+        <table className="w-full min-w-[760px]">
+          <thead className="border-b border-gray-200">
+            <tr><th className={th}>When</th><th className={th}>Traveller</th><th className={th}>Trip</th><th className={th}>What</th><th className={`${th} text-right`}>Amount</th><th className={th}>Reference</th></tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && <tr><td className={`${td} text-gray-500`} colSpan={6}>No payments yet.</td></tr>}
+            {rows.map(p => (
+              <tr key={p.id} className="border-t border-gray-100">
+                <td className={`${td} whitespace-nowrap text-gray-600`}>{new Date(p.at * 1000).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                <td className={td}><div>{p.traveller.name || "—"}</div><div className="text-xs text-gray-500">{p.traveller.email}</div></td>
+                <td className={td}><a href={`/plan/${p.tripId}`} target="_blank" rel="noreferrer" className="underline">{p.tripName}</a><div className="text-xs text-gray-500">{p.seller}</div></td>
+                <td className={td}>{p.what}</td>
+                <td className={`${td} text-right tabular-nums font-medium`}>{naira(p.amount)}</td>
+                <td className={`${td} font-mono text-[11px] text-gray-500`}>{p.reference}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
@@ -2591,9 +2663,10 @@ export default function Admin() {
     { id: "money",       label: "Money",       hint: "Collected, owed, and paid out" },
     { id: "attractions", label: "Attractions", hint: "Prices the planner quotes" },
     { id: "agents",      label: "Agencies",    hint: "Create logins, verify KYC documents" },
+    { id: "received",    label: "Payments",    hint: "Every payment as it lands" },
     { id: "bookings",    label: "Bookings",    hint: "Friend trips asking Karije to book them" },
     { id: "risk",        label: "Risk",        hint: "Flags to review under the AML risk policy" },
-    { id: "payments",    label: "Payments check", hint: "Test Pandascrow in the sandbox" },
+    { id: "payments",    label: "Pandascrow check", hint: "Test Pandascrow in the sandbox" },
   ];
 
   return (
@@ -2631,6 +2704,7 @@ export default function Admin() {
       {tab === "payments"    && <PaymentsCheckSection adminKey={adminKey} />}
       {tab === "risk"        && <RiskSection adminKey={adminKey} />}
       {tab === "bookings"    && <BookingsSection adminKey={adminKey} />}
+      {tab === "received"    && <ReceivedSection adminKey={adminKey} />}
       {tab === "money"       && <MoneySection       adminKey={adminKey} />}
       {tab === "attractions" && <AttractionsSection adminKey={adminKey} />}
       {tab === "agents"      && <AgentsSection      adminKey={adminKey} />}

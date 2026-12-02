@@ -88,9 +88,14 @@ function TravellerRow({ m, perPerson, onRemind, sending }: {
       <div className="min-w-0 space-y-1.5">
         <div className="flex items-center gap-2.5 flex-wrap">
           <span className="font-jost text-sm font-medium">{m.name || "Unnamed traveller"}</span>
-          <span className={`inline-flex items-center gap-1.5 text-[10px] font-jost font-medium tracking-wider uppercase ${m.paid ? "text-foreground" : "text-muted-foreground"}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${m.paid ? "bg-primary" : "bg-muted-foreground/50"}`} />
-            {m.paid ? "Paid" : "Pending"}
+          <span className={`inline-flex items-center gap-1.5 text-[10px] font-jost font-medium tracking-wider uppercase ${m.paid || m.status === "confirmed" ? "text-foreground" : "text-muted-foreground"}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${m.paid ? "bg-primary" : m.status === "confirmed" ? "bg-signal" : "bg-muted-foreground/50"}`} />
+            {m.paid
+              ? "Paid in full"
+              : m.status === "confirmed" ? "Confirmed · paying"
+              : m.status === "released" ? "Released · never paid"
+              : m.status === "reserved" && m.reservedUntil ? `Reserved until ${fmtDate(m.reservedUntil)}`
+              : "Pending"}
           </span>
           {m.paymentPlan === "installment" && (
             <span className="inline-flex items-center gap-1 text-[10px] font-jost font-medium border border-primary/30 bg-primary/10 text-foreground px-2 py-0.5">
@@ -130,7 +135,7 @@ function TravellerRow({ m, perPerson, onRemind, sending }: {
           </>
         ) : (
           <>
-            {m.paymentPlan === "installment" ? (
+            {m.paymentPlan === "installment" || (m.paidAmount ?? 0) > 0 ? (
               <div className="text-sm font-medium tabular-nums">
                 {fmtNGN(m.paidAmount ?? 0)} <span className="text-muted-foreground font-normal">/ {fmtNGN(m.amount ?? perPerson)}</span>
               </div>
@@ -148,7 +153,7 @@ function TravellerRow({ m, perPerson, onRemind, sending }: {
 
       {/* Act */}
       <div className="md:text-right">
-        {!m.paid && (
+        {!m.paid && m.status !== "released" && (
           <button
             onClick={onRemind}
             disabled={sending}
@@ -309,7 +314,8 @@ export default function ProTripDetail() {
 
   const squad   = data?.squad ?? [];
   const paid    = useMemo(() => squad.filter(s => s.paid),  [squad]);
-  const pending = useMemo(() => squad.filter(s => !s.paid), [squad]);
+  // Released reservations (never paid in time) aren't anyone to chase.
+  const pending = useMemo(() => squad.filter(s => !s.paid && s.status !== "released"), [squad]);
   const shown   = tab === "paid" ? paid : tab === "pending" ? pending : squad;
 
   async function remind(participantIds?: string[]) {
@@ -653,8 +659,9 @@ export default function ProTripDetail() {
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4 mb-6">
           {[
             { label: "Link views",  value: String(trip.viewCount) },
-            { label: "Joined",      value: String(summary.joined) },
-            { label: "Paid",        value: `${summary.paid} of ${summary.joined}` },
+            // Confirmed = paid in full or a first instalment; reserved = joined, not paid yet.
+            { label: "Confirmed",   value: `${summary.confirmed ?? summary.paid} of ${summary.joined}` },
+            { label: "Reserved",    value: String(summary.reserved ?? Math.max(0, summary.joined - summary.paid)) },
             { label: "Collected",   value: fmtNGN(summary.collected) },
             { label: "Due to you",  value: fmtNGN(money?.dueToOrganiser ?? summary.collected) },
           ].map(s => (

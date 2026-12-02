@@ -519,6 +519,9 @@ const MIGRATIONS = [
   `ALTER TABLE participants ADD COLUMN autopay_failures        INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE participants ADD COLUMN autopay_last_attempt_at INTEGER`,
   `ALTER TABLE participants ADD COLUMN autopay_notice_for      INTEGER`,
+  // A place on a trip that takes payment is reserved until the traveller's
+  // first payment; unpaid reservations are released (services/reservations.js).
+  `ALTER TABLE participants ADD COLUMN released_at INTEGER`,
   `CREATE TABLE IF NOT EXISTS risk_reviews (
     flag_id     TEXT PRIMARY KEY,
     status      TEXT NOT NULL,
@@ -1164,9 +1167,9 @@ async function getUser(id) {
 async function getUserPlans(userId) {
   const res = await client.execute({
     sql: `SELECT t.id, t.origin, t.destination, t.days, t.squad_size, t.status, t.plan, t.created_at,
-          (SELECT COUNT(*)                          FROM participants p WHERE p.trip_id = t.id             ) AS participant_count,
-          (SELECT COUNT(*)                          FROM participants p WHERE p.trip_id = t.id AND p.paid=1) AS paid_count,
-          (SELECT COALESCE(SUM(p.amount),0)         FROM participants p WHERE p.trip_id = t.id AND p.paid=1) AS total_collected
+          (SELECT COUNT(*)                FROM participants p WHERE p.trip_id = t.id AND p.released_at IS NULL) AS participant_count,
+          (SELECT COUNT(*)                FROM participants p WHERE p.trip_id = t.id AND p.paid=1)              AS paid_count,
+          (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.trip_id = t.id)              AS total_collected
           FROM trips t WHERE t.user_id = ? ORDER BY t.created_at DESC`,
     args: [userId],
   });
@@ -1202,7 +1205,13 @@ async function insertParticipant({ id, trip_id, name, email, wa_number, wants_re
 
 async function getParticipants(tripId) {
   const res = await client.execute({
-    sql: 'SELECT id, name, paid, amount, created_at FROM participants WHERE trip_id = ? ORDER BY created_at ASC',
+    // Released reservations are left out; has_paid marks a confirmed place
+    // (any payment at all — full, or a first instalment).
+    sql: `SELECT p.id, p.name, p.paid, p.amount, p.created_at,
+                 EXISTS (SELECT 1 FROM participant_payments pp WHERE pp.participant_id = p.id) AS has_paid
+            FROM participants p
+           WHERE p.trip_id = ? AND p.released_at IS NULL
+           ORDER BY p.created_at ASC`,
     args: [tripId],
   });
   return res.rows;
@@ -1256,12 +1265,20 @@ async function markParticipantPaidById(id) {
 /** Returns { paidCount, totalCollected } for a trip's participants. */
 async function getParticipantStats(tripId) {
   const res = await client.execute({
-    sql: `SELECT COUNT(*) AS paid_count, COALESCE(SUM(amount), 0) AS total_collected
-          FROM participants WHERE trip_id = ? AND paid = 1`,
-    args: [tripId],
+    // Collected counts every payment received, instalments included.
+    sql: `SELECT
+            (SELECT COUNT(*) FROM participants WHERE trip_id = ? AND paid = 1 AND released_at IS NULL) AS paid_count,
+            (SELECT COUNT(*) FROM participants p WHERE p.trip_id = ? AND p.released_at IS NULL
+               AND EXISTS (SELECT 1 FROM participant_payments pp WHERE pp.participant_id = p.id))   AS confirmed_count,
+            (SELECT COALESCE(SUM(amount), 0) FROM participant_payments WHERE trip_id = ?)          AS total_collected`,
+    args: [tripId, tripId, tripId],
   });
   const row = res.rows[0];
-  return { paidCount: Number(row?.paid_count ?? 0), totalCollected: Number(row?.total_collected ?? 0) };
+  return {
+    paidCount:      Number(row?.paid_count ?? 0),
+    confirmedCount: Number(row?.confirmed_count ?? 0),
+    totalCollected: Number(row?.total_collected ?? 0),
+  };
 }
 
 // ── Installment payments ───────────────────────────────────────────────────
@@ -1323,6 +1340,8 @@ async function recordParticipantPayment({ id, tripId, amount, reference }) {
     args: [randomUUID(), id, tripId, amount, reference],
   });
   if (!insert.rowsAffected) return { credited: false, paid: false, paidTotal: null };
+  // Paying always secures the place, even if the reservation had lapsed.
+  await client.execute({ sql: 'UPDATE participants SET released_at = NULL WHERE id = ? AND released_at IS NOT NULL', args: [id] });
 
   const participant = await getParticipantById(id);
   const paidTotal    = await getParticipantPaidTotal(id);

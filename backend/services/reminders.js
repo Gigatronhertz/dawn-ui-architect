@@ -85,6 +85,7 @@ async function findDue(now = Math.floor(Date.now() / 1000)) {
        FROM participants p
        JOIN trips t ON t.id = p.trip_id
       WHERE p.paid = 0
+        AND p.released_at IS NULL
         AND p.reminders_sent < ?
         AND t.status IN ('curated', 'custom', 'awaiting_group')`,
     [STEPS.length]
@@ -191,7 +192,7 @@ const MANUAL_COOLDOWN = 60 * 60;   // one hour, in seconds
  */
 async function remindNow(participantId) {
   const row = await db.raw(
-    `SELECT p.id, p.trip_id, p.name, p.email, p.wa_number, p.paid,
+    `SELECT p.id, p.trip_id, p.name, p.email, p.wa_number, p.paid, p.released_at,
             p.reminders_sent, p.last_reminded_at, p.created_at,
             t.plan, t.selected_date, t.status, t.agent_id, t.intake_json, t.collection_tier
        FROM participants p
@@ -202,6 +203,7 @@ async function remindNow(participantId) {
 
   if (!row)      return { ok: false, reason: 'not_found' };
   if (row.paid)  return { ok: false, reason: 'already_paid' };
+  if (row.released_at) return { ok: false, reason: 'reservation_released' };
   if (!remindersOn(row)) return { ok: false, reason: 'reminders_off' };
 
   const last = Number(row.last_reminded_at || 0);

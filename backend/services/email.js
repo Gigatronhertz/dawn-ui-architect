@@ -30,7 +30,7 @@ function unescapeHtml(v) {
     ? v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
     : v;
 }
-const TEXT_FIELDS = ['name', 'tripName', 'destination', 'origin', 'agencyName', 'card', 'note', 'dueDate', 'payBy'];
+const TEXT_FIELDS = ['name', 'tripName', 'destination', 'origin', 'agencyName', 'card', 'note', 'dueDate', 'payBy', 'detail'];
 function escapeArgs(opts) {
   if (!opts || typeof opts !== 'object') return opts;
   const out = { ...opts };
@@ -380,6 +380,29 @@ async function sendSubscriptionPaymentFailedEmail({ to, agencyName, attempts, su
   });
 }
 
+/**
+ * A payment just landed — to the agency running the trip and to Karije.
+ * `detail` says what it was ("Paid in full", "Instalment 2 of 6"…).
+ */
+async function sendPaymentAlertEmail({ to, name, tripName, amount, detail, collected, link }) {
+  const resend = getResend();
+  if (!resend || !to) return;
+  await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `${name || 'A traveller'} paid ${fmtNGN(amount)} for ${tripName}`,
+    html: shell({
+      heading: `${fmtNGN(amount)} received`,
+      body: `<p style="margin:0 0 12px;"><strong style="color:#22321f;">${name || 'A traveller'}</strong> paid
+             <strong style="color:#22321f;">${fmtNGN(amount)}</strong> for <strong style="color:#22321f;">${tripName}</strong>.</p>
+             <p style="margin:0 0 12px;">${detail}</p>
+             <p style="margin:0;">Collected for this trip so far: <strong style="color:#22321f;">${fmtNGN(collected)}</strong></p>`,
+      ctaLabel: 'See the trip',
+      ctaUrl: link,
+    }),
+  });
+}
+
 /** Three days before an instalment auto-pay charge — no charge without notice. */
 async function sendAutopayNoticeEmail({ to, name, tripName, amount, card, dueDate, link }) {
   const resend = getResend();
@@ -421,6 +444,7 @@ async function sendManagedQuoteEmail({ to, name, tripName, price, payBy, note, l
 }
 
 module.exports = {
+  sendPaymentAlertEmail: safe(sendPaymentAlertEmail),
   sendAutopayNoticeEmail: safe(sendAutopayNoticeEmail),
   sendManagedQuoteEmail: safe(sendManagedQuoteEmail),
   sendPlanReadyEmail: safe(sendPlanReadyEmail),

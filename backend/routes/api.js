@@ -18,6 +18,7 @@ const { normalisePhone }     = require('../services/phone');
 const ownership              = require('../services/ownership');
 const { limit }              = require('../services/rateLimit');
 const risk                   = require('../services/risk');
+const reservations           = require('../services/reservations');
 // Crediting a payment lives with the webhook that normally does it; the
 // payment-status endpoint reuses it so a payer is never stranded waiting.
 const { processPayment }     = require('../webhook');
@@ -460,8 +461,13 @@ router.get('/public/plan/:tripId', async (req, res) => {
     selectedDate:     trip.selected_date || null,
     participantCount: participants.length,
     paidCount:        stats.paidCount,
+    // On a trip that takes payment, a place is only confirmed by a payment
+    // (in full, or a first instalment); until then it's reserved.
+    confirmedCount:   stats.confirmedCount,
+    reservesPlaces:   reservations.reservesPlaces(trip),
+    reservationDays:  reservations.reservationDays(),
     totalCollected:   stats.totalCollected,
-    participants:     participants.map(p => ({ name: p.name, paid: !!p.paid, createdAt: p.created_at })),
+    participants:     participants.map(p => ({ name: p.name, paid: !!p.paid, confirmed: !!p.has_paid, createdAt: p.created_at })),
     // Karije collects only for trips it sells: agency and Karije trips, and
     // friend trips Karije is booking. Pandascrow, once on, replaces Paystack.
     paymentsEnabled:  collection.collects(trip) && (pandascrow.available() || paystack.available()),
@@ -518,8 +524,13 @@ router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs
     wants_reminders: !!remindMe,
   });
   const participants = await db.participants.get(trip.id);
+  const reserved = reservations.reservesPlaces(trip);
 
-  return res.json({ ok: true, count: participants.length, participantId });
+  return res.json({
+    ok: true, count: participants.length, participantId,
+    // Pay (or pay a first instalment) by this time to keep the place.
+    reservedUntil: reserved ? reservations.reservedUntil(Math.floor(Date.now() / 1000)) : null,
+  });
 });
 
 // POST /api/public/plan/:tripId/subscribe
@@ -620,7 +631,7 @@ router.get('/public/plan/:tripId/participant/:participantId', async (req, res) =
   try {
     const rows = await db.rawAll(
       `SELECT id, paid, amount, paid_at, paystack_ref, email, wa_number, payment_plan, installment_months, next_due_at,
-              autopay, autopay_card, autopay_failures
+              autopay, autopay_card, autopay_failures, released_at, created_at
          FROM participants WHERE id = ? AND trip_id = ?`,
       [req.params.participantId, req.params.tripId]
     );
@@ -674,6 +685,10 @@ router.get('/public/plan/:tripId/participant/:participantId', async (req, res) =
       autopay:           !!row.autopay,
       autopayCard:       row.autopay ? (row.autopay_card || null) : null,
       autopayStopped:    !!row.autopay && Number(row.autopay_failures) >= 3,
+      // Reserved until the first payment; released if nobody paid in time.
+      confirmed:         !!row.paid || (paidTotal ?? await db.participants.paidTotal(row.id)) > 0,
+      released:          !!row.released_at,
+      reservedUntil:     row.created_at ? reservations.reservedUntil(row.created_at) : null,
     });
   } catch (err) {
     console.error('[api/participant-status]', err.message);
@@ -692,6 +707,7 @@ router.get('/public/plan/:tripId/participants', async (req, res) => {
   return res.json({
     count:          participants.length,
     paidCount:      stats.paidCount,
+    confirmedCount: stats.confirmedCount,
     totalCollected: stats.totalCollected,
     names:          participants.map(p => p.name).filter(Boolean),
   });
@@ -727,6 +743,9 @@ router.post('/public/plan/:tripId/pay', async (req, res) => {
   const participant = await db.participants.getById(participantId);
   if (!participant || participant.trip_id !== trip.id) {
     return res.status(404).json({ error: 'Participant not found.' });
+  }
+  if (participant.released_at && !participant.paid) {
+    return res.status(410).json({ error: 'Your reservation expired. Join the trip again to get a new place.', code: 'RESERVATION_RELEASED' });
   }
   // Karije only takes payment for trips it sells (Terms, section 8).
   if (!collection.collects(trip)) {
@@ -1450,13 +1469,16 @@ router.get('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) => 
     const rows = await db.rawAll(
       `SELECT id, name, email, wa_number, paid, amount, paid_at, wants_reminders,
               created_at, reminders_sent, last_reminded_at, paystack_ref,
-              payment_plan, installment_months, next_due_at
-         FROM participants WHERE trip_id = ? ORDER BY paid ASC, created_at ASC`,
+              payment_plan, installment_months, next_due_at, released_at,
+              (SELECT COALESCE(SUM(pp.amount), 0) FROM participant_payments pp WHERE pp.participant_id = participants.id) AS paid_total,
+              (SELECT COUNT(*) FROM participant_payments pp WHERE pp.participant_id = participants.id) AS payment_count
+         FROM participants WHERE trip_id = ? ORDER BY released_at IS NOT NULL, paid ASC, created_at ASC`,
       [trip.id]
     );
 
     const plan      = trip.plan ? JSON.parse(trip.plan) : null;
     const perPerson = plan?.cost_breakdown?.per_person || 0;
+    const reservesPlaces = reservations.reservesPlaces(trip);
     const squad     = await Promise.all(rows.map(async (r) => ({
       id:             r.id,
       name:           r.name,
@@ -1472,8 +1494,14 @@ router.get('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) => 
       reference:      r.paystack_ref || null,
       paymentPlan:       r.payment_plan || 'full',
       installmentMonths: r.installment_months ? Number(r.installment_months) : null,
-      paidAmount:        r.payment_plan === 'installment' ? await db.participants.paidTotal(r.id) : null,
+      // Running total received — instalment payers, and anyone who part-paid.
+      paidAmount:        r.payment_plan === 'installment' || Number(r.paid_total) > 0 ? Number(r.paid_total) : null,
       nextDueAt:         r.next_due_at ? Number(r.next_due_at) : null,
+      paymentsMade:      Number(r.payment_count),
+      // confirmed: paid something (in full or a first instalment). reserved:
+      // joined, not paid yet, until reservedUntil. released: never paid in time.
+      status:            r.released_at ? 'released' : Number(r.paid_total) > 0 || r.paid ? 'confirmed' : 'reserved',
+      reservedUntil:     reservesPlaces ? reservations.reservedUntil(r.created_at) : null,
     })));
 
     // The trip's money position. For an agency trip the per-head fee is 0, so
@@ -1520,9 +1548,12 @@ router.get('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) => 
       squad,
       money,
       summary: {
-        joined:    squad.length,
+        joined:    squad.filter(s => s.status !== 'released').length,
         paid:      squad.filter(s => s.paid).length,
-        pending:   squad.filter(s => !s.paid).length,
+        pending:   squad.filter(s => !s.paid && s.status !== 'released').length,
+        confirmed: squad.filter(s => s.status === 'confirmed').length,
+        reserved:  squad.filter(s => s.status === 'reserved').length,
+        released:  squad.filter(s => s.status === 'released').length,
         // Every payment received, instalments included — not only from
         // travellers who have finished paying.
         collected: Number(money?.collected ?? 0),
