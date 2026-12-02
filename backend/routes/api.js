@@ -1523,7 +1523,9 @@ router.get('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) => 
         joined:    squad.length,
         paid:      squad.filter(s => s.paid).length,
         pending:   squad.filter(s => !s.paid).length,
-        collected: squad.reduce((sum, s) => sum + (s.paid ? (s.amount || 0) : 0), 0),
+        // Every payment received, instalments included — not only from
+        // travellers who have finished paying.
+        collected: Number(money?.collected ?? 0),
       },
     });
   } catch (err) {

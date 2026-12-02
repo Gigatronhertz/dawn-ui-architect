@@ -13,9 +13,12 @@ function headers() {
 // Verify a payment by reference — call this in the Paystack webhook/callback
 async function verifyPayment(reference) {
   const res = await axios.get(`${BASE}/transaction/verify/${reference}`, { headers: headers() });
-  const { status, amount, metadata, authorization } = res.data.data;
+  const { status, amount, currency, metadata, authorization } = res.data.data;
   return {
     success: status === 'success',
+    // Everything Karije sells is priced in naira; an amount in any other
+    // currency must never be counted as that many naira.
+    currency: currency || null,
     amountNGN: amount / 100,
     tripId: metadata?.trip_id,
     phone: metadata?.phone,

@@ -5,6 +5,7 @@ const { sendPaymentReceiptEmail } = require('./services/email');
 const db = require('./db/client');
 const pandascrow = require('./services/pandascrow');
 const { collects, perPersonPrice } = require('./services/collection');
+const { safeEqual } = require('./services/rateLimit');
 
 const router = Router();
 
@@ -76,6 +77,10 @@ router.get('/pay/:participantId', async (req, res) => {
 async function processPayment(reference) {
   const result = await verifyPayment(reference);
   if (!result.success) return false;
+  if (result.currency && result.currency !== 'NGN') {
+    console.warn(`[processPayment] ${reference} was paid in ${result.currency}, not NGN — not credited; check it in the Paystack dashboard`);
+    return false;
+  }
 
   // ── Phase 6: web squad payments (participants table) ──────────────────────
   // References starting with WEBSQ- belong to web squad members.
@@ -185,12 +190,14 @@ async function processPayment(reference) {
 
 // ── Paystack server-to-server webhook (POST) ──────────────────────────────────
 router.post('/payment/webhook', async (req, res) => {
+  if (!process.env.PAYSTACK_SECRET_KEY || typeof req.rawBody !== 'string') return res.sendStatus(400);
   const hash = crypto
     .createHmac('sha512', process.env.PAYSTACK_SECRET_KEY)
     .update(req.rawBody)
     .digest('hex');
 
-  if (hash !== req.headers['x-paystack-signature']) {
+  // Constant-time, so the signature can't be worked out from response times.
+  if (!safeEqual(hash, String(req.headers['x-paystack-signature'] || ''))) {
     console.warn('[payment/webhook] invalid signature — ignoring');
     return res.sendStatus(400);
   }

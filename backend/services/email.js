@@ -12,9 +12,41 @@ function getResend() {
     console.warn('[email] RESEND_API_KEY not set — email notifications disabled');
     return null;
   }
-  _resend = new Resend(process.env.RESEND_API_KEY);
+  const client = new Resend(process.env.RESEND_API_KEY);
+  // Values arrive HTML-escaped (see safe() below). A subject line is plain
+  // text, so turn the entities back into characters there.
+  _resend = { emails: { send: (msg) => client.emails.send({ ...msg, subject: unescapeHtml(msg.subject) }) } };
   return _resend;
 }
+
+// ── Escaping ─────────────────────────────────────────────────────────────
+// Names, trip titles and notes are typed by travellers, organisers and
+// agencies. They go into email HTML, so they are escaped once, as each send
+// function is called, rather than at every place a template uses them: a
+// traveller called "<a href=…>" must not put a link in Karije's email.
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+function unescapeHtml(v) {
+  return typeof v === 'string'
+    ? v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    : v;
+}
+const TEXT_FIELDS = ['name', 'tripName', 'destination', 'origin', 'agencyName', 'card', 'note', 'dueDate', 'payBy'];
+function escapeArgs(opts) {
+  if (!opts || typeof opts !== 'object') return opts;
+  const out = { ...opts };
+  for (const k of TEXT_FIELDS) if (typeof out[k] === 'string') out[k] = esc(out[k]);
+  if (Array.isArray(out.trips)) {
+    out.trips = out.trips.map((t) => ({
+      ...t,
+      name: typeof t.name === 'string' ? esc(t.name) : t.name,
+      subscribers: Array.isArray(t.subscribers)
+        ? t.subscribers.map((x) => ({ ...x, name: typeof x.name === 'string' ? esc(x.name) : x.name }))
+        : t.subscribers,
+    }));
+  }
+  return out;
+}
+const safe = (fn) => (opts, ...rest) => fn(escapeArgs(opts), ...rest);
 
 const FRONTEND = process.env.FRONTEND_URL || 'https://karije.com';
 const FROM     = process.env.EMAIL_FROM    || 'Karije <hello@karije.com>';
@@ -380,7 +412,7 @@ async function sendManagedQuoteEmail({ to, name, tripName, price, payBy, note, l
       heading: 'Your trip, booked by Karije',
       body: `<p style="margin:0 0 12px;">${name ? name + ', w' : 'W'}e can book and run <strong style="color:#22321f;">${tripName}</strong>
              for <strong style="color:#22321f;">${fmtNGN(price)} per person</strong>. Everyone pays Karije by <strong style="color:#22321f;">${payBy}</strong>.</p>
-             ${note ? `<p style="margin:0 0 12px;">${String(note).replace(/[<>&]/g, '')}</p>` : ''}
+             ${note ? `<p style="margin:0 0 12px;">${note}</p>` : ''}
              <p style="margin:0;">Accept on your trip page and your friends can start paying.</p>`,
       ctaLabel: 'See the price',
       ctaUrl: link,
@@ -389,15 +421,15 @@ async function sendManagedQuoteEmail({ to, name, tripName, price, payBy, note, l
 }
 
 module.exports = {
-  sendAutopayNoticeEmail,
-  sendManagedQuoteEmail,
-  sendPlanReadyEmail,
-  sendPlanConfirmedEmail,
-  sendPaymentReminderEmail,
-  sendPaymentReceiptEmail,
-  sendPayoutReleasedEmail,
-  sendInstallmentReminderEmail,
-  sendInstallmentDigestEmail,
-  sendSubscriptionPaymentFailedEmail,
-  available,
+  sendAutopayNoticeEmail: safe(sendAutopayNoticeEmail),
+  sendManagedQuoteEmail: safe(sendManagedQuoteEmail),
+  sendPlanReadyEmail: safe(sendPlanReadyEmail),
+  sendPlanConfirmedEmail: safe(sendPlanConfirmedEmail),
+  sendPaymentReminderEmail: safe(sendPaymentReminderEmail),
+  sendPaymentReceiptEmail: safe(sendPaymentReceiptEmail),
+  sendPayoutReleasedEmail: safe(sendPayoutReleasedEmail),
+  sendInstallmentReminderEmail: safe(sendInstallmentReminderEmail),
+  sendInstallmentDigestEmail: safe(sendInstallmentDigestEmail),
+  sendSubscriptionPaymentFailedEmail: safe(sendSubscriptionPaymentFailedEmail),
+  available: available,
 };
