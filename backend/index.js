@@ -9,7 +9,6 @@ const express = require('express');
 const db = require('./db/client');
 const webhookRouter    = require('./webhook');
 const apiRouter        = require('./routes/api');
-const { router: authRouter }   = require('./routes/googleAuth');
 const { router: magicRouter }  = require('./routes/magicAuth');
 const { router: emailRouter }  = require('./routes/emailAuth');
 const { router: adminRouter }  = require('./routes/adminRoutes');
@@ -63,7 +62,6 @@ app.use('/api', payments.api);
 app.use('/api', apiRouter);
 
 // Auth routes — Google OAuth + magic links + email/password
-app.use('/auth', authRouter);
 app.use('/auth', magicRouter);
 app.use('/auth', emailRouter);
 
@@ -71,7 +69,6 @@ app.use('/auth', emailRouter);
 app.use('/admin', adminRouter);
 
 // Payment routes (Paystack webhook/confirm, the /pay redirect)
-app.use('/', payments.hooks);
 app.use('/', webhookRouter);
 
 // Unhandled errors don't crash the process

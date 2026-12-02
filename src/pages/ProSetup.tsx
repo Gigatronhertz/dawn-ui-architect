@@ -54,10 +54,10 @@ const ProSetup = () => {
   const [accountNo, setAccountNo]     = useState("");
   const [accountName, setAccountName] = useState("");
   const [payoutBusy, setPayoutBusy]   = useState(false);
-  // Escrow (Pandascrow) checks the account with the bank; Paystack doesn't.
-  const [escrowLive, setEscrowLive]   = useState(false);
+  // With Paystack set up, the account is checked with the bank.
+  const [bankLookup, setBankLookup]   = useState(false);
   useEffect(() => {
-    api.getPaymentsConfig().then((c) => setEscrowLive(c.provider === "pandascrow")).catch(() => {});
+    api.getPaymentsConfig().then((c) => setBankLookup(!!c.bankLookup)).catch(() => {});
   }, []);
   const [payoutErr, setPayoutErr]     = useState("");
   const [payoutNote, setPayoutNote]   = useState("");
@@ -419,11 +419,11 @@ const ProSetup = () => {
           {hasAgent && (
             <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
               <div className="font-semibold text-sm">Payout account</div>
-              {escrowLive ? (
+              {bankLookup ? (
                 <>
                   <p className="text-xs text-muted-foreground -mt-1">
-                    Each traveller's payment is held in escrow and released to this account. We check it with your bank,
-                    so the name below is the one on the account.
+                    Karije pays you here for each trip after it runs, as set out in your supplier agreement. We check the
+                    account with your bank, so the name below is the one on the account.
                   </p>
                   <BankAccountForm
                     initial={bankCode && accountNo ? { bankCode, accountNumber: accountNo, accountName } : null}
@@ -441,8 +441,8 @@ const ProSetup = () => {
               ) : (
               <>
               <p className="text-xs text-muted-foreground -mt-1">
-                Karije holds what travellers pay until a trip's seats are all filled, then pays it out here in one go —
-                new trips you create use whatever's saved here at the time.
+                Karije pays you here for each trip after it runs, as set out in your supplier agreement. New trips you
+                create use whatever's saved here at the time.
               </p>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>

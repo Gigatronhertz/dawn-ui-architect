@@ -1,15 +1,13 @@
 /**
- * Premium features — locked for now.
+ * Premium features — on.
  *
- * Karije is free while in beta. Paid features (AI drafting/suggestions, AI
- * plan packs, pay-monthly instalments, the Pro money/bookkeeping views, Pro
- * subscription billing) are switched off here as well as greyed out in the
- * UI, so they can't be reached by calling the API directly.
- *
- * Set PREMIUM_LOCKED=false to unlock everything (the frontend has a matching
- * VITE_PREMIUM_LOCKED switch).
+ * Paid features (AI drafting/suggestions, AI plan packs, pay-monthly
+ * instalments, the Pro money/bookkeeping views, Pro subscription billing,
+ * the friend-trip Reminders fee) are live. Setting PREMIUM_LOCKED=true
+ * switches them all off again — here, so they can't be reached through the
+ * API, and in the UI through the matching VITE_PREMIUM_LOCKED switch.
  */
-const LOCKED = process.env.PREMIUM_LOCKED !== 'false';
+const LOCKED = process.env.PREMIUM_LOCKED === 'true';
 
 /** Express middleware: refuse the request while premium is locked. */
 function premiumOnly(req, res, next) {

@@ -172,7 +172,7 @@ const ProDemo = () => {
           {[
             { t: "Pay monthly", d: "Travellers pay in 2–12 monthly instalments. More people say yes.", premium: true },
             { t: "Listed on Karije", d: "Your trips go live on Karije Explore, under your agency name." },
-            { t: "WhatsApp reminders", d: "Automatic nudges on WhatsApp and email. You never type one." },
+            { t: "Payment reminders", d: "Automatic email nudges to everyone who hasn't paid. You never type one." },
             { t: "Chase-ups, handled", d: "Late payer? We escalate: nudge, overdue, final notice." },
           ].map((f) => (
             <div key={f.t} className={`${cardClsSm} p-4 md:p-6`}>

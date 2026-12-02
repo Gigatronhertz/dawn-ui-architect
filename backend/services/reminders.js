@@ -6,27 +6,13 @@
  * here is per-participant and idempotent — a reminder is counted the moment it
  * goes out, so a restart or an overlapping run can't double-send.
  *
- * Channels degrade rather than fail: it tries each in CHANNEL_ORDER and stops
- * at the first that lands. With none of them reachable it still records the
+ * Reminders go by email. With no email address on file it still records the
  * attempt, so the organiser's chase list shows who has been nudged and when.
  */
 const db = require('../db/client');
 const { remindersOn } = require('./collection');
+const reservations = require('./reservations');
 const { sendPaymentReminderEmail, available: emailAvailable } = require('./email');
-const whisper360 = require('./whisper360');
-
-/**
- * One Whisper360 template per tone — WhatsApp templates can't branch on
- * content, so "nudge"/"chase"/"final" are three separate approved templates
- * rather than one with an if/else. Names match what reminders.js creates as
- * drafts (see scripts/createReminderTemplates.js); approve each once in the
- * Whisper360 console before enabling the whatsapp channel below.
- */
-const WHISPER360_TEMPLATES = {
-  nudge: process.env.WHISPER360_TEMPLATE_NUDGE || 'karije_reminder_nudge',
-  chase: process.env.WHISPER360_TEMPLATE_CHASE || 'karije_reminder_chase',
-  final: process.env.WHISPER360_TEMPLATE_FINAL || 'karije_reminder_final',
-};
 
 const HOUR = 3600;
 const DAY  = 24 * HOUR;
@@ -43,16 +29,18 @@ const STEPS = [
 ];
 
 /**
- * Which channels to try, in order, stopping at the first that lands.
- *
- * Email-only by default. Set REMINDER_CHANNELS=whatsapp,email once the three
- * templates in WHISPER360_TEMPLATES are approved in the Whisper360 console —
- * sending against an unapproved template just returns a blocked outcome
- * every time, so there's no harm in enabling it early, but nothing will
- * actually go out until approval lands.
+ * On a trip that holds unpaid places (services/reservations.js), reminders
+ * fit inside the hold: a nudge halfway through, and a last call when about
+ * 85% of it has gone — before the place is released, not after.
  */
-const CHANNEL_ORDER = (process.env.REMINDER_CHANNELS || 'email')
-  .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+function stepsFor(row) {
+  if (!reservations.reservesPlaces(row)) return STEPS;
+  const hold = reservations.reservationHours(row) * HOUR;
+  return [
+    { after: Math.max(HOUR, Math.round(hold * 0.5)),  tone: 'nudge' },
+    { after: Math.max(HOUR, Math.round(hold * 0.35)), tone: 'final' },
+  ];
+}
 
 const fmtNGN = (n) =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n);
@@ -81,7 +69,8 @@ async function findDue(now = Math.floor(Date.now() / 1000)) {
   const rows = await db.rawAll(
     `SELECT p.id, p.trip_id, p.name, p.email, p.wa_number,
             p.reminders_sent, p.last_reminded_at, p.created_at,
-            t.plan, t.selected_date, t.status, t.agent_id, t.intake_json, t.collection_tier
+            t.plan, t.selected_date, t.status, t.agent_id, t.intake_json, t.collection_tier,
+            t.managed_status, t.managed_price, t.reservation_hours
        FROM participants p
        JOIN trips t ON t.id = p.trip_id
       WHERE p.paid = 0
@@ -92,9 +81,10 @@ async function findDue(now = Math.floor(Date.now() / 1000)) {
   );
 
   return rows.filter((r) => {
-    // A friend trip only gets chased on the reminders or escrow option.
+    // A friend trip only gets chased on the Reminders option or when Karije books it.
     if (!remindersOn(r)) return false;
-    const step  = STEPS[Number(r.reminders_sent)];
+    const step  = stepsFor(r)[Number(r.reminders_sent)];
+    if (!step) return false;
     const since = Number(r.last_reminded_at || r.created_at);
     return now - since >= step.after;
   });
@@ -111,7 +101,8 @@ async function remindOne(row, { payBase }) {
   // Straight to paying, not to the plan page with a Pay button on it. The
   // backend resolves this to a live Paystack checkout when it's clicked.
   const link      = `${payBase}/pay/${row.id}`;
-  const step      = STEPS[Number(row.reminders_sent)];
+  const steps     = stepsFor(row);
+  const step      = steps[Math.min(Number(row.reminders_sent), steps.length - 1)];
 
   let daysLeft = null;
   if (row.selected_date && /^\d{4}-\d{2}-\d{2}$/.test(row.selected_date)) {
@@ -119,48 +110,16 @@ async function remindOne(row, { payBase }) {
     if (diff >= 0) daysLeft = diff;
   }
 
-  const attempts = {
-    async email() {
-      if (!row.email || !emailAvailable()) return false;
-      try {
-        await sendPaymentReminderEmail({
-          to: row.email, name: row.name, tripName, perPerson, link, daysLeft, tone: step.tone,
-        });
-        return true;
-      } catch (err) {
-        console.warn(`[reminders] email failed for ${row.id}: ${err.message}`);
-        return false;
-      }
-    },
-    async whatsapp() {
-      if (!row.wa_number || !whisper360.available()) return false;
-      const templateName = WHISPER360_TEMPLATES[step.tone];
-      const variables = {
-        name: row.name || 'there',
-        trip_name: tripName,
-        amount: fmtNGN(perPerson),
-        link,
-        // Only the "final" template body uses this placeholder — sent for
-        // all three tones anyway since a template only rejects a *missing*
-        // declared variable, not an extra one it doesn't reference.
-        days_phrase: daysLeft != null ? `, and the trip is ${daysLeft} day${daysLeft === 1 ? '' : 's'} away` : '',
-      };
-      const result = await whisper360.sendTemplate(row.wa_number, templateName, variables);
-      if (!result.ok) {
-        console.warn(`[reminders] whatsapp failed for ${row.id}: ${result.reason}`);
-      }
-      return result.ok;
-    },
-  };
-
   let channel = null;
-  for (const name of CHANNEL_ORDER) {
-    const attempt = attempts[name];
-    if (!attempt) {
-      console.warn(`[reminders] unknown channel in REMINDER_CHANNELS: ${name}`);
-      continue;
+  if (row.email && emailAvailable()) {
+    try {
+      await sendPaymentReminderEmail({
+        to: row.email, name: row.name, tripName, perPerson, link, daysLeft, tone: step.tone,
+      });
+      channel = 'email';
+    } catch (err) {
+      console.warn(`[reminders] email failed for ${row.id}: ${err.message}`);
     }
-    if (await attempt()) { channel = name; break; }
   }
 
   // Count the attempt either way. If we can't reach someone, retrying the same
@@ -194,7 +153,8 @@ async function remindNow(participantId) {
   const row = await db.raw(
     `SELECT p.id, p.trip_id, p.name, p.email, p.wa_number, p.paid, p.released_at,
             p.reminders_sent, p.last_reminded_at, p.created_at,
-            t.plan, t.selected_date, t.status, t.agent_id, t.intake_json, t.collection_tier
+            t.plan, t.selected_date, t.status, t.agent_id, t.intake_json, t.collection_tier,
+            t.managed_status, t.managed_price, t.reservation_hours
        FROM participants p
        JOIN trips t ON t.id = p.trip_id
       WHERE p.id = ?`,
@@ -216,7 +176,7 @@ async function remindNow(participantId) {
 
   // remindOne indexes STEPS by reminders_sent; past the end of the schedule
   // that is undefined, so hold at the final tone.
-  const clamped = { ...row, reminders_sent: Math.min(Number(row.reminders_sent || 0), STEPS.length - 1) };
+  const clamped = { ...row, reminders_sent: Math.min(Number(row.reminders_sent || 0), stepsFor(row).length - 1) };
 
   const channel = await remindOne(clamped, { payBase });
   return channel ? { ok: true, channel } : { ok: false, reason: 'unreachable' };
@@ -251,4 +211,4 @@ function start({ intervalMs = HOUR * 1000 } = {}) {
   return timer;
 }
 
-module.exports = { start, runOnce, findDue, remindNow, messageFor, STEPS, MANUAL_COOLDOWN };
+module.exports = { start, runOnce, findDue, remindNow, messageFor, STEPS, stepsFor, MANUAL_COOLDOWN };

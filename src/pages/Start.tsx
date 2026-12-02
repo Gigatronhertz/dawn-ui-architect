@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { MapPin, Check, Mail, Bell, MessageCircle } from "lucide-react";
+import { MapPin, Check, Mail } from "lucide-react";
 import { api, ApiError, session, imageUrl, type AiCreditStatus, type TripPlan, type IntakeData, type PlanDay, type ScrapedData, type GIGMTrip, type GTHotel, type Attraction } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { KarijeLogo } from "@/components/Nav";
@@ -493,14 +493,6 @@ const PHASES = [
   { title: "Calculating squad costs…", sub: "Working out the per-person breakdown" },
 ];
 
-/** Converts a URL-safe base64 VAPID key to the Uint8Array the browser expects. */
-function urlBase64ToUint8Array(base64: string): Uint8Array {
-  const padding = '='.repeat((4 - (base64.length % 4)) % 4);
-  const b64 = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const raw = window.atob(b64);
-  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
-}
-
 function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmail: string | null }) {
   const [idx, setIdx]               = useState(0);
   const [showNotify, setShowNotify] = useState(false);
@@ -508,13 +500,6 @@ function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmai
   // Email state
   const [emailInput, setEmailInput] = useState(userEmail || '');
   const [emailState, setEmailState] = useState<'idle' | 'sending' | 'sent'>('idle');
-
-  // Push state
-  const [pushState, setPushState]   = useState<'idle' | 'subscribing' | 'granted' | 'blocked' | 'unavailable'>('idle');
-
-  // WhatsApp state
-  const [waInput, setWaInput] = useState('');
-  const [waState, setWaState] = useState<'idle' | 'sending' | 'sent'>('idle');
 
   useEffect(() => {
     const t = setInterval(() => setIdx(i => (i + 1) % PHASES.length), 3000);
@@ -543,46 +528,6 @@ function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmai
     }
   }
 
-  async function handleWaNotify() {
-    if (!tripId || waInput.replace(/\D/g, '').length < 10) return;
-    setWaState('sending');
-    try {
-      await api.subscribeNotify(tripId, { waNumber: waInput });
-      setWaState('sent');
-    } catch {
-      setWaState('idle');
-    }
-  }
-
-  async function handlePushSubscribe() {
-    if (!tripId || !('Notification' in window)) return;
-    setPushState('subscribing');
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') { setPushState('blocked'); return; }
-
-      if (!('serviceWorker' in navigator)) { setPushState('blocked'); return; }
-
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      await navigator.serviceWorker.ready;
-
-      const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
-      if (!vapidKey) { setPushState('unavailable'); return; }
-
-      const subscription = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey) as BufferSource,
-      });
-
-      await api.subscribeNotify(tripId, { subscription: subscription.toJSON() as object });
-      setPushState('granted');
-    } catch (err) {
-      console.warn('[push subscribe]', err);
-      setPushState('blocked');
-    }
-  }
-
-  const supportsNotifications = typeof window !== 'undefined' && 'Notification' in window;
 
   return (
     <Card className="min-h-[400px] flex items-center justify-center text-center">
@@ -616,7 +561,7 @@ function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmai
         {showNotify && tripId && (
           <div className="text-left border-t border-border pt-5 space-y-3 animate-rise">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground text-center">
-              Going somewhere? Get notified when ready:
+              Going somewhere? We'll email you when it's ready:
             </div>
 
             {/* Email row */}
@@ -645,56 +590,6 @@ function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmai
               )}
             </div>
 
-            {/* WhatsApp row */}
-            <div className="flex items-center gap-2">
-              <MessageCircle className="w-4 h-4 shrink-0 text-muted-foreground" />
-              {waState === 'sent' ? (
-                <span className="inline-flex items-center gap-1 text-xs text-google-green font-medium"><Check className="w-3.5 h-3.5" /> We'll WhatsApp you</span>
-              ) : (
-                <>
-                  <input
-                    type="tel"
-                    value={waInput}
-                    onChange={e => setWaInput(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && handleWaNotify()}
-                    placeholder="080…"
-                    className="flex-1 min-w-0 text-xs bg-secondary/60 rounded-lg px-3 py-1.5 ring-hairline outline-none focus:ring-1 focus:ring-primary/30"
-                  />
-                  <button
-                    onClick={handleWaNotify}
-                    disabled={waState === 'sending' || waInput.replace(/\D/g, '').length < 10}
-                    className="shrink-0 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-foreground text-background hover:opacity-80 transition disabled:opacity-40"
-                  >
-                    {waState === 'sending' ? '…' : 'Notify'}
-                  </button>
-                </>
-              )}
-            </div>
-
-            {/* Push row */}
-            {supportsNotifications && (
-              <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 shrink-0 text-muted-foreground" />
-                {pushState === 'granted' ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-google-green font-medium"><Check className="w-3.5 h-3.5" /> Browser notification set</span>
-                ) : pushState === 'unavailable' ? (
-                  <span className="text-xs text-muted-foreground">Notifications not available</span>
-                ) : pushState === 'blocked' ? (
-                  <span className="text-xs text-muted-foreground">Blocked — enable in browser settings</span>
-                ) : (
-                  <>
-                    <span className="flex-1 text-xs text-muted-foreground">Browser notification</span>
-                    <button
-                      onClick={handlePushSubscribe}
-                      disabled={pushState === 'subscribing'}
-                      className="shrink-0 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-foreground text-background hover:opacity-80 transition disabled:opacity-40"
-                    >
-                      {pushState === 'subscribing' ? '…' : 'Allow'}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
           </div>
         )}
       </div>

@@ -189,6 +189,7 @@ export default function ProTripDetail() {
   const [priceInput, setPriceInput]       = useState("");
   const [includedInput, setIncludedInput] = useState("");
   const [payByInput, setPayByInput]       = useState("");
+  const [holdHours, setHoldHours]         = useState("24");
   const [priceBusy, setPriceBusy]         = useState(false);
   const [instMinMonths, setInstMinMonths] = useState("2");
   const [instMaxMonths, setInstMaxMonths] = useState("12");
@@ -248,6 +249,7 @@ export default function ProTripDetail() {
     setPriceInput(String(data.trip.pricePerPerson || ""));
     setIncludedInput((data.trip.included || []).join("\n"));
     setPayByInput(data.trip.payBy || "");
+    setHoldHours(String(data.trip.reservationHours ?? 24));
   }, [data]);
 
   async function savePrice() {
@@ -263,6 +265,7 @@ export default function ProTripDetail() {
         ...(data.trip.priceLocked ? {} : { pricePerPerson: price }),
         included: includedInput.split("\n").map(l => l.trim()).filter(Boolean),
         payBy: payByInput || null,
+        reservationHours: Number(holdHours),
       }, token);
       setNote("Price and details saved.");
       await load();
@@ -554,6 +557,21 @@ export default function ProTripDetail() {
                 className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
               <p className="text-[11px] text-muted-foreground mt-1.5">The last day travellers can pay. Optional.</p>
+            </div>
+            <div>
+              <label htmlFor="edit-hold" className="text-xs text-muted-foreground block mb-1.5">Hold an unpaid place for</label>
+              <select
+                id="edit-hold"
+                value={holdHours} onChange={(e) => setHoldHours(e.target.value)}
+                className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+              >
+                {[["6", "6 hours"], ["12", "12 hours"], ["24", "1 day"], ["48", "2 days"], ["72", "3 days"], ["168", "7 days"]].map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground mt-1.5">
+                Someone who joins has this long to pay (in full or a first instalment) before their place is released.
+              </p>
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="edit-included" className="text-xs text-muted-foreground block mb-1.5">What's included</label>

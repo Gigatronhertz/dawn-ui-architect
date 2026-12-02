@@ -9,7 +9,6 @@ import { useParams, Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Check } from "lucide-react";
 import { api, imageUrl, type PublicPlanResponse, type PlanDay } from "@/lib/api";
 import { tripImageUrl } from "@/lib/tripImage";
-import { EscrowPay } from "@/components/EscrowPay";
 import { normalisePhone } from "@/lib/phone";
 import { TripCollectionPanel } from "@/components/TripCollectionPanel";
 import { HERO_PHOTO as PLAN_HERO_PHOTO } from "@/lib/photos";
@@ -596,16 +595,12 @@ function JoinSection({
   tripId, initialCount, initialPaidCount, initialTotalCollected, initialNames,
   perPerson, squadSize, groupMin, paymentsEnabled, justPaid, selectedDate,
   installmentsEnabled, installmentMinMonths, installmentMaxMonths, installmentMinAmount,
-  paymentProvider, payFor, autoPay, phoneRequired,
-  reservesPlaces, initialConfirmedCount,
+  payFor, reservesPlaces, initialConfirmedCount,
 }: {
   /** Joining reserves a place until the first payment confirms it. */
   reservesPlaces: boolean; initialConfirmedCount: number;
-  paymentProvider: 'pandascrow' | 'paystack';
-  /** Escrow trips need a phone number from everyone who joins. */
-  phoneRequired: boolean;
-  /** A participant id from a reminder's pay link, and whether to open paying straight away. */
-  payFor: string | null; autoPay: boolean;
+  /** A participant id from a reminder's pay link. */
+  payFor: string | null;
   tripId: string; initialCount: number; initialPaidCount: number; initialTotalCollected: number;
   initialNames: (string | null)[]; perPerson: number; squadSize: number | null;
   groupMin: number | null; paymentsEnabled: boolean; justPaid: boolean;
@@ -676,7 +671,6 @@ function JoinSection({
   async function handleJoin(remindMe = false) {
     const phone = phoneInput.trim() ? normalisePhone(phoneInput) : null;
     if (phoneInput.trim() && !phone) { setError("That phone number doesn't look right."); return; }
-    if (phoneRequired && !phone) { setError("Add your phone number — it's needed to pay into escrow."); return; }
     setJoinState("loading");
     setError("");
     try {
@@ -777,7 +771,7 @@ function JoinSection({
       {participantId && mine?.released ? (
         <div className="rounded-2xl bg-secondary/60 ring-hairline px-4 py-4 text-center space-y-2">
           <div className="font-semibold text-sm">Your reservation expired</div>
-          <p className="text-sm text-muted-foreground">Places on this trip are only held for a few days until the first payment. Join again to get a new place.</p>
+          <p className="text-sm text-muted-foreground">Places on this trip are only held for a short time until the first payment. Join again to get a new place.</p>
           <button onClick={joinAgain} className="w-full rounded-lg bg-gradient-primary text-primary-foreground py-3 text-sm font-semibold">Join again</button>
         </div>
       ) : (joinState === "joined" || participantId) ? (
@@ -797,15 +791,6 @@ function JoinSection({
               </div>
             </div>
           )}
-          {paymentProvider === "pandascrow" ? (
-            paymentsEnabled ? (
-              <EscrowPay tripId={tripId} participantId={participantId!} perPerson={perPerson} autoStart={autoPay} />
-            ) : (
-              <p className="text-sm text-muted-foreground text-center px-2">
-                The organiser is collecting payments directly for this trip — they'll send you the details.
-              </p>
-            )
-          ) : (
           <PaymentSection
             tripId={tripId} participantId={participantId!}
             perPerson={perPerson} justPaid={justPaid} paymentsEnabled={paymentsEnabled}
@@ -815,7 +800,6 @@ function JoinSection({
             installmentMaxMonths={installmentMaxMonths}
             installmentMinAmount={installmentMinAmount}
           />
-          )}
         </div>
       ) : joinState === "reminding" ? (
         <div className="rounded-2xl bg-secondary/60 ring-hairline px-4 py-4 text-center space-y-1">
@@ -852,14 +836,11 @@ function JoinSection({
             type="tel" inputMode="tel" autoComplete="tel" value={phoneInput}
             onChange={e => { setPhoneInput(e.target.value); setError(""); }}
             onKeyDown={e => { if (e.key === "Enter") handleJoin(false); }}
-            placeholder={phoneRequired ? "Phone number (WhatsApp)" : "Phone number (WhatsApp) — optional"}
-            required={phoneRequired}
-            aria-required={phoneRequired}
+            placeholder="Phone number — optional"
             className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm outline-none focus:ring-1 focus:ring-primary/40 transition placeholder:text-muted-foreground/60"
           />
           <p className="text-[11px] text-muted-foreground leading-relaxed">
             We use this to send your receipt and let you know if anything about the trip changes.
-            {phoneRequired && " Your money is held in escrow, which needs a phone number for everyone paying."}
           </p>
 
           <div className="flex gap-2">
@@ -1283,10 +1264,7 @@ export default function PlanView() {
                 installmentMinMonths={data.installmentMinMonths}
                 installmentMaxMonths={data.installmentMaxMonths}
                 installmentMinAmount={data.installmentMinAmount}
-                paymentProvider={data.paymentProvider === "pandascrow" ? "pandascrow" : "paystack"}
                 payFor={searchParams.get("p")}
-                autoPay={searchParams.get("pay") === "1"}
-                phoneRequired={!!data.phoneRequired}
                 reservesPlaces={!!data.reservesPlaces}
                 initialConfirmedCount={data.confirmedCount ?? data.paidCount}
               />

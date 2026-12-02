@@ -1,4 +1,4 @@
-const axios = require('axios');
+const axios = require('axios').create({ timeout: 20000 }); // never let a slow Paystack hang a request
 
 // PAYSTACK_BASE_URL is only for the local tests' stand-in.
 const BASE = (process.env.PAYSTACK_BASE_URL || 'https://api.paystack.co').replace(/\/$/, '');
@@ -187,7 +187,58 @@ async function initializeAiCreditsPayment({ userId, email, amountNGN, credits, c
   return { reference, authorization_url: res.data.data.authorization_url };
 }
 
+// ── Banks ───────────────────────────────────────────────────────────────────
+// Paystack's own bank list and account-name lookup, for payout accounts: the
+// name shown is the one on the account, never something typed.
+
+let bankCache = { at: 0, banks: [] };
+
+async function listBanks() {
+  if (bankCache.banks.length && Date.now() - bankCache.at < 24 * 3600 * 1000) return bankCache.banks;
+  const res = await axios.get(`${BASE}/bank`, { headers: headers(), params: { country: 'nigeria', currency: 'NGN', perPage: 200 } });
+  const seen = new Set();
+  const banks = (res.data?.data || [])
+    .filter((b) => b.active !== false && !b.is_deleted && b.code && b.name)
+    .map((b) => ({ name: String(b.name).trim(), code: String(b.code).trim() }))
+    .filter((b) => !seen.has(b.code) && seen.add(b.code))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  bankCache = { at: Date.now(), banks };
+  return banks;
+}
+
+/** The name on a bank account, straight from the bank. Throws if it can't be found. */
+async function resolveAccount({ bankCode, accountNumber }) {
+  const res = await axios.get(`${BASE}/bank/resolve`, {
+    headers: headers(), params: { account_number: accountNumber, bank_code: bankCode },
+  });
+  const name = res.data?.data?.account_name;
+  if (!name) throw new Error('That account could not be found.');
+  return { accountName: String(name).trim(), accountNumber: String(res.data.data.account_number || accountNumber) };
+}
+
+/**
+ * Checkout for a friend-trip organiser's fee (the Reminders option).
+ * Reference prefixed TRIPFEE- so the shared webhook can route it.
+ */
+async function initializeTripFee({ tripId, email, amountNGN, callbackUrl }) {
+  const reference = `TRIPFEE-${tripId.slice(0, 8)}-${Date.now()}`;
+  const res = await axios.post(
+    `${BASE}/transaction/initialize`,
+    {
+      email,
+      amount:       Math.round(amountNGN * 100),
+      reference,
+      callback_url: callbackUrl,
+      currency:     'NGN',
+      metadata: { payment_type: 'trip_fee', trip_id: tripId },
+    },
+    { headers: headers() }
+  );
+  return { reference, authorization_url: res.data.data.authorization_url };
+}
+
 module.exports = {
+  listBanks, resolveAccount, initializeTripFee,
   available, initializeAiCreditsPayment, initializeWebPayment, verifyPayment, fmtNGN,
   initializeSubscriptionSetup, chargeAuthorization, chargeInstalment,
 };

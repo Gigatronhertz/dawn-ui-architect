@@ -27,7 +27,6 @@ const { LAGOS_EXPERIENCES_SEED } = require('../services/experiencesSeed');
 const ledger = require('../services/ledger');
 const { failures, safeEqual } = require('../services/rateLimit');
 const revenue = require('../services/revenue');
-const { runSandboxCheck } = require('../services/sandboxCheck');
 const risk = require('../services/risk');
 const { sendManagedQuoteEmail } = require('../services/email');
 const { hashPassword } = require('./emailAuth');
@@ -265,18 +264,6 @@ router.post('/risk/flags/:flagId/review', requireAdmin, async (req, res) => {
     res.json(await risk.computeFlags());
   } catch (err) {
     res.status(400).json({ error: err.message });
-  }
-});
-
-// ── POST /admin/pandascrow/check ───────────────────────────────────────────────
-// Runs the Pandascrow sandbox check on the server, with the keys it holds.
-// Sandbox only — it refuses when PANDASCROW_ENV is live.
-router.post('/pandascrow/check', requireAdmin, async (req, res) => {
-  try {
-    res.json(await runSandboxCheck());
-  } catch (err) {
-    console.error('[admin] pandascrow check failed:', err.message);
-    res.status(500).json({ error: err.message });
   }
 });
 

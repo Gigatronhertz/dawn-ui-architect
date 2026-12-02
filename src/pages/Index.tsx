@@ -220,7 +220,7 @@ const Index = () => {
       document.querySelector('meta[name="description"]') ||
       Object.assign(document.createElement("meta"), { name: "description" });
     (meta as HTMLMetaElement).content =
-      "Karije plans your West African group trip end-to-end — AI itinerary, WhatsApp coordination, and squad payments. No app download. No spreadsheet.";
+      "Karije plans your West African group trip end-to-end — AI itinerary, squad payments and reminders, shared in your group chat. No app download. No spreadsheet.";
     if (!meta.parentNode) document.head.appendChild(meta);
   }, []);
 

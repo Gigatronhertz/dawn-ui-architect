@@ -1,18 +1,15 @@
 /**
- * Premium features — locked for now.
+ * Premium features — on.
  *
- * Everything on Karije is free while we're in beta. Features that will be
- * paid (AI drafting and suggestions, AI plan packs, pay-monthly instalments,
- * the bookkeeping/money tab, Pro subscription billing) stay visible so people
- * know they're coming, but are dimmed, unclickable and tagged "Premium".
- *
- * One switch: set VITE_PREMIUM_LOCKED=false to unlock everything. The backend
- * has its own matching switch (PREMIUM_LOCKED) so a locked feature can't be
- * reached by calling the API directly.
+ * Paid features (AI drafting and suggestions, AI plan packs, pay-monthly
+ * instalments, the bookkeeping/money tab, Pro subscription billing) are live.
+ * Setting VITE_PREMIUM_LOCKED=true dims them again, tagged "Premium"; the
+ * backend has its own matching switch (PREMIUM_LOCKED) so a locked feature
+ * can't be reached by calling the API directly.
  */
 import type { ReactNode } from "react";
 
-export const PREMIUM_LOCKED = import.meta.env.VITE_PREMIUM_LOCKED !== "false";
+export const PREMIUM_LOCKED = import.meta.env.VITE_PREMIUM_LOCKED === "true";
 
 export const PremiumTag = ({ className = "" }: { className?: string }) => (
   <span

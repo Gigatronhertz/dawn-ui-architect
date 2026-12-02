@@ -101,10 +101,6 @@ export type PublicPlanResponse = {
   paidCount:        number;
   totalCollected:   number;
   paymentsEnabled:  boolean;
-  /** Which rail collects: Pandascrow escrow once configured, else Paystack. */
-  paymentProvider?: 'pandascrow' | 'paystack';
-  /** Escrow trips need every traveller's phone number. */
-  phoneRequired?:   boolean;
   /** Present when Karije is booking this friend trip: its price and pay-by date. */
   managed?:         { price: number; payBy: string | null } | null;
   participants:     { name: string | null; paid: boolean; confirmed?: boolean; createdAt: number }[];
@@ -112,7 +108,8 @@ export type PublicPlanResponse = {
   confirmedCount?:  number;
   /** True when joining only reserves a place until the first payment. */
   reservesPlaces?:  boolean;
-  reservationDays?: number;
+  /** Hours an unpaid place is held on this trip. */
+  reservationHours?: number;
   /** Present only on curated trips — the Karije-run ones. */
   curated: {
     experienceId: string;
@@ -374,67 +371,35 @@ function keepOwnerKey<T extends { tripId: string; ownerKey?: string | null }>(p:
 const TOKEN_KEY = 'msgo_token';
 
 export const session = {
-  /** Store the JWT returned by /auth/google/callback */
+  /** Store the JWT returned at sign-in */
   save:   (token: string) => localStorage.setItem(TOKEN_KEY, token),
   /** Retrieve the stored JWT (null if not signed in) */
   get:    ()              => localStorage.getItem(TOKEN_KEY),
   /** Remove the JWT (sign out) */
   clear:  ()              => localStorage.removeItem(TOKEN_KEY),
-  /** Build the backend Google OAuth URL with an optional tripId to link */
-  googleAuthUrl: (opts?: { tripId?: string; redirect?: string }) => {
-    const base = `${API_URL}/auth/google`;
-    const params = new URLSearchParams();
-    if (opts?.tripId)   params.set('tripId',   opts.tripId);
-    const key = opts?.tripId ? ownerKeys.get(opts.tripId) : undefined;
-    if (key)            params.set('ownerKey', key);
-    if (opts?.redirect) params.set('redirect', opts.redirect);
-    const qs = params.toString();
-    return qs ? `${base}?${qs}` : base;
-  },
 };
 
-// ── Escrow (Pandascrow) ──────────────────────────────────────────────────────
-
-/** One traveller's escrow: a bank account to transfer to, or a card link. */
-export type Escrow = {
-  escrowId: number;
-  status: 'awaiting' | 'paid' | 'expired' | 'replaced' | 'released' | 'paid_out' | 'disputed' | string;
-  gateway: 'virtual_account' | 'payment_link' | string;
-  /** The trip price for this place. */
-  amount: number;
-  /** What to transfer — the price plus Pandascrow's fee when the traveller pays it. */
-  amountToPay: number;
-  accountNumber: string | null;
-  accountName: string | null;
-  bankName: string | null;
-  /** "YYYY-MM-DD HH:MM:SS", Lagos time. */
-  expiresAt: string | null;
-  paymentUrl: string | null;
-};
+// ── Payment settings and friend-trip options ────────────────────────────────
 
 export type Bank = { name: string; code: string };
 
-export type CollectionTier = 'none' | 'notify' | 'escrow' | 'managed';
+export type CollectionTier = 'none' | 'notify' | 'managed';
 export type ManagedStatus = 'requested' | 'quoted' | 'accepted' | 'declined';
 
-/** A friend trip's chosen option, its pending fee and its payout account. */
+/** A friend trip's chosen option and any fee waiting to be paid. */
 export type TripCollection = {
   tier: CollectionTier;
-  /** The organiser's phone — escrow needs one for whoever is paid. */
-  phone: string | null;
   feesWaived: boolean;
-  provider: 'pandascrow' | 'paystack';
-  payout: { bankCode: string; bankName: string | null; accountNumber: string; accountName: string } | null;
-  pendingFee: {
-    tier: CollectionTier; amount: number; reference: string;
-    accountNumber: string; accountName: string | null; bankName: string | null; expiresAt: string | null;
-  } | null;
+  /** A Reminders fee started but not yet paid: its Paystack checkout. */
+  pendingFee: { tier: CollectionTier; amount: number; reference: string; checkoutUrl: string | null } | null;
   /** "Karije books it": the request and Karije's quote. */
   managed: { status: ManagedStatus | null; price: number | null; payBy: string | null; note: string | null } | null;
 };
 
 export type PaymentsConfig = {
-  provider: 'pandascrow' | 'paystack';
+  provider: 'paystack';
+  /** Whether bank accounts can be checked with the bank (Paystack configured). */
+  bankLookup: boolean;
   feesWaived: boolean;
   tiers: Record<CollectionTier, { amount: number; listAmount: number; label: string }>;
 };
@@ -517,6 +482,8 @@ export type AgencyTripDetail = {
     priceLocked: boolean;
     included: string[];
     payBy: string | null;
+    /** Hours an unpaid place is held before it's released. */
+    reservationHours?: number;
   };
   plan: TripPlan | null;
   squad: AgencySquadMember[];
@@ -699,7 +666,7 @@ export const api = {
    */
   getMyPaymentStatus: (tripId: string, participantId: string) =>
     get<{
-      paid: boolean; amount: number | null; paidAt: number | null; hasEmail: boolean; hasPhone?: boolean;
+      paid: boolean; amount: number | null; paidAt: number | null; hasEmail: boolean;
       paymentPlan: "full" | "installment"; installmentMonths: number | null;
       paidAmount: number | null; remaining: number | null; nextDueAt: number | null;
       autopay?: boolean; autopayCard?: string | null; autopayStopped?: boolean;
@@ -897,6 +864,7 @@ export const api = {
     payload: {
       title?: string; summary?: string; listed?: boolean; squadSize?: number;
       selectedDate?: string; days?: { activities: AgencyStop[] }[]; completed?: boolean;
+      reservationHours?: number;
       pricePerPerson?: number; included?: string[]; payBy?: string | null;
       installmentsEnabled?: boolean;
       installmentMinMonths?: number;
@@ -924,22 +892,15 @@ export const api = {
       city ? `/api/listings?city=${encodeURIComponent(city)}` : '/api/listings',
     ),
 
-  // ── Escrow payments ──────────────────────────────────────────────────────
+  // ── Payment settings ─────────────────────────────────────────────────────
   getPaymentsConfig: () => get<PaymentsConfig>('/api/payments/config'),
   getBanks: () => get<{ banks: Bank[] }>('/api/banks'),
   resolveBank: (payload: { bankCode: string; accountNumber: string }, token: string) =>
     post<{ accountName: string; accountNumber: string }>('/api/banks/resolve', payload, bearer(token)),
-  /** Open (or reuse) this traveller's escrow. `fresh` asks for a new transfer account. */
-  openEscrow: (tripId: string, payload: { participantId: string; email?: string; phone?: string; gateway?: 'virtual_account' | 'payment_link'; fresh?: boolean }) =>
-    post<{ escrow: Escrow }>(`/api/public/plan/${tripId}/escrow`, payload),
-  getEscrowStatus: (tripId: string, participantId: string) =>
-    get<{ paid: boolean; escrow: Escrow | null }>(`/api/public/plan/${tripId}/escrow/${participantId}`),
   getTripCollection: (tripId: string, token: string) =>
     get<TripCollection>(`/api/auth/plans/${tripId}/collection`, bearer(token)),
   setTripCollection: (tripId: string, tier: CollectionTier, token: string) =>
     post<TripCollection>(`/api/auth/plans/${tripId}/collection`, { tier }, bearer(token)),
-  setTripPayout: (tripId: string, payload: { bankCode: string; bankName: string; accountNumber: string; phone?: string }, token: string) =>
-    put<TripCollection>(`/api/auth/plans/${tripId}/payout`, payload, bearer(token)),
   /** The organiser accepts or declines Karije's price for booking their trip. */
   answerManagedQuote: (tripId: string, accept: boolean, token: string) =>
     post<TripCollection>(`/api/auth/plans/${tripId}/managed`, { accept }, bearer(token)),

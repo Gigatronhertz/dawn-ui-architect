@@ -34,7 +34,7 @@ export default function Privacy() {
             <ul className="text-muted-foreground text-sm space-y-1.5 pl-4 list-disc">
               <li>Generate your AI trip plan and send it to your squad</li>
               <li>Process and track squad payments through Paystack</li>
-              <li>Send trip reminders and updates via WhatsApp (if you opt in)</li>
+              <li>Send trip reminders and updates by email</li>
               <li>Improve Karije's AI recommendations over time</li>
             </ul>
             <p className="text-muted-foreground text-sm leading-relaxed mt-3">

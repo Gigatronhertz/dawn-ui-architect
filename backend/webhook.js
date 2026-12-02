@@ -3,7 +3,6 @@ const { Router } = require('express');
 const { verifyPayment, initializeWebPayment } = require('./services/paystack');
 const { sendPaymentReceiptEmail } = require('./services/email');
 const db = require('./db/client');
-const pandascrow = require('./services/pandascrow');
 const { collects, perPersonPrice } = require('./services/collection');
 const { safeEqual } = require('./services/rateLimit');
 
@@ -30,10 +29,6 @@ router.get('/pay/:participantId', async (req, res) => {
     if (participant.paid) return res.redirect(`${planUrl}?paid=1`);
     // A lapsed reservation: the plan page explains and lets them join again.
     if (participant.released_at) return res.redirect(planUrl);
-
-    // With escrow, paying means a bank account shown on the plan page, not a
-    // checkout to redirect to — open the plan with the pay panel up.
-    if (pandascrow.available()) return res.redirect(`${planUrl}?pay=1&p=${encodeURIComponent(participant.id)}`);
 
     // Paystack can't raise a transaction without an email address, and the
     // amount comes off the plan (or, for an installment payer, off their own
@@ -177,6 +172,21 @@ async function processPayment(reference) {
     });
     if (credited) console.log(`[processPayment] agent ${result.agentId} subscription charged ${result.amountNGN}`);
     return credited;
+  }
+
+  // ── Friend-trip organiser fee (the Reminders option) ──────────────────────
+  if (reference.startsWith('TRIPFEE-')) {
+    const fee = await db.raw('SELECT * FROM trip_fees WHERE reference = ?', [reference]);
+    if (!fee || fee.status !== 'awaiting') return false;
+    if (result.amountNGN < Number(fee.amount)) {
+      console.warn(`[processPayment] ${reference} paid ${result.amountNGN}, fee is ${fee.amount} — not switched on`);
+      return false;
+    }
+    const marked = await db.exec(`UPDATE trip_fees SET status = 'paid', paid_at = unixepoch() WHERE reference = ? AND status = 'awaiting'`, [reference]);
+    if (!marked) return false;
+    await db.raw('UPDATE trips SET collection_tier = ? WHERE id = ?', [fee.tier, fee.trip_id]);
+    console.log(`[processPayment] trip ${fee.trip_id} paid the ${fee.tier} fee (${result.amountNGN})`);
+    return true;
   }
 
   // ── AI trip plan pack (₦500 for 3 plans) ──────────────────────────────────

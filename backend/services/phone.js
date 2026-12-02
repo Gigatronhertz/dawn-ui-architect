@@ -1,7 +1,7 @@
 /**
  * Nigerian phone numbers arrive as 0803…, 803…, 234803… or +234803… — all the
- * same person. Pandascrow wants one form (+234…), and so does everything that
- * messages people, so every number is cleaned here on the way in.
+ * same person. Every number is stored in one form (+234…), cleaned here on
+ * the way in.
  * Returns null when what was typed can't be a phone number.
  */
 function normalisePhone(raw) {

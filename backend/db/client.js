@@ -80,12 +80,6 @@ const SCHEMA = [
     fee_note TEXT,
     UNIQUE(state, name)
   )`,
-  `CREATE TABLE IF NOT EXISTS push_subscriptions (
-    id           TEXT PRIMARY KEY,
-    trip_id      TEXT NOT NULL,
-    subscription TEXT NOT NULL,
-    created_at   INTEGER NOT NULL DEFAULT (unixepoch())
-  )`,
   `CREATE TABLE IF NOT EXISTS users (
     id          TEXT PRIMARY KEY,
     email       TEXT UNIQUE NOT NULL,
@@ -435,39 +429,7 @@ const MIGRATIONS = [
   `ALTER TABLE trips ADD COLUMN included_json    TEXT`,
   `ALTER TABLE trips ADD COLUMN pay_by           TEXT`,
   `ALTER TABLE trip_templates ADD COLUMN included_json TEXT`,
-  // Phase 25 — Pandascrow escrow. One row per escrow opened for a traveller
-  // (a fresh one each time an expired transfer account is replaced); the
-  // newest row is the traveller's current one.
-  `CREATE TABLE IF NOT EXISTS escrows (
-    escrow_id      INTEGER PRIMARY KEY,
-    participant_id TEXT NOT NULL,
-    trip_id        TEXT NOT NULL,
-    attempt        INTEGER NOT NULL DEFAULT 1,
-    amount         INTEGER NOT NULL,
-    amount_pay     INTEGER,
-    gateway        TEXT NOT NULL DEFAULT 'virtual_account',
-    status         TEXT NOT NULL DEFAULT 'awaiting',
-    account_number TEXT,
-    account_name   TEXT,
-    bank_name      TEXT,
-    expires_at     TEXT,
-    payment_url    TEXT,
-    reference      TEXT,
-    created_at     INTEGER NOT NULL DEFAULT (unixepoch()),
-    updated_at     INTEGER NOT NULL DEFAULT (unixepoch())
-  )`,
-  `CREATE INDEX IF NOT EXISTS escrows_participant ON escrows (participant_id, created_at)`,
-  // Every webhook Pandascrow sends, keyed on a hash of its body so a retried
-  // delivery is recognised and skipped.
-  `CREATE TABLE IF NOT EXISTS pandascrow_events (
-    id          TEXT PRIMARY KEY,
-    event       TEXT,
-    escrow_id   INTEGER,
-    reference   TEXT,
-    payload     TEXT NOT NULL,
-    received_at INTEGER NOT NULL DEFAULT (unixepoch())
-  )`,
-  // A friend-trip organiser's fee for the reminders or escrow option.
+  // A friend-trip organiser's fee for the Reminders option.
   `CREATE TABLE IF NOT EXISTS trip_fees (
     reference      TEXT PRIMARY KEY,
     trip_id        TEXT NOT NULL,
@@ -481,7 +443,7 @@ const MIGRATIONS = [
     paid_at        INTEGER,
     created_at     INTEGER NOT NULL DEFAULT (unixepoch())
   )`,
-  // What a friend trip has switched on: none (free), notify or escrow.
+  // What a friend trip has switched on: none (free), notify or managed.
   `ALTER TABLE trips ADD COLUMN collection_tier TEXT NOT NULL DEFAULT 'none'`,
   `ALTER TABLE trips ADD COLUMN payout_bank_name TEXT`,
   `ALTER TABLE agents ADD COLUMN payout_bank_name TEXT`,
@@ -522,6 +484,12 @@ const MIGRATIONS = [
   // A place on a trip that takes payment is reserved until the traveller's
   // first payment; unpaid reservations are released (services/reservations.js).
   `ALTER TABLE participants ADD COLUMN released_at INTEGER`,
+  // How long an unpaid place is held on this trip, set by its owner (default 24).
+  `ALTER TABLE trips ADD COLUMN reservation_hours INTEGER`,
+  // The Paystack checkout for a friend-trip fee.
+  `ALTER TABLE trip_fees ADD COLUMN checkout_url TEXT`,
+  // Friend-trip escrow was removed; a trip that had it keeps the reminders it included.
+  `UPDATE trips SET collection_tier = 'notify' WHERE collection_tier = 'escrow'`,
   `CREATE TABLE IF NOT EXISTS risk_reviews (
     flag_id     TEXT PRIMARY KEY,
     status      TEXT NOT NULL,

@@ -1,39 +1,23 @@
-const { verifyIdToken } = require('../services/firebaseAdmin');
-const jwt               = require('../services/jwt');
+const jwt = require('../services/jwt');
 
 /**
  * Resolve a Bearer token to a normalized user object { uid, email, name, picture }.
- * Accepts two token formats:
- *  • Our own HS256 JWT (issued by /auth/google/callback)
- *  • Firebase ID token (issued by Firebase Auth client SDK)
- * Returns null when no valid token is present.
+ * The token is Karije's own HS256 JWT, issued at sign-in (magic link or
+ * email + password). Returns null when no valid token is present.
  */
 async function resolveUser(authHeader) {
   if (!authHeader?.startsWith('Bearer ')) return null;
   const raw = authHeader.slice(7);
 
-  // Try our own JWT first — fast, no network call
   const own = jwt.verify(raw);
   if (own) {
     return { uid: own.uid, email: own.email, name: own.name || null, picture: own.picture || null };
   }
-
-  // Fall back to Firebase ID token (requires Firebase Admin SDK + FIREBASE_SERVICE_ACCOUNT)
-  const firebase = await verifyIdToken(raw);
-  if (firebase) {
-    return {
-      uid:     firebase.uid,
-      email:   firebase.email   || null,
-      name:    firebase.name    || null,
-      picture: firebase.picture || null,
-    };
-  }
-
   return null;
 }
 
 /**
- * Attaches req.user if a valid Bearer token is present (either format).
+ * Attaches req.user if a valid Bearer token is present.
  * Never rejects — sets req.user = null on failure.
  */
 async function optionalAuth(req, _res, next) {

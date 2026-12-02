@@ -10,17 +10,6 @@
  */
 const db = require('../db/client');
 const { sendInstallmentReminderEmail, sendInstallmentDigestEmail, available: emailAvailable } = require('./email');
-const whisper360 = require('./whisper360');
-
-const WHISPER360_TEMPLATES = {
-  nudge:   process.env.WHISPER360_TEMPLATE_INSTALLMENT_NUDGE   || 'karije_installment_reminder',
-  overdue: process.env.WHISPER360_TEMPLATE_INSTALLMENT_OVERDUE || 'karije_installment_overdue',
-  final:   process.env.WHISPER360_TEMPLATE_INSTALLMENT_OVERDUE || 'karije_installment_overdue',
-};
-const WHISPER360_DIGEST_TEMPLATE = process.env.WHISPER360_TEMPLATE_INSTALLMENT_DIGEST || 'karije_installment_digest';
-
-const CHANNEL_ORDER = (process.env.REMINDER_CHANNELS || 'email')
-  .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 
 const HOUR = 3600;
 const DAY  = 24 * HOUR;
@@ -37,9 +26,6 @@ const CYCLE_STEPS = [
   { after: 10 * DAY, tone: 'final'  },
 ];
 const MAX_ATTEMPTS = 6;
-
-const fmtNGN = (n) =>
-  new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n);
 
 /** Everyone whose next installment/reminder is due right now, filtered to
  *  the same backoff schedule reminders.js uses for one-time payments. */
@@ -85,50 +71,21 @@ async function remindInstallment(row, { payBase }) {
   const figures = await installmentFigures(row);
   const link = `${payBase}/pay/${row.id}`;
 
-  const attempts = {
-    async email() {
-      if (!row.email || !emailAvailable()) return false;
-      try {
-        await sendInstallmentReminderEmail({
-          to: row.email, name: row.name, tripName: figures.tripName,
-          monthNumber: figures.monthNumber, totalMonths: figures.months,
-          amountDue: figures.amountDue, paidSoFar: figures.paidSoFar,
-          targetAmount: figures.target, remaining: figures.remaining,
-          monthsUntilTrip: figures.monthsUntilTrip, link,
-          tone: step.tone === 'nudge' ? 'nudge' : 'overdue',
-        });
-        return true;
-      } catch (err) {
-        console.warn(`[installmentReminders] email failed for ${row.id}: ${err.message}`);
-        return false;
-      }
-    },
-    async whatsapp() {
-      if (!row.wa_number || !whisper360.available()) return false;
-      const templateName = WHISPER360_TEMPLATES[step.tone];
-      const variables = {
-        name: row.name || 'there',
-        trip_name: figures.tripName,
-        month_number: String(figures.monthNumber),
-        total_months: String(figures.months),
-        amount_due: fmtNGN(figures.amountDue),
-        remaining: fmtNGN(figures.remaining),
-        months_until_trip: figures.monthsUntilTrip != null ? String(figures.monthsUntilTrip) : '',
-        link,
-      };
-      const result = await whisper360.sendTemplate(row.wa_number, templateName, variables);
-      if (!result.ok) {
-        console.warn(`[installmentReminders] whatsapp failed for ${row.id}: ${result.reason}`);
-      }
-      return result.ok;
-    },
-  };
-
   let channel = null;
-  for (const name of CHANNEL_ORDER) {
-    const attempt = attempts[name];
-    if (!attempt) continue;
-    if (await attempt()) { channel = name; break; }
+  if (row.email && emailAvailable()) {
+    try {
+      await sendInstallmentReminderEmail({
+        to: row.email, name: row.name, tripName: figures.tripName,
+        monthNumber: figures.monthNumber, totalMonths: figures.months,
+        amountDue: figures.amountDue, paidSoFar: figures.paidSoFar,
+        targetAmount: figures.target, remaining: figures.remaining,
+        monthsUntilTrip: figures.monthsUntilTrip, link,
+        tone: step.tone === 'nudge' ? 'nudge' : 'overdue',
+      });
+      channel = 'email';
+    } catch (err) {
+      console.warn(`[installmentReminders] email failed for ${row.id}: ${err.message}`);
+    }
   }
 
   await db.raw(
@@ -184,14 +141,6 @@ async function sendInstallmentDigests() {
     try {
       if (agent.email) {
         await sendInstallmentDigestEmail({ to: agent.email, agencyName: agent.agency_name, link: dashboardUrl, trips });
-      }
-      if (agent.wa_number && whisper360.available()) {
-        await whisper360.sendTemplate(agent.wa_number, WHISPER360_DIGEST_TEMPLATE, {
-          agency_name: agent.agency_name || 'there',
-          trip_count: String(trips.length),
-          subscriber_count: String(subs.length),
-          link: dashboardUrl,
-        });
       }
     } catch (err) {
       console.warn(`[installmentReminders] digest failed for agent ${agent.id}: ${err.message}`);

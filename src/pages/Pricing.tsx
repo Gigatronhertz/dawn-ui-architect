@@ -213,7 +213,7 @@ export default function Pricing() {
                   "Your brand on every trip page",
                   "Pay-monthly plans for your travellers",
                   "Listed on Karije Explore",
-                  "WhatsApp + email reminders and chase-ups",
+                  "Email reminders and chase-ups",
                   "Bookkeeping built in — keep 100% of what you collect",
                   "Free AI trip plans",
                 ].map((f) => (

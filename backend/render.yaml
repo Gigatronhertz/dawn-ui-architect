@@ -5,10 +5,19 @@ services:
     buildCommand: npm install
     startCommand: node index.js
     envVars:
+      # Every setting the backend reads. Values marked sync: false are set in
+      # the Render dashboard (Environment), never committed.
+
+      # ── Server ─────────────────────────────────────────────────────────────
+      # production is what makes the backend use the Turso database below;
+      # anything else uses a local file Render wipes on every deploy.
       - key: NODE_ENV
         value: production
-      - key: PUPPETEER_CACHE_DIR
-        value: /opt/render/project/.puppeteer-cache
+      - key: FRONTEND_URL
+        value: "https://karije.com"
+      # This backend's own public address — pay links in emails use it.
+      - key: BACKEND_URL
+        sync: false
 
       # ── Database (Turso) ───────────────────────────────────────────────────
       - key: DATABASE_URL
@@ -16,126 +25,50 @@ services:
       - key: DATABASE_AUTH_TOKEN
         sync: false
 
-      # ── Admin panel (/admin) ───────────────────────────────────────────────
-      # Required in production. The dev fallback in adminRoutes.js is public,
-      # so it is refused when NODE_ENV=production — if this is unset the admin
-      # panel returns 401 for every request rather than accepting a known key.
-      # Paste the value into the Render dashboard; never commit it.
+      # ── Security ───────────────────────────────────────────────────────────
+      # Signs sign-in sessions; without it nobody can sign in.
+      - key: JWT_SECRET
+        sync: false
+      # The admin panel's password; without it /admin is locked.
       - key: ADMIN_KEY
         sync: false
 
-      # ── Sessions ───────────────────────────────────────────────────────────
-      # Required in production. Signs every sign-in token; without it sign-in
-      # is disabled (the dev fallback in services/jwt.js is public). Use a long
-      # random value and never commit it.
-      - key: JWT_SECRET
+      # ── Payments (Paystack) ────────────────────────────────────────────────
+      # Webhook URL to set in the Paystack dashboard: https://<backend>/payment/webhook
+      - key: PAYSTACK_SECRET_KEY
         sync: false
-
-      # ── AI plan generation (Groq) ──────────────────────────────────────────
-      - key: GROQ_API_KEY
+      # Where "payment received" alerts go (agencies get theirs at their own email).
+      - key: ADMIN_NOTIFY_EMAIL
         sync: false
+      # Optional. Premium features are on; "true" switches them off.
+      - key: PREMIUM_LOCKED
+        value: "false"
+      # Optional. The Karije Pro price per month (default 10000).
+      - key: PRO_SUBSCRIPTION_FEE
+        value: "10000"
+      # Optional. A single payment at or over this is flagged for review (default 500000).
+      - key: RISK_LARGE_PAYMENT_NGN
+        value: "500000"
 
-      # ── Web Push (VAPID) ───────────────────────────────────────────────────
-      - key: VAPID_PUBLIC_KEY
-        value: BPxF52XvvGuQWWYzJCYwDXY6VnH2A6euA1hnWHjWUu7CvgUDZRZ19k5xrbt9XuUFbjHjtQ4JJG3AgBRrilQxtW4
-      - key: VAPID_PRIVATE_KEY
-        sync: false
-      - key: VAPID_EMAIL
-        value: hello@mysquadgo.com
-
-      # ── Email notifications (Resend) ───────────────────────────────────────
+      # ── Email (Resend) ─────────────────────────────────────────────────────
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
         value: "Karije <hello@karije.com>"
-      - key: FRONTEND_URL
-        value: https://karije.com
-      # Public URL of this service. Reminder emails build their Pay now link
-      # from it — a wrong value mails out a button nobody can click.
-      - key: BACKEND_URL
-        value: https://dawn-ui-architect.onrender.com
 
-      # ── Firebase Admin (Google Auth verification) ──────────────────────────
-      - key: FIREBASE_SERVICE_ACCOUNT
+      # ── AI plans ───────────────────────────────────────────────────────────
+      - key: GROQ_API_KEY
+        sync: false
+      # Optional. Which model plans use.
+      - key: GROQ_MODEL
         sync: false
 
-      # ── WhatsApp (Whisper360) — reminders + plan-ready notification ────────
-      - key: WHISPER360_API_KEY
-        sync: false
-      - key: WHISPER360_TEMPLATE_NUDGE
-        sync: false
-      - key: WHISPER360_TEMPLATE_CHASE
-        sync: false
-      - key: WHISPER360_TEMPLATE_FINAL
-        sync: false
-      - key: WHISPER360_TEMPLATE_PLAN_READY
-        sync: false
-      - key: WHISPER360_TEMPLATE_EVENT_REGISTERED
-        sync: false
-
-      - key: WA_DISPLAY_NUMBER
-        sync: false
-
-      # ── Reminders ─────────────────────────────────────────────
-      # Channel order, first that lands wins.
-      - key: REMINDER_CHANNELS
-        value: whatsapp,email
-
-      # ── Payments (Paystack) ────────────────────────────────────────────────
-      - key: PAYSTACK_SECRET_KEY
-        sync: false
-      - key: PAYSTACK_PUBLIC_KEY
-        sync: false
-
-      # ── Payments (Pandascrow escrow) ───────────────────────────────────────
-      # Trip payments move to escrow once the keys are set AND PANDASCROW_ENABLED is true.
-      # Webhook: https://<backend>/pandascrow/webhook
-      - key: PANDASCROW_ENV
-        value: sandbox
-      # Keys alone don't switch payments on; this does, once the check passes.
-      - key: PANDASCROW_ENABLED
-        value: "false"
-      - key: PANDASCROW_SECRET_KEY
-        sync: false
-      - key: PANDASCROW_PUBLIC_KEY
-        sync: false
-      - key: PANDASCROW_UUID
-        sync: false
-      - key: PANDASCROW_FEES_PAID_BY
-        value: buyer
-      # Karije's own trips pay out here. The bank code may be left out — it's
-      # looked up from the bank name in Pandascrow's list.
-      - key: KARIJE_PAYOUT_BANK_NAME
-        sync: false
-      - key: KARIJE_PAYOUT_BANK_CODE
-        sync: false
-      - key: KARIJE_PAYOUT_ACCOUNT_NO
-        sync: false
-      - key: KARIJE_PAYOUT_ACCOUNT_NAME
-        sync: false
-      - key: KARIJE_SELLER_EMAIL
-        value: hello@karije.com
-      - key: KARIJE_SELLER_PHONE
-        sync: false
-
-      # ── Payment alerts and reservations ───────────────────────────────────
-      # Karije's own "payment received" alerts (agencies get theirs at their
-      # account email), and how long an unpaid place stays reserved.
-      - key: ADMIN_NOTIFY_EMAIL
-        sync: false
-      - key: RESERVATION_DAYS
-        value: "7"
-
-      # ── Scrapers ───────────────────────────────────────────────────────────
+      # ── Places and travel prices ───────────────────────────────────────────
       - key: GOOGLE_API_KEY
         sync: false
-      - key: RAPIDAPI_KEY
+      # Bus and travel-price lookups need a browser: a hosted one (Browserless),
+      # or Chrome installed on the server.
+      - key: BROWSERLESS_WS_ENDPOINT
         sync: false
-      - key: AMADEUS_CLIENT_ID
-        sync: false
-      - key: AMADEUS_CLIENT_SECRET
-        sync: false
-
-      # ── CORS ───────────────────────────────────────────────────────────────
-      - key: FRONTEND_ORIGIN
-        value: "https://karije.com"
+      - key: PUPPETEER_CACHE_DIR
+        value: /opt/render/project/.puppeteer-cache

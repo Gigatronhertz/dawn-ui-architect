@@ -1,11 +1,8 @@
 /**
  * Auth context — backed by our own JWT stored in localStorage.
- * The JWT is issued by the backend /auth/google/callback after server-side
- * Google OAuth. No Firebase client SDK calls involved in the sign-in flow,
+ * The JWT is issued by the backend at sign-in (magic link or email and
+ * password). No third-party sign-in SDK is involved,
  * which means ad blockers can't interfere.
- *
- * Firebase client SDK (onAuthStateChanged) is kept for backwards compat but
- * the session.get() JWT is the source of truth for this context.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { session } from '@/lib/api';
@@ -51,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const urlToken = params.get('token');
 
     if (urlToken) {
-      // Came back from /auth/google/callback — save and clean the URL
+      // Came back from a magic sign-in link — save and clean the URL
       session.save(urlToken);
       params.delete('token');
       params.delete('linked');

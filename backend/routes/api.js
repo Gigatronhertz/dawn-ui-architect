@@ -9,10 +9,7 @@ const { requireAuth, optionalAuth } = require('../middleware/auth');
 const aiCredits              = require('../services/aiCredits');
 const premium                = require('../services/premium');
 const { sendPlanReadyEmail, sendPlanConfirmedEmail } = require('../services/email');
-const { sendPlanReadyPush  } = require('../services/webPush');
-const whisper360              = require('../services/whisper360');
 const paystack               = require('../services/paystack');
-const pandascrow             = require('../services/pandascrow');
 const collection             = require('../services/collection');
 const { normalisePhone }     = require('../services/phone');
 const ownership              = require('../services/ownership');
@@ -28,11 +25,6 @@ const reminders              = require('../services/reminders');
 
 let _groq;
 const getGroq = () => { if (!_groq) _groq = new Groq({ apiKey: process.env.GROQ_API_KEY }); return _groq; };
-
-// Created as drafts by scripts/createReminderTemplates.js; approve them once
-// in the Whisper360 console alongside the three reminder templates.
-const WHISPER360_TEMPLATE_PLAN_READY = process.env.WHISPER360_TEMPLATE_PLAN_READY || 'karije_plan_ready';
-const WHISPER360_TEMPLATE_EVENT_REGISTERED = process.env.WHISPER360_TEMPLATE_EVENT_REGISTERED || 'karije_event_registered';
 
 const router = Router();
 
@@ -178,30 +170,6 @@ router.post('/plan', planLimit, optionalAuth, async (req, res) => {
         }).catch(() => {});
       }
 
-      // Web push — find all subscriptions for this trip
-      const pushRows = await db.rawAll(
-        `SELECT subscription FROM push_subscriptions WHERE trip_id = ?`,
-        [tripId]
-      );
-      for (const row of pushRows) {
-        sendPlanReadyPush({
-          subscription: JSON.parse(row.subscription),
-          destination,
-          tripId,
-        }).catch(() => {});
-      }
-
-      // WhatsApp — a first-contact message, so it must be an approved
-      // template (see services/whisper360.js's docblock on the 24h window).
-      if (trip?.notify_wa) {
-        const planUrl = `${(process.env.FRONTEND_URL || 'https://karije.com').replace(/\/$/, '')}/start/trip?job=${tripId}`;
-        whisper360.sendTemplate(trip.notify_wa, WHISPER360_TEMPLATE_PLAN_READY, {
-          destination: destination || 'your trip',
-          link: planUrl,
-        }).then((result) => {
-          if (!result.ok) console.warn(`[api/plan] whatsapp notify failed for ${tripId}: ${result.reason}`);
-        }).catch((err) => console.warn(`[api/plan] whatsapp notify error for ${tripId}:`, err.message));
-      }
     } catch (err) {
       console.error('[api/plan/bg]', err.message);
       await db.raw(`UPDATE trips SET status=? WHERE id=?`, ['error', tripId]);
@@ -368,21 +336,6 @@ router.post('/waitlist', async (req, res) => {
   const src = (typeof source === 'string' && source.trim()) ? source.trim() : 'unknown';
   await db.waitlist.insert({ phone: sanitised, source: src });
 
-  // Event registrations get an immediate WhatsApp confirmation. Everything
-  // else through this generic endpoint (the marketing waitlist, etc.) has no
-  // event to confirm, so it stays silent.
-  if (src.startsWith('event:')) {
-    const eventId = src.slice('event:'.length);
-    db.events.get(eventId)
-      .then((event) => event
-        ? whisper360.sendTemplate(sanitised, WHISPER360_TEMPLATE_EVENT_REGISTERED, { event_name: event.name })
-        : null)
-      .then((result) => {
-        if (result && !result.ok) console.warn(`[api/waitlist] whatsapp confirm failed for ${eventId}: ${result.reason}`);
-      })
-      .catch((err) => console.warn('[api/waitlist] whatsapp confirm error:', err.message));
-  }
-
   return res.json({ ok: true });
 });
 
@@ -465,15 +418,12 @@ router.get('/public/plan/:tripId', async (req, res) => {
     // (in full, or a first instalment); until then it's reserved.
     confirmedCount:   stats.confirmedCount,
     reservesPlaces:   reservations.reservesPlaces(trip),
-    reservationDays:  reservations.reservationDays(),
+    reservationHours: reservations.reservationHours(trip),
     totalCollected:   stats.totalCollected,
     participants:     participants.map(p => ({ name: p.name, paid: !!p.paid, confirmed: !!p.has_paid, createdAt: p.created_at })),
     // Karije collects only for trips it sells: agency and Karije trips, and
-    // friend trips Karije is booking. Pandascrow, once on, replaces Paystack.
-    paymentsEnabled:  collection.collects(trip) && (pandascrow.available() || paystack.available()),
-    // Escrow needs a phone number from every traveller.
-    phoneRequired:    collection.escrowed(trip),
-    paymentProvider:  pandascrow.available() ? 'pandascrow' : 'paystack',
+    // friend trips Karije is booking.
+    paymentsEnabled:  collection.collects(trip) && paystack.available(),
     // Curated trips carry their own presentation (photo, blurb, what's included)
     // and a minimum headcount the squad has to clear for the trip to run.
     curated:          plan.curated || null,
@@ -504,14 +454,10 @@ router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs
   if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     return res.status(400).json({ error: 'That email address does not look right.' });
   }
-  // Numbers arrive as 0803…, 803…, +234803… — store one form. On escrow trips
-  // it's required: Pandascrow needs a phone number for every payer.
+  // Numbers arrive as 0803…, 803…, +234803… — store one form. Optional.
   const cleanWa = normalisePhone(waNumber);
   if (waNumber && !cleanWa) {
     return res.status(400).json({ error: 'That phone number doesn’t look right.', code: 'PHONE_INVALID' });
-  }
-  if (!cleanWa && collection.escrowed(trip)) {
-    return res.status(400).json({ error: 'Add your phone number — it’s needed to pay into escrow.', code: 'PHONE_REQUIRED' });
   }
 
   const participantId = uuid();
@@ -529,7 +475,7 @@ router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs
   return res.json({
     ok: true, count: participants.length, participantId,
     // Pay (or pay a first instalment) by this time to keep the place.
-    reservedUntil: reserved ? reservations.reservedUntil(Math.floor(Date.now() / 1000)) : null,
+    reservedUntil: reserved ? reservations.reservedUntil(Math.floor(Date.now() / 1000), trip) : null,
   });
 });
 
@@ -672,9 +618,6 @@ router.get('/public/plan/:tripId/participant/:participantId', async (req, res) =
       // same thing. The address itself stays server-side — the pay route reads
       // it there, so it never needs to travel to the browser and back.
       hasEmail: !!row.email,
-      // Escrow needs a phone too; travellers who joined before it was asked
-      // for give it on the pay screen.
-      hasPhone: !!row.wa_number,
       paymentPlan:       row.payment_plan || 'full',
       installmentMonths: row.installment_months ? Number(row.installment_months) : null,
       paidAmount:        paidTotal,
@@ -688,7 +631,7 @@ router.get('/public/plan/:tripId/participant/:participantId', async (req, res) =
       // Reserved until the first payment; released if nobody paid in time.
       confirmed:         !!row.paid || (paidTotal ?? await db.participants.paidTotal(row.id)) > 0,
       released:          !!row.released_at,
-      reservedUntil:     row.created_at ? reservations.reservedUntil(row.created_at) : null,
+      reservedUntil:     row.created_at ? reservations.reservedUntil(row.created_at, await db.trips.get(req.params.tripId)) : null,
     });
   } catch (err) {
     console.error('[api/participant-status]', err.message);
@@ -717,9 +660,6 @@ router.get('/public/plan/:tripId/participants', async (req, res) => {
 // Squad member initiates Paystack payment for their share.
 // Returns { authorization_url } — frontend redirects the browser there.
 router.post('/public/plan/:tripId/pay', async (req, res) => {
-  if (pandascrow.available()) {
-    return res.status(409).json({ error: 'Payments now go through escrow — refresh the page to pay.' });
-  }
   if (!paystack.available()) {
     return res.status(503).json({ error: 'Payments are not enabled yet. Check back soon!' });
   }
@@ -791,10 +731,10 @@ router.post('/public/plan/:tripId/pay', async (req, res) => {
 // ── Notification routes ───────────────────────────────────────────────────────
 
 // POST /api/notify/subscribe
-// Stores a push subscription and/or email address for a trip.
+// Stores the email address to tell when a trip's plan is ready.
 // Called from the generating screen — unauthenticated (tripId is the secret).
 router.post('/notify/subscribe', optionalAuth, async (req, res) => {
-  const { tripId, subscription, email, waNumber, ownerKey } = req.body;
+  const { tripId, email, ownerKey } = req.body;
   if (!tripId) return res.status(400).json({ error: 'tripId required.' });
   // The notify email decides whose account a trip is attached to (see
   // db.users.adoptPlans), so only the trip's creator may set it.
@@ -802,14 +742,6 @@ router.post('/notify/subscribe', optionalAuth, async (req, res) => {
   if (!trip) return res.status(404).json({ error: 'Trip not found.' });
   if (!ownership.isCreator(trip, { user: req.user, ownerKey })) {
     return res.status(403).json({ error: 'Only the person who planned this trip can change its notifications.' });
-  }
-
-  // Store push subscription
-  if (subscription && typeof subscription === 'object') {
-    await db.raw(
-      `INSERT OR REPLACE INTO push_subscriptions (id, trip_id, subscription) VALUES (?, ?, ?)`,
-      [uuid(), tripId, JSON.stringify(subscription)]
-    );
   }
 
   // Store notify email
@@ -820,13 +752,7 @@ router.post('/notify/subscribe', optionalAuth, async (req, res) => {
     );
   }
 
-  // Store notify WhatsApp number
-  if (waNumber && typeof waNumber === 'string' && waNumber.replace(/\D/g, '').length >= 10) {
-    await db.raw(
-      `UPDATE trips SET notify_wa = ? WHERE id = ?`,
-      [waNumber.trim(), tripId]
-    );
-  }
+
 
   return res.json({ ok: true });
 });
@@ -1145,9 +1071,10 @@ router.get('/pro/money/:tripId', premium.premiumOnly, requireAuth, requireAgent,
 router.patch('/pro/payout', requireAuth, requireAgent, async (req, res) => {
   try {
     const { bankCode, bankName, accountNo, accountName } = req.body || {};
-    // With Pandascrow live the account is checked with the bank and the name
-    // comes from the bank, never from what was typed — escrow pays out here.
-    if (pandascrow.available()) {
+    // The account is checked with the bank through Paystack, so the name is
+    // the one on the account, never something typed. This is where Karije
+    // pays the agency for its trips.
+    if (paystack.available()) {
       const code = typeof bankCode === 'string' ? bankCode.trim() : '';
       const number = String(accountNo || '').replace(/\D/g, '');
       if (!code || number.length !== 10) {
@@ -1155,7 +1082,7 @@ router.patch('/pro/payout', requireAuth, requireAgent, async (req, res) => {
       }
       let resolved;
       try {
-        resolved = await pandascrow.resolveAccount({ bankCode: code, accountNumber: number });
+        resolved = await paystack.resolveAccount({ bankCode: code, accountNumber: number });
       } catch (err) {
         return res.status(400).json({ error: 'We could not find that account. Check the bank and number.' });
       }
@@ -1501,7 +1428,7 @@ router.get('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) => 
       // confirmed: paid something (in full or a first instalment). reserved:
       // joined, not paid yet, until reservedUntil. released: never paid in time.
       status:            r.released_at ? 'released' : Number(r.paid_total) > 0 || r.paid ? 'confirmed' : 'reserved',
-      reservedUntil:     reservesPlaces ? reservations.reservedUntil(r.created_at) : null,
+      reservedUntil:     reservesPlaces ? reservations.reservedUntil(r.created_at, trip) : null,
     })));
 
     // The trip's money position. For an agency trip the per-head fee is 0, so
@@ -1537,6 +1464,7 @@ router.get('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) => 
         priceLocked:    await priceLocked(trip.id),
         included:       (() => { try { return JSON.parse(trip.included_json || '[]'); } catch (_) { return []; } })(),
         payBy:          trip.pay_by || null,
+        reservationHours: reservations.reservationHours(trip),
         coverImageId: trip.cover_image_id || null,
         coverUrl:     trip.cover_image_id ? `/api/trip-image/${trip.cover_image_id}` : null,
         installmentsEnabled:   !!trip.installments_enabled && !premium.LOCKED,
@@ -1621,7 +1549,7 @@ router.patch('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) =
     const {
       title, summary, listed, squadSize, days, selectedDate, completed, coverImageId,
       installmentsEnabled, installmentMinMonths, installmentMaxMonths, installmentMinAmount,
-      pricePerPerson, included, payBy,
+      pricePerPerson, included, payBy, reservationHours,
     } = req.body || {};
     const sets = [];
     const args = [];
@@ -1633,6 +1561,12 @@ router.patch('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) =
     if (typeof coverImageId === 'string')          { sets.push('cover_image_id=?'); args.push(coverImageId || null); }
     if (included !== undefined)                    { sets.push('included_json=?'); args.push(JSON.stringify(cleanIncluded(included))); }
     if (payBy !== undefined)                       { sets.push('pay_by=?');        args.push(cleanDate(payBy)); }
+    // How long an unpaid place is held: one of the offered choices.
+    if (reservationHours !== undefined) {
+      const h = Number(reservationHours);
+      if (!reservations.ALLOWED_HOURS.includes(h)) return res.status(400).json({ error: 'Choose how long to hold an unpaid place.' });
+      sets.push('reservation_hours=?'); args.push(h);
+    }
 
     if (installmentsEnabled !== undefined) { sets.push('installments_enabled=?'); args.push(installmentsEnabled && !premium.LOCKED ? 1 : 0); }
     if (installmentMinMonths !== undefined || installmentMaxMonths !== undefined) {
@@ -1710,9 +1644,7 @@ router.patch('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) =
 
 // POST /api/pro/trips/:tripId/remind
 // Body: { participantIds?: string[] } — omit to chase everyone still unpaid.
-// Email goes out today; the same call starts using WhatsApp the moment
-// REMINDER_CHANNELS and a provider are configured, because remindNow walks
-// the same channel order the scheduled runner does.
+// Reminders go by email.
 router.post('/pro/trips/:tripId/remind', requireAuth, requireAgent, async (req, res) => {
   try {
     const trip = await agentTripOr403(req, res);
@@ -2358,7 +2290,7 @@ async function createCuratedTrip({ experienceId, days, squadSize, userId }) {
 
   const tripId = uuid();
   // Karije is the organiser on curated trips — no squad phone number yet.
-  await db.trips.insert({ id: tripId, organiser_phone: process.env.WA_DISPLAY_NUMBER || 'karije' });
+  await db.trips.insert({ id: tripId, organiser_phone: 'karije' });
   await db.raw(
     `UPDATE trips SET user_id=?, origin=?, destination=?, days=?, squad_size=?,
        status=?, plan=?, intake_json=?, service_fee_per_person=? WHERE id=?`,
