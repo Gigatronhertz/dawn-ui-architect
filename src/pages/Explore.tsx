@@ -107,7 +107,7 @@ function AgencyTripCard({ trip, mine }: { trip: AgencyListing; mine?: MyTrip }) 
       </span>
       {mine && (
         <span className={`absolute top-3 right-3 kj-label text-[10px] rounded-full px-2.5 py-1 ${mine.status === "paid" ? "bg-google-green text-white" : "bg-ink text-white"}`}>
-          {mine.status === "paid" ? "Paid ✓" : mine.paidAmount > 0 ? "Paying" : "You're in"}
+          {placeLabel(mine)}
         </span>
       )}
       <div className="font-marcellus text-lg text-foreground leading-tight">{trip.name}</div>
@@ -579,13 +579,16 @@ function EventDetail({ event, onClose }: { event: EventItem; onClose: () => void
   );
 }
 
-function ExperienceCard({ exp, onSelect }: { exp: Experience; onSelect: () => void }) {
+/** What a card says about a trip you're on. */
+const placeLabel = (t: MyTrip) => t.status === "paid" ? "Paid ✓" : t.paidAmount > 0 ? "Paying ✓" : "You're in ✓";
+
+function ExperienceCard({ exp, onSelect, mine }: { exp: Experience; onSelect: () => void; mine?: MyTrip }) {
   return (
     <TileCard
       image={cdnImg(exp.imageId, 600, 450)}
       fallbackColor={exp.colorFallback}
       tag={CAT_LABEL[exp.category]}
-      corner={exp.maxDays === 1 ? "1 day" : `Up to ${exp.maxDays} days`}
+      corner={mine ? placeLabel(mine) : exp.maxDays === 1 ? "1 day" : `Up to ${exp.maxDays} days`}
       title={exp.name}
       sub={exp.location}
       price={`${formatNGN(exp.pricePerPersonPerDay)} /person a day`}
@@ -1436,6 +1439,12 @@ export default function Explore() {
   const [agencyTrips, setAgencyTrips] = useState<AgencyListing[]>([]);
   // Trips this account is already on, so their cards say so.
   const [myTrips, setMyTrips] = useState<Record<string, MyTrip>>({});
+  // The same, keyed by the Karije experience a trip was made from. Upcoming
+  // places only; the latest one wins.
+  const myCurated: Record<string, MyTrip> = {};
+  for (const t of Object.values(myTrips)) {
+    if (t.curatedId && !t.past && !myCurated[t.curatedId]) myCurated[t.curatedId] = t;
+  }
   useEffect(() => {
     const token = session.get();
     if (!token) return;
@@ -1793,6 +1802,7 @@ export default function Explore() {
                 <ExperienceCard
                   key={exp.id}
                   exp={exp}
+                  mine={myCurated[exp.id]}
                   onSelect={() => handleSelect(exp)}
                 />
               ))}
@@ -1879,6 +1889,13 @@ export default function Explore() {
                 <MapPin className="w-4 h-4 shrink-0 text-signal" /> {selected.location}
               </p>
             </div>
+            {myCurated[selected.id] && (
+              <Link to={`/plan/${myCurated[selected.id].tripId}`}
+                className="self-start inline-flex items-center gap-3 rounded-full bg-white text-ink pl-4 pr-2 py-2 text-sm font-semibold hover:brightness-95 transition">
+                <span>{placeLabel(myCurated[selected.id])} — you're on this trip</span>
+                <span className="rounded-full bg-signal px-3 py-1">Go to your trip →</span>
+              </Link>
+            )}
             {selected.highlights.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {selected.highlights.slice(0, 4).map(h => (

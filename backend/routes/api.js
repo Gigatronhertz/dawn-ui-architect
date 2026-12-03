@@ -1940,6 +1940,9 @@ async function myPlace(p, trip) {
   return {
     tripId:        trip.id,
     participantId: p.id,
+    // A Karije trip from Explore: the experience it was made from, so the
+    // Explore card for it can say "you're in".
+    curatedId:     collection.parseJson(trip.intake_json)?.curatedId || null,
     name:          trip.title || plan?.curated?.name || trip.destination || 'Trip',
     destination:   trip.destination || null,
     days:          Number(trip.days) || null,

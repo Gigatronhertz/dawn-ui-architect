@@ -89,6 +89,8 @@ export type UserPlan = {
 export type MyTrip = {
   tripId:        string;
   participantId: string;
+  /** For a Karije trip from Explore: the experience it was made from. */
+  curatedId?:    string | null;
   name:          string;
   destination:   string | null;
   days:          number | null;
