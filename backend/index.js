@@ -18,6 +18,19 @@ if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
   console.error('[startup] JWT_SECRET is not set — sign-in is DISABLED until it is. Add it in the host\'s environment settings.');
 }
 
+// A key pasted with a stray space, newline or quotes makes Paystack answer
+// 401 to everything. Clean it once, here, before anything reads it, and say
+// (without printing it) when it doesn't look like a secret key.
+if (process.env.PAYSTACK_SECRET_KEY) {
+  const key = process.env.PAYSTACK_SECRET_KEY.trim().replace(/^["']|["']$/g, '').trim();
+  process.env.PAYSTACK_SECRET_KEY = key;
+  if (!/^sk_(live|test)_\w+$/.test(key)) {
+    console.error(`[startup] PAYSTACK_SECRET_KEY doesn't look like a Paystack secret key (starts "${key.slice(0, 3)}…", ${key.length} chars). It should start sk_live_ — the public key (pk_) won't work.`);
+  } else {
+    console.log(`[startup] Paystack: ${key.startsWith('sk_live_') ? 'LIVE' : 'TEST'} secret key loaded`);
+  }
+}
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
