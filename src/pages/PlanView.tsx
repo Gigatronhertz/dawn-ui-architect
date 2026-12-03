@@ -201,6 +201,10 @@ function PaymentSection({
     ? Math.min(installmentMaxMonths, monthsUntilTrip)
     : installmentMaxMonths;
   const installmentEligible = installmentsEnabled && chooserMax >= installmentMinMonths;
+  // The most months allowed (lowest monthly amount) that still meets the
+  // trip's minimum monthly payment — what the "Pay monthly" button quotes.
+  let longestPlan = chooserMax;
+  while (longestPlan > installmentMinMonths && installmentMinAmount != null && Math.ceil(perPerson / longestPlan) < installmentMinAmount) longestPlan--;
 
   // Ask once on mount who this is. Doubles as recovery: if a payment landed
   // while the page was closed, this is where it gets picked up.
@@ -544,11 +548,16 @@ function PaymentSection({
           </button>
           {installmentEligible && (
             <button
-              onClick={() => setShowChooser(true)}
-              className="w-full text-center text-xs text-muted-foreground hover:text-foreground transition py-1"
+              onClick={() => { setChooseMonths(longestPlan); setShowChooser(true); }}
+              className="w-full rounded-lg border-2 border-foreground/80 bg-background py-3 text-sm font-semibold hover:bg-secondary/60 active:scale-[0.98] transition"
             >
-              Or pay monthly instead
+              Pay monthly — from {fmtNGN(Math.ceil(perPerson / longestPlan))}/month →
             </button>
+          )}
+          {installmentsEnabled && !installmentEligible && (
+            <p className="text-xs text-center text-muted-foreground">
+              Monthly payments aren't available this close to the trip.
+            </p>
           )}
         </div>
       )}
