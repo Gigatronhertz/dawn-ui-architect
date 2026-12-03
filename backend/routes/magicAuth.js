@@ -72,7 +72,12 @@ router.post('/magic', magicLimit, async (req, res) => {
     console.warn('[auth/magic] RESEND_API_KEY not set — returning link in response');
   }
 
-  // Fallback: return the link directly (dev mode or Resend not configured)
+  // Never hand the link back in production: it signs in as whatever email
+  // was typed, so returning it would let anyone sign in as anyone.
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(502).json({ error: 'We couldn’t send the sign-in email. Please try again in a minute.' });
+  }
+  // Local development without email: show the link instead.
   return res.json({ ok: true, preview: verifyUrl });
 });
 

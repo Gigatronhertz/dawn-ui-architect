@@ -7,7 +7,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Check } from "lucide-react";
-import { api, imageUrl, type PublicPlanResponse, type PlanDay } from "@/lib/api";
+import { api, imageUrl, session, type PublicPlanResponse, type PlanDay } from "@/lib/api";
+import { loadTraveller, rememberTraveller } from "@/lib/traveller";
 import { tripImageUrl } from "@/lib/tripImage";
 import { normalisePhone } from "@/lib/phone";
 import { TripCollectionPanel } from "@/components/TripCollectionPanel";
@@ -165,6 +166,7 @@ function PaymentSection({
 }) {
   const [payState, setPayState] = useState<PayState>(justPaid ? "verifying" : "idle");
   const [email, setEmail]       = useState("");
+  useEffect(() => { loadTraveller().then((d) => setEmail((v) => v || d.email)); }, []);
   const [error, setError]       = useState("");
   /**
    * Whether the server already holds an email for this person. They gave one
@@ -604,8 +606,10 @@ function JoinSection({
   tripId, initialCount, initialPaidCount, initialTotalCollected, initialNames,
   perPerson, squadSize, groupMin, paymentsEnabled, justPaid, selectedDate,
   installmentsEnabled, installmentMinMonths, installmentMaxMonths, installmentMinAmount,
-  payFor, reservesPlaces, initialConfirmedCount,
+  payFor, reservesPlaces, initialConfirmedCount, past,
 }: {
+  /** The trip's date has passed: nobody new can join. */
+  past: boolean;
   /** Joining reserves a place until the first payment confirms it. */
   reservesPlaces: boolean; initialConfirmedCount: number;
   /** A participant id from a reminder's pay link. */
@@ -635,7 +639,39 @@ function JoinSection({
   const [emailInput, setEmailInput]   = useState("");
   const [phoneInput, setPhoneInput]   = useState("");
   const [error, setError]             = useState("");
+  // Details we already have (account or this device): joining is one tap.
+  const [known, setKnown]             = useState(false);
+  const [editing, setEditing]         = useState(false);
+  const [alreadyJoined, setAlreadyJoined] = useState(false);
+  const { user } = useAuth();
+  const signedIn = !!user;
   const pollRef                        = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    loadTraveller().then((d) => {
+      if (!live) return;
+      setNameInput((v) => v || d.name);
+      setEmailInput((v) => v || d.email);
+      setPhoneInput((v) => v || d.phone);
+      setKnown(!!(d.name && d.email));
+    });
+    return () => { live = false; };
+  }, []);
+
+  // Signed in on a phone that has never seen this trip: find their place.
+  useEffect(() => {
+    const token = session.get();
+    if (participantId || !token) return;
+    let live = true;
+    api.getMyPlace(tripId, token).then(({ place }) => {
+      if (!live || !place || place.status === "released") return;
+      try { localStorage.setItem(storageKey, place.participantId); } catch { /* private mode */ }
+      setPid(place.participantId);
+      setJoinState("joined");
+    }).catch(() => { /* not signed in any more, or offline */ });
+    return () => { live = false; };
+  }, [tripId, participantId, storageKey]);
 
   useEffect(() => {
     function poll() {
@@ -680,8 +716,15 @@ function JoinSection({
   async function handleJoin(remindMe = false) {
     const phone = phoneInput.trim() ? normalisePhone(phoneInput) : null;
     if (phoneInput.trim() && !phone) { setError("That phone number doesn't look right."); return; }
+    if (!nameInput.trim() || !emailInput.includes("@")) {
+      setEditing(true);
+      setJoinState("name-input");
+      setError("Add your name and email — your receipt and trip updates go there.");
+      return;
+    }
     setJoinState("loading");
     setError("");
+    setAlreadyJoined(false);
     try {
       const { count: newCount, participantId: pid, reservedUntil } = await api.joinPlan(tripId, {
         name:     nameInput.trim()  || undefined,
@@ -691,13 +734,17 @@ function JoinSection({
       });
       setCount(newCount);
       if (nameInput.trim()) setNames(prev => [...prev, nameInput.trim()]);
+      rememberTraveller({ name: nameInput, email: emailInput, phone: phone || "" });
       localStorage.setItem(storageKey, pid);
       setPid(pid);
       if (reservesPlaces) setMine({ confirmed: false, released: false, reservedUntil: reservedUntil ?? null });
       setJoinState(remindMe ? "reminding" : "joined");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
-      setJoinState("error");
+      const msg = err instanceof Error ? err.message : "Something went wrong.";
+      setAlreadyJoined(/already joined/i.test(msg));
+      setError(msg);
+      setEditing(true);
+      setJoinState("name-input");
     }
   }
 
@@ -809,6 +856,7 @@ function JoinSection({
             installmentMaxMonths={installmentMaxMonths}
             installmentMinAmount={installmentMinAmount}
           />
+          {!signedIn && <SaveToAccount tripId={tripId} email={emailInput} />}
         </div>
       ) : joinState === "reminding" ? (
         <div className="rounded-2xl bg-secondary/60 ring-hairline px-4 py-4 text-center space-y-1">
@@ -828,6 +876,18 @@ function JoinSection({
         </div>
       ) : joinState === "name-input" ? (
         <div className="space-y-3">
+          {known && !editing ? (
+            <div className="rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs text-muted-foreground">Joining as</div>
+                <div className="font-semibold truncate">{nameInput}</div>
+                <div className="text-muted-foreground truncate">{emailInput}{phoneInput ? ` · ${phoneInput}` : ""}</div>
+              </div>
+              <button type="button" onClick={() => setEditing(true)} className="text-xs font-semibold underline underline-offset-4 shrink-0">
+                Change
+              </button>
+            </div>
+          ) : (<>
           <input
             type="text" autoFocus value={nameInput}
             onChange={e => setNameInput(e.target.value)}
@@ -849,8 +909,9 @@ function JoinSection({
             className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm outline-none focus:ring-1 focus:ring-primary/40 transition placeholder:text-muted-foreground/60"
           />
           <p className="text-[11px] text-muted-foreground leading-relaxed">
-            We use this to send your receipt and let you know if anything about the trip changes.
+            We use this to send your receipt and let you know if anything about the trip changes. We'll remember it for next time.
           </p>
+          </>)}
 
           <div className="flex gap-2">
             <button onClick={() => handleJoin(false)}
@@ -874,11 +935,25 @@ function JoinSection({
             Can't pay right now — remind me later
           </button>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p className="text-sm text-destructive">
+              {error}{" "}
+              {alreadyJoined && (
+                <Link to={`/login?next=${encodeURIComponent(`/plan/${tripId}`)}`} className="font-semibold underline underline-offset-4">Sign in</Link>
+              )}
+            </p>
+          )}
         </div>
       ) : joinState === "loading" ? (
         <div className="flex justify-center py-4">
           <div className="w-7 h-7 rounded-full border-2 border-signal border-t-transparent animate-spin" />
+        </div>
+      ) : past ? (
+        <div className="rounded-2xl bg-secondary/60 ring-hairline px-4 py-4 text-center">
+          <div className="font-semibold text-sm">This trip has already happened</div>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            <Link to="/start/explore" className="underline underline-offset-4">See trips coming up</Link>
+          </p>
         </div>
       ) : (
         <button onClick={() => setJoinState("name-input")}
@@ -888,6 +963,54 @@ function JoinSection({
         </button>
       )}
     </Card>
+  );
+}
+
+// ── SaveToAccount ─────────────────────────────────────────────────────────────
+
+/**
+ * After joining without an account: one tap emails a sign-in link that brings
+ * them back to this trip. Their place is already under that email, so signing
+ * in puts it in "My trips" and on every device.
+ */
+function SaveToAccount({ tripId, email }: { tripId: string; email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [addr, setAddr] = useState(email);
+  useEffect(() => { setAddr((v) => v || email); }, [email]);
+  async function send() {
+    if (!addr.includes("@")) { setState("error"); return; }
+    setState("sending");
+    try {
+      await api.sendMagicLink({ email: addr.trim(), redirect: `/plan/${tripId}` });
+      setState("sent");
+    } catch {
+      setState("error");
+    }
+  }
+  if (state === "sent") {
+    return (
+      <div className="rounded-2xl bg-secondary/60 ring-hairline px-4 py-3 text-sm text-center">
+        <div className="font-semibold">Check your email</div>
+        <p className="text-muted-foreground mt-0.5">Tap the link we sent to {addr} — this trip will be in your account, on any phone.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-2xl bg-secondary/60 ring-hairline px-4 py-3 text-sm space-y-2">
+      <div>
+        <div className="font-semibold">Keep this trip in your account</div>
+        <p className="text-muted-foreground mt-0.5">See your trips and payments on any phone, and skip typing your details next time. No password needed.</p>
+      </div>
+      {!email && (
+        <input type="email" value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Your email"
+          className="w-full rounded-xl bg-background ring-hairline px-4 py-2.5 text-sm outline-none" />
+      )}
+      <button type="button" onClick={send} disabled={state === "sending"}
+        className="w-full rounded-lg border-2 border-foreground/80 bg-background py-2.5 text-sm font-semibold hover:bg-secondary/60 transition disabled:opacity-50">
+        {state === "sending" ? "Sending…" : `Email me a sign-in link${email ? ` (${email})` : ""}`}
+      </button>
+      {state === "error" && <p className="text-xs text-destructive">Couldn't send that — check the email and try again.</p>}
+    </div>
   );
 }
 
@@ -1290,6 +1413,7 @@ export default function PlanView() {
                 payFor={searchParams.get("p")}
                 reservesPlaces={!!data.reservesPlaces}
                 initialConfirmedCount={data.confirmedCount ?? data.paidCount}
+                past={!!data.past}
               />
             )}
 

@@ -22,6 +22,7 @@ const { processPayment }     = require('../webhook');
 const { CHAT_MODEL }         = require('../services/llm');
 const ledger                 = require('../services/ledger');
 const reminders              = require('../services/reminders');
+const { isPast }             = require('../services/dates');
 
 let _groq;
 const getGroq = () => { if (!_groq) _groq = new Groq({ apiKey: process.env.GROQ_API_KEY }); return _groq; };
@@ -412,6 +413,8 @@ router.get('/public/plan/:tripId', async (req, res) => {
       : plan.cost_breakdown,
     managed:          collection.managedAccepted(trip) ? { price: Number(trip.managed_price), payBy: trip.managed_pay_by || null } : null,
     selectedDate:     trip.selected_date || null,
+    // The trip has happened: nobody can join or pay any more.
+    past:             isPast(trip.selected_date),
     participantCount: participants.length,
     paidCount:        stats.paidCount,
     // On a trip that takes payment, a place is only confirmed by a payment
@@ -444,16 +447,37 @@ router.get('/public/plan/:tripId', async (req, res) => {
 
 // POST /api/public/plan/:tripId/join
 // Squad member taps "I'm in!" — no auth required.
-router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs: 15 * 60 * 1000 }), async (req, res) => {
+router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs: 15 * 60 * 1000 }), optionalAuth, async (req, res) => {
   const trip = await db.trips.get(req.params.tripId);
   if (!trip) return res.status(404).json({ error: 'Plan not found.' });
   if (!SHAREABLE.includes(trip.status)) {
     return res.status(403).json({ error: 'This plan has not been confirmed yet.' });
   }
+  if (isPast(trip.selected_date)) {
+    return res.status(410).json({ error: 'This trip has already happened.', code: 'TRIP_PAST' });
+  }
+
+  // Signed in: the place belongs to their account, and their saved details
+  // fill in anything they left blank.
+  const me = req.user ? await db.users.get(req.user.uid) : null;
+  if (me) {
+    const existing = await db.raw(
+      `SELECT id FROM participants WHERE trip_id = ? AND user_id = ? AND released_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+      [trip.id, me.id]
+    );
+    if (existing) {
+      const participants = await db.participants.get(trip.id);
+      return res.json({ ok: true, count: participants.length, participantId: existing.id, alreadyIn: true, reservedUntil: null });
+    }
+  }
 
   // `remindMe` means "I'm in, but not paying right now" — we keep the contact
   // details so the follow-up can chase them instead of losing them.
-  const { name, email, waNumber, remindMe } = req.body || {};
+  const body = req.body || {};
+  const name = (typeof body.name === 'string' && body.name.trim()) ? body.name : (me?.name || null);
+  const email = (typeof body.email === 'string' && body.email.trim()) ? body.email : (me?.email || '');
+  const waNumber = (typeof body.waNumber === 'string' && body.waNumber.trim()) ? body.waNumber : (me?.phone || null);
+  const { remindMe } = body;
 
   const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -465,6 +489,19 @@ router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs
     return res.status(400).json({ error: 'That phone number doesn’t look right.', code: 'PHONE_INVALID' });
   }
 
+  // Someone not signed in who already has a place under this email: don't
+  // make a second one (it would count them twice). Their trip link is in
+  // their email, and signing in shows it on any device.
+  if (!me && cleanEmail) {
+    const dupe = await db.raw(
+      `SELECT id FROM participants WHERE trip_id = ? AND lower(email) = ? AND released_at IS NULL LIMIT 1`,
+      [trip.id, cleanEmail]
+    );
+    if (dupe) {
+      return res.status(409).json({ error: "You've already joined this trip with that email. Sign in with it to see your place.", code: 'ALREADY_JOINED' });
+    }
+  }
+
   const participantId = uuid();
   await db.participants.insert({
     id:              participantId,
@@ -473,7 +510,16 @@ router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs
     email:           cleanEmail || null,
     wa_number:       cleanWa || null,
     wants_reminders: !!remindMe,
+    // Linked to the account only when it's their own verified email.
+    user_id:         me && (!cleanEmail || cleanEmail === String(me.email).toLowerCase()) ? me.id : null,
   });
+  // Remember what they told us, so next time there's nothing to type.
+  if (me) {
+    await db.raw(
+      `UPDATE users SET name = COALESCE(NULLIF(name, ''), ?), phone = COALESCE(NULLIF(phone, ''), ?) WHERE id = ?`,
+      [name?.trim() || null, cleanWa || null, me.id]
+    );
+  }
   const participants = await db.participants.get(trip.id);
   const reserved = reservations.reservesPlaces(trip);
 
@@ -1776,8 +1822,14 @@ router.post('/auth/link-plan', requireAuth, async (req, res) => {
 router.get('/auth/plans', requireAuth, async (req, res) => {
   const { uid, email } = req.user;
   await db.users.adoptPlans(uid, email);
-  const rows = await db.users.plans(uid);
+  const rows = (await db.users.plans(uid)).filter(t => {
+    // A plan whose date has passed with nobody having paid is gone from the list.
+    const date = t.managed_status === 'accepted' ? (t.selected_date || t.managed_pay_by) : t.selected_date;
+    return !(isPast(date) && Number(t.total_collected || 0) === 0);
+  });
   const plans = rows.map(t => ({
+    selectedDate:     t.selected_date || null,
+    past:             isPast(t.selected_date),
     tripId:           t.id,
     origin:           t.origin,
     destination:      t.destination,
@@ -1849,6 +1901,95 @@ router.get('/auth/me', requireAuth, async (req, res) => {
   });
 });
 
+// GET /api/auth/profile — the details a traveller doesn't want to type twice.
+router.get('/auth/profile', requireAuth, async (req, res) => {
+  const user = await db.users.get(req.user.uid);
+  res.json({ email: req.user.email, name: user?.name || req.user.name || null, phone: user?.phone || null });
+});
+
+// PATCH /api/auth/profile  Body: { name?, phone? }
+router.patch('/auth/profile', requireAuth, async (req, res) => {
+  const { name, phone } = req.body || {};
+  const sets = [], args = [];
+  if (name !== undefined) { sets.push('name = ?'); args.push(String(name || '').trim().slice(0, 60) || null); }
+  if (phone !== undefined) {
+    const clean = phone ? normalisePhone(phone) : null;
+    if (phone && !clean) return res.status(400).json({ error: 'That phone number doesn’t look right.' });
+    sets.push('phone = ?'); args.push(clean);
+  }
+  if (sets.length) {
+    await db.users.upsert({ id: req.user.uid, email: req.user.email, name: req.user.name || null, photo_url: null }).catch(() => {});
+    await db.raw(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...args, req.user.uid]);
+  }
+  const user = await db.users.get(req.user.uid);
+  res.json({ email: req.user.email, name: user?.name || null, phone: user?.phone || null });
+});
+
+/** Where one traveller's place on a trip stands, for "My trips". */
+async function myPlace(p, trip) {
+  const paidRow = await db.raw('SELECT COALESCE(SUM(amount), 0) AS total FROM participant_payments WHERE participant_id = ?', [p.id]);
+  const paidAmount = Number(paidRow?.total || 0);
+  const price = collection.perPersonPrice(trip) || Number(p.amount) || 0;
+  const status = p.paid ? 'paid'
+    : p.released_at ? 'released'
+    : paidAmount > 0 ? (p.payment_plan === 'installment' ? 'paying_monthly' : 'part_paid')
+    : collection.collects(trip) ? 'reserved'
+    : 'joined';
+  let plan = null; try { plan = trip.plan ? JSON.parse(trip.plan) : null; } catch (_) { /* bad JSON */ }
+  const date = trip.selected_date || null;
+  return {
+    tripId:        trip.id,
+    participantId: p.id,
+    name:          trip.title || plan?.curated?.name || trip.destination || 'Trip',
+    destination:   trip.destination || null,
+    days:          Number(trip.days) || null,
+    date,
+    past:          isPast(date),
+    status,
+    price,
+    paidAmount,
+    nextDueAt:     p.next_due_at ? Number(p.next_due_at) : null,
+    reservedUntil: !p.released_at && !paidAmount && reservations.reservesPlaces(trip) ? reservations.reservedUntil(p.created_at, trip) : null,
+    joinedAt:      Number(p.created_at),
+  };
+}
+
+// GET /api/auth/trips — every trip this account has a place on.
+router.get('/auth/trips', requireAuth, async (req, res) => {
+  try {
+    await db.users.adoptPlans(req.user.uid, req.user.email);
+    const rows = await db.rawAll(
+      `SELECT * FROM participants WHERE user_id = ? AND (released_at IS NULL OR paid = 1) ORDER BY created_at DESC`,
+      [req.user.uid]
+    );
+    const seen = new Set();
+    const trips = [];
+    for (const p of rows) {
+      if (seen.has(p.trip_id)) continue;   // one place per trip: the latest
+      const trip = await db.trips.get(p.trip_id);
+      if (!trip) continue;
+      seen.add(p.trip_id);
+      trips.push(await myPlace(p, trip));
+    }
+    res.json({ trips });
+  } catch (err) {
+    console.error('[api/auth/trips]', err.message);
+    res.status(500).json({ error: 'Could not load your trips.' });
+  }
+});
+
+// GET /api/auth/trips/:tripId — this account's place on one trip, if any. Lets
+// the trip page show "you're in" on a phone that has never seen the trip.
+router.get('/auth/trips/:tripId', requireAuth, async (req, res) => {
+  await db.users.adoptPlans(req.user.uid, req.user.email);
+  const p = await db.raw(
+    `SELECT * FROM participants WHERE trip_id = ? AND user_id = ? ORDER BY (released_at IS NULL) DESC, created_at DESC LIMIT 1`,
+    [req.params.tripId, req.user.uid]
+  );
+  const trip = p ? await db.trips.get(req.params.tripId) : null;
+  res.json({ place: p && trip ? await myPlace(p, trip) : null });
+});
+
 // ── GET /api/experiences ────────────────────────────────────────────────────
 // Public endpoint — returns published experiences for a given state.
 
@@ -1884,7 +2025,8 @@ router.get('/listings', async (req, res) => {
       [city, city]
     );
 
-    const agencyTrips = agencyRows.map(r => {
+    // A trip whose date has passed can't be joined any more.
+    const agencyTrips = agencyRows.filter(r => !isPast(r.selected_date)).map(r => {
       let perPerson = 0;
       try { perPerson = JSON.parse(r.plan)?.cost_breakdown?.per_person || 0; } catch (_) {}
       return {
@@ -1989,7 +2131,8 @@ router.get('/events', async (req, res) => {
     const { city = 'Lagos' } = req.query;
     const { cityToState } = require('../services/attractions');
     const stateName = cityToState(city) || city;
-    const events = await db.events.list({ state: stateName, all: false });
+    // Past events stay in the admin, but aren't offered to anyone.
+    const events = (await db.events.list({ state: stateName, all: false })).filter(e => !isPast(e.eventDate));
     res.json({ events });
   } catch (err) {
     console.error('[api/events]', err.message);

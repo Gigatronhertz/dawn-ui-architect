@@ -124,6 +124,11 @@ router.post('/signup', signupLimit, async (req, res) => {
     console.warn('[auth/signup] RESEND_API_KEY not set — verification link:', verifyUrl);
   }
 
+  // Never hand the link back in production: anyone could verify an email
+  // address they don't own.
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(502).json({ error: 'We couldn’t send the verification email. Please try again in a minute.' });
+  }
   // Dev mode — surface the link so local testing works without Resend
   return res.json({ ok: true, preview: verifyUrl });
 });

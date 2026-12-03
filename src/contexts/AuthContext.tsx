@@ -6,6 +6,7 @@
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { session } from '@/lib/api';
+import { forgetTraveller } from "@/lib/traveller";
 
 // Minimal user shape — matches what the backend JWT contains
 export type SessionUser = {
@@ -72,6 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function signOut() {
     session.clear();
+    // A shared phone shouldn't keep the last person's name, email and phone.
+    forgetTraveller();
     setUser(null);
   }
 

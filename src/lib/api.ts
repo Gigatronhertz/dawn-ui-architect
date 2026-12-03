@@ -80,7 +80,29 @@ export type UserPlan = {
   participantCount: number;
   paidCount:        number;
   totalCollected:   number;
+  selectedDate?:    string | null;
+  /** The trip's date has passed (only kept on the list if someone paid). */
+  past?:            boolean;
 };
+
+/** A trip this account has a place on (GET /api/auth/trips). */
+export type MyTrip = {
+  tripId:        string;
+  participantId: string;
+  name:          string;
+  destination:   string | null;
+  days:          number | null;
+  date:          string | null;
+  past:          boolean;
+  status:        "paid" | "paying_monthly" | "part_paid" | "reserved" | "joined" | "released";
+  price:         number;
+  paidAmount:    number;
+  nextDueAt:     number | null;
+  reservedUntil: number | null;
+  joinedAt:      number;
+};
+
+export type Profile = { email: string; name: string | null; phone: string | null };
 
 /** Returned by GET /api/public/plan/:tripId — safe to show without auth */
 export type PublicPlanResponse = {
@@ -98,6 +120,8 @@ export type PublicPlanResponse = {
   cost_breakdown:   TripPlan['cost_breakdown'];
   participantCount: number;
   selectedDate:     string | null;
+  /** The trip date has passed: no joining. */
+  past?:            boolean;
   paidCount:        number;
   totalCollected:   number;
   paymentsEnabled:  boolean;
@@ -638,6 +662,16 @@ export const api = {
       '/api/auth/me', bearer(token)
     ),
 
+  /** Saved details: name and phone, so a traveller types them once. */
+  getProfile: (token: string) => get<Profile>('/api/auth/profile', bearer(token)),
+  updateProfile: (body: { name?: string | null; phone?: string | null }, token: string) =>
+    patch<Profile>('/api/auth/profile', body, bearer(token)),
+  /** Every trip this account has a place on. */
+  getMyTrips: (token: string) => get<{ trips: MyTrip[] }>('/api/auth/trips', bearer(token)),
+  /** This account's place on one trip, if it has one. */
+  getMyPlace: (tripId: string, token: string) =>
+    get<{ place: MyTrip | null }>(`/api/auth/trips/${encodeURIComponent(tripId)}`, bearer(token)),
+
   /** Fetch the public (confirmed) plan — no auth needed. */
   getPublicPlan:  (tripId: string) =>
     get<PublicPlanResponse>(`/api/public/plan/${tripId}`),
@@ -650,7 +684,7 @@ export const api = {
     tripId: string,
     opts: { name?: string; email?: string; waNumber?: string; remindMe?: boolean } = {},
   ) =>
-    post<{ ok: boolean; count: number; participantId: string; reservedUntil?: number | null }>(
+    post<{ ok: boolean; count: number; participantId: string; reservedUntil?: number | null; alreadyIn?: boolean }>(
       `/api/public/plan/${tripId}/join`,
       {
         name:     opts.name     || null,
@@ -658,6 +692,8 @@ export const api = {
         waNumber: opts.waNumber || null,
         remindMe: !!opts.remindMe,
       },
+      // Signed in: the place goes on their account.
+      session.get() ? bearer(session.get()!) : undefined,
     ),
   /**
    * Whether this person has actually paid, according to the server.

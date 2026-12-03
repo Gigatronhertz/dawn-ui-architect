@@ -11,6 +11,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, session } from "@/lib/api";
+import { loadTraveller } from "@/lib/traveller";
 import { Nav } from "@/components/Nav";
 
 type AuthMode    = "signin" | "signup" | "magic";
@@ -31,10 +32,11 @@ export default function Login() {
   const verified  = searchParams.get("verified")   === "1";
   const authError = searchParams.get("auth_error");
 
-  // Landing-page "sign up" CTAs link here with ?mode=signup to open straight
-  // into account creation instead of the sign-in tab.
+  // The email link is the default: it works whether or not they have an
+  // account yet, so nobody has to decide between "sign in" and "sign up".
+  // ?mode=signup / ?mode=password open the password forms.
   const [authMode, setAuthMode] = useState<AuthMode>(
-    searchParams.get("mode") === "signup" ? "signup" : "signin"
+    searchParams.get("mode") === "signup" ? "signup" : searchParams.get("mode") === "password" ? "signin" : "magic"
   );
   const [email,        setEmail]        = useState("");
   const [password,     setPassword]     = useState("");
@@ -50,6 +52,9 @@ export default function Login() {
   }, [user, loading, navigate, nextUrl]);
 
   useEffect(() => { document.title = "Sign in · Karije"; }, []);
+  // The email they used to join a trip on this phone.
+  useEffect(() => { loadTraveller().then((d) => setEmail((v) => v || d.email)); }, []);
+  const fromTrip = nextUrl.startsWith("/plan/");
 
   function resetForm(mode: AuthMode) {
     setAuthMode(mode);
@@ -136,7 +141,7 @@ export default function Login() {
             <p className="font-jost font-light text-sm text-muted-foreground leading-relaxed">
               {isSignup
                 ? <><span>We sent a verification link to </span><strong className="text-foreground">{sentTo}</strong><span>. Click it to activate your account, then sign in.</span></>
-                : <><span>We sent a sign-in link to </span><strong className="text-foreground">{sentTo}</strong><span>. Tap it to open your plans.</span></>
+                : <><span>We sent a link to </span><strong className="text-foreground">{sentTo}</strong><span>. Tap it on this phone to {fromTrip ? "go back to your trip" : "open your trips"}. It works for 15 minutes.</span></>
               }
             </p>
             <button
@@ -185,18 +190,20 @@ export default function Login() {
 
         {/* Heading */}
         <h1 className="font-marcellus text-3xl text-foreground mb-1">
-          {authMode === "signin" ? "Sign in" : authMode === "signup" ? "Create account" : "Email link"}
+          {authMode === "signin" ? "Sign in" : authMode === "signup" ? "Create account" : "Sign in or create an account"}
         </h1>
         <p className="font-jost font-light text-sm text-muted-foreground mb-7 leading-relaxed">
           {authMode === "signin"
             ? "Access your trip plans and squad payments."
             : authMode === "signup"
             ? "Set up your Karije account. We'll send a verification email."
-            : "We'll send a sign-in link — no password needed."}
+            : fromTrip
+            ? "Use the email you joined the trip with. We'll email you a link that brings you straight back — no password needed."
+            : "Enter your email and we'll send you a link to sign in. New to Karije? The same link creates your account — no password needed."}
         </p>
 
-        {/* Tab switcher */}
-        <div className="flex gap-1 mb-7 border-b border-border">
+        {/* Tab switcher — password sign-in and sign-up */}
+        {authMode !== "magic" && <div className="flex gap-1 mb-7 border-b border-border">
           {(["signin", "signup"] as const).map((mode) => (
             <button
               key={mode}
@@ -210,7 +217,7 @@ export default function Login() {
               {mode === "signin" ? "Sign in" : "Create account"}
             </button>
           ))}
-        </div>
+        </div>}
 
         {/* ── Sign-in form ── */}
         {authMode === "signin" && (
@@ -243,7 +250,7 @@ export default function Login() {
 
             <button type="button" onClick={() => resetForm("magic")}
               className="w-full py-2 text-xs font-jost font-light text-muted-foreground hover:text-foreground transition-colors text-center">
-              Forgot password? Get a sign-in link instead →
+              Forgot password, or don't want one? Get an email link →
             </button>
           </form>
         )}
@@ -299,14 +306,11 @@ export default function Login() {
 
             <button type="submit" disabled={isBusy || !email.trim()}
               className="w-full bg-signal text-ink py-3.5 font-semibold rounded-[0.65rem] text-base hover:brightness-105 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-              {isBusy ? "Sending…" : "Send sign-in link"}
+              {isBusy ? "Sending…" : "Continue with email"}
             </button>
-            <p className="text-center text-xs font-jost font-light text-muted-foreground pt-0.5">
-              No password needed — we'll email a secure link.
-            </p>
             <button type="button" onClick={() => resetForm("signin")}
               className="w-full py-1.5 text-xs font-jost font-light text-muted-foreground hover:text-foreground transition-colors text-center">
-              ← Back to sign in
+              Have a password? Sign in with it →
             </button>
           </form>
         )}

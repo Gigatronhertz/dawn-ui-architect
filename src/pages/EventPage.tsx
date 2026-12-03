@@ -83,6 +83,9 @@ export default function EventPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="kj-label text-[10px] rounded-full bg-signal text-ink px-2.5 py-1">Event</span>
               {free && <span className="kj-label text-[10px] rounded-full bg-white text-ink px-2.5 py-1">Free entry</span>}
+              {event.eventDate && /^\d{4}-\d{2}-\d{2}/.test(event.eventDate) && new Date(`${event.eventDate.slice(0, 10)}T23:59:59+01:00`).getTime() < Date.now() && (
+                <span className="kj-label text-[10px] rounded-full bg-ink text-white ring-1 ring-white/40 px-2.5 py-1">This event has passed</span>
+              )}
             </div>
             <p className="kj-eyebrow">{formatEventDate(event.eventDate)}</p>
             <h1 className="text-[clamp(2.4rem,6.5vw,4.25rem)] leading-[1] text-white">{event.name}</h1>

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, type UserPlan, type SquadMember } from "@/lib/api";
+import { api, type UserPlan, type SquadMember, type MyTrip, type Profile } from "@/lib/api";
+import { normalisePhone } from "@/lib/phone";
 import { Nav } from "@/components/Nav";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { tripImageUrl } from "@/lib/tripImage";
@@ -27,6 +28,7 @@ export default function MyPlans() {
   const { user, loading, getIdToken } = useAuth();
 
   const [plans, setPlans]     = useState<UserPlan[]>([]);
+  const [trips, setTrips]     = useState<MyTrip[]>([]);
   const [fetching, setFetching] = useState(false);
   const [error, setError]     = useState<string | null>(null);
   const cardsReveal = useScrollReveal<HTMLOListElement>();
@@ -40,8 +42,10 @@ export default function MyPlans() {
     const token = getIdToken();
     if (!token) { setError("Not signed in."); return; }
     setFetching(true);
-    api.getMyPlans(token)
-      .then(data => setPlans(data.plans))
+    Promise.all([
+      api.getMyPlans(token).then(data => setPlans(data.plans)),
+      api.getMyTrips(token).then(data => setTrips(data.trips)).catch(() => setTrips([])),
+    ])
       .catch(err => setError(err.message))
       .finally(() => setFetching(false));
   }, [user, getIdToken]);
@@ -81,8 +85,10 @@ export default function MyPlans() {
       </section>
 
       <div id="trips" className="mx-auto max-w-5xl px-6 pt-12 md:pt-16 pb-24 space-y-6 scroll-mt-20">
-        <div className="flex items-end justify-between gap-4">
-          <h2 className="kj-title-sm">Your trips</h2>
+        <JoinedTrips trips={trips} />
+
+        <div className="flex items-end justify-between gap-4 pt-4">
+          <h2 className="kj-title-sm">Plans you've made</h2>
           {plans.length > 0 && <span className="text-sm text-muted-foreground">{plans.length} saved</span>}
         </div>
 
@@ -99,9 +105,15 @@ export default function MyPlans() {
           </div>
         )}
 
-        {!fetching && plans.length === 0 && !error && (
+        {!fetching && plans.length === 0 && !error && trips.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            None yet. <Link to="/start" className="font-semibold underline underline-offset-4">Plan a trip with your friends</Link>
+          </p>
+        )}
+
+        {!fetching && plans.length === 0 && !error && trips.length === 0 && (
           <div className="kj-card p-10 text-center flex flex-col items-center gap-3">
-            <div className="font-display text-2xl">No saved plans yet</div>
+            <div className="font-display text-2xl">No plans yet</div>
             <p className="text-sm text-muted-foreground">Pick a trip on Explore or plan your own, and it'll be saved here.</p>
             <Link to="/start/explore" className="kj-btn rounded-full mt-2">Explore trips <ArrowRight className="w-4 h-4" /></Link>
           </div>
@@ -204,6 +216,8 @@ export default function MyPlans() {
           </ol>
         )}
 
+        <YourDetails />
+
         <a href="mailto:hello@karije.com?subject=Help%20with%20my%20trip" className="group kj-card kj-card-hover flex items-center gap-4 p-5 mt-4">
           <span className="w-12 h-12 shrink-0 rounded-full bg-signal text-ink grid place-items-center"><MessageCircle className="w-5 h-5" /></span>
           <span className="flex-1">
@@ -214,6 +228,132 @@ export default function MyPlans() {
         </a>
       </div>
     </main>
+  );
+}
+
+// ── Trips you're on ─────────────────────────────────────────────────────────
+
+const PLACE: Record<MyTrip["status"], { label: string; cls: string }> = {
+  paid:           { label: "Paid",            cls: "text-google-green bg-google-green/10" },
+  paying_monthly: { label: "Paying monthly",  cls: "text-foreground bg-signal/30" },
+  part_paid:      { label: "Part paid",       cls: "text-foreground bg-signal/30" },
+  reserved:       { label: "Reserved — not paid", cls: "text-foreground bg-secondary" },
+  joined:         { label: "You're in",       cls: "text-foreground bg-secondary" },
+  released:       { label: "Place released",  cls: "text-muted-foreground bg-secondary" },
+};
+
+const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const fmtUnix = (t: number) => new Date(t * 1000).toLocaleDateString("en-NG", { day: "numeric", month: "short" });
+
+function JoinedTrips({ trips }: { trips: MyTrip[] }) {
+  const [showPast, setShowPast] = useState(false);
+  if (trips.length === 0) return null;
+  const upcoming = trips.filter(t => !t.past).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+  const past = trips.filter(t => t.past);
+  return (
+    <section className="space-y-4">
+      <div className="flex items-end justify-between gap-4">
+        <h2 className="kj-title-sm">Trips you're on</h2>
+        <span className="text-sm text-muted-foreground">{upcoming.length} coming up</span>
+      </div>
+      {upcoming.length === 0 && <p className="text-sm text-muted-foreground">Nothing coming up right now.</p>}
+      <ul className="grid gap-3 md:grid-cols-2">
+        {upcoming.map(t => <TripPlace key={t.tripId} t={t} />)}
+      </ul>
+      {past.length > 0 && (
+        <div>
+          <button type="button" onClick={() => setShowPast(v => !v)} className="text-sm font-semibold underline underline-offset-4">
+            {showPast ? "Hide" : "Show"} past trips ({past.length})
+          </button>
+          {showPast && <ul className="grid gap-3 md:grid-cols-2 mt-3 opacity-80">{past.map(t => <TripPlace key={t.tripId} t={t} />)}</ul>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TripPlace({ t }: { t: MyTrip }) {
+  const badge = PLACE[t.status];
+  const owes = t.price > 0 && t.paidAmount < t.price && t.status !== "released" && t.status !== "joined" && !t.past;
+  return (
+    <li className="kj-card p-4 flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-semibold truncate">{t.name}</div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            {t.date ? fmtDay(t.date) : "Date to be confirmed"}{t.days ? ` · ${t.days} day${t.days === 1 ? "" : "s"}` : ""}
+          </div>
+        </div>
+        <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 shrink-0 ${badge.cls}`}>{t.past && t.status !== "paid" ? "Ended" : badge.label}</span>
+      </div>
+      {t.price > 0 && t.status !== "joined" && (
+        <div>
+          <div className="flex justify-between text-xs text-muted-foreground mb-1">
+            <span>{fmtNGN(t.paidAmount)} of {fmtNGN(t.price)} paid</span>
+            {t.status === "paying_monthly" && t.nextDueAt && <span>Next: {fmtUnix(t.nextDueAt)}</span>}
+            {t.status === "reserved" && t.reservedUntil && <span>Pay by {fmtUnix(t.reservedUntil)}</span>}
+          </div>
+          <div className="h-1.5 rounded-full bg-secondary/60 overflow-hidden">
+            <div className="h-full rounded-full bg-signal" style={{ width: `${Math.min(100, (t.paidAmount / t.price) * 100)}%` }} />
+          </div>
+        </div>
+      )}
+      <Link to={`/plan/${t.tripId}`} className={owes ? "kj-btn rounded-full text-xs px-4 py-2 self-start" : "text-sm font-semibold underline underline-offset-4 self-start"}>
+        {owes ? (t.status === "reserved" ? "Pay to confirm your place →" : "Pay the next part →") : t.status === "released" ? "Join again →" : "View trip →"}
+      </Link>
+    </li>
+  );
+}
+
+// ── Your details ─────────────────────────────────────────────────────────────
+
+/** Name and phone, saved once and filled in on every trip they join. */
+function YourDetails() {
+  const { getIdToken } = useAuth();
+  const [p, setP] = useState<Profile | null>(null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    const token = getIdToken();
+    if (!token) return;
+    api.getProfile(token).then((r) => { setP(r); setName(r.name || ""); setPhone(r.phone || ""); }).catch(() => {});
+  }, [getIdToken]);
+  if (!p) return null;
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const token = getIdToken();
+    if (!token) return;
+    if (phone.trim() && !normalisePhone(phone)) { setMsg("That phone number doesn't look right."); return; }
+    try {
+      const r = await api.updateProfile({ name: name.trim() || null, phone: phone.trim() || null }, token);
+      setP(r); setMsg("Saved — we'll fill these in for you when you join a trip.");
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Couldn't save that.");
+    }
+  }
+  return (
+    <form onSubmit={save} className="kj-card p-5 space-y-3">
+      <div>
+        <h2 className="font-semibold">Your details</h2>
+        <p className="text-sm text-muted-foreground">Filled in for you whenever you join a trip.</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <label className="text-xs text-muted-foreground">Name
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="mt-1 w-full rounded-xl bg-secondary/60 ring-hairline px-3 py-2.5 text-sm text-foreground outline-none" />
+        </label>
+        <label className="text-xs text-muted-foreground">Email
+          <input value={p.email} disabled className="mt-1 w-full rounded-xl bg-secondary/30 ring-hairline px-3 py-2.5 text-sm text-muted-foreground" />
+        </label>
+        <label className="text-xs text-muted-foreground">Phone
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" placeholder="0803 123 4567" className="mt-1 w-full rounded-xl bg-secondary/60 ring-hairline px-3 py-2.5 text-sm text-foreground outline-none" />
+        </label>
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="submit" className="kj-btn rounded-full text-sm px-5 py-2">Save</button>
+        {msg && <span className="text-sm text-muted-foreground">{msg}</span>}
+      </div>
+    </form>
   );
 }
 

@@ -490,6 +490,11 @@ const MIGRATIONS = [
   `ALTER TABLE trip_fees ADD COLUMN checkout_url TEXT`,
   // Friend-trip escrow was removed; a trip that had it keeps the reminders it included.
   `UPDATE trips SET collection_tier = 'notify' WHERE collection_tier = 'escrow'`,
+  // A traveller's place belongs to their account, so it follows them to any
+  // device; their phone is remembered so they don't type it again.
+  `ALTER TABLE participants ADD COLUMN user_id TEXT`,
+  `CREATE INDEX IF NOT EXISTS idx_participants_user ON participants(user_id)`,
+  `ALTER TABLE users ADD COLUMN phone TEXT`,
   `CREATE TABLE IF NOT EXISTS risk_reviews (
     flag_id     TEXT PRIMARY KEY,
     status      TEXT NOT NULL,
@@ -1135,6 +1140,7 @@ async function getUser(id) {
 async function getUserPlans(userId) {
   const res = await client.execute({
     sql: `SELECT t.id, t.origin, t.destination, t.days, t.squad_size, t.status, t.plan, t.created_at,
+          t.selected_date, t.pay_by, t.managed_pay_by, t.managed_status, t.collection_tier,
           (SELECT COUNT(*)                FROM participants p WHERE p.trip_id = t.id AND p.released_at IS NULL) AS participant_count,
           (SELECT COUNT(*)                FROM participants p WHERE p.trip_id = t.id AND p.paid=1)              AS paid_count,
           (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.trip_id = t.id)              AS total_collected
@@ -1156,17 +1162,31 @@ async function adoptUserPlansByEmail(userId, email) {
             AND notify_email IS NOT NULL AND lower(notify_email) = lower(?)`,
     args: [userId, email],
   });
+  // Places on trips joined with this email before signing in.
+  await client.execute({
+    sql: `UPDATE participants SET user_id = ? WHERE user_id IS NULL
+            AND email IS NOT NULL AND lower(email) = lower(?)`,
+    args: [userId, email],
+  });
+  // And the name and phone they gave when joining, if the account has none.
+  await client.execute({
+    sql: `UPDATE users SET
+            name  = COALESCE(NULLIF(name, ''),  (SELECT p.name      FROM participants p WHERE p.user_id = users.id AND p.name      IS NOT NULL ORDER BY p.created_at DESC LIMIT 1)),
+            phone = COALESCE(NULLIF(phone, ''), (SELECT p.wa_number FROM participants p WHERE p.user_id = users.id AND p.wa_number IS NOT NULL ORDER BY p.created_at DESC LIMIT 1))
+          WHERE id = ?`,
+    args: [userId],
+  });
 }
 
 // ── Participant helpers ────────────────────────────────────────────────────
 
-async function insertParticipant({ id, trip_id, name, email, wa_number, wants_reminders }) {
+async function insertParticipant({ id, trip_id, name, email, wa_number, wants_reminders, user_id }) {
   await client.execute({
-    sql: `INSERT INTO participants (id, trip_id, name, email, wa_number, wants_reminders)
-          VALUES (?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO participants (id, trip_id, name, email, wa_number, wants_reminders, user_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`,
     args: [
       id, trip_id, name ?? null, email ?? null, wa_number ?? null,
-      wants_reminders ? 1 : 0,
+      wants_reminders ? 1 : 0, user_id ?? null,
     ],
   });
 }

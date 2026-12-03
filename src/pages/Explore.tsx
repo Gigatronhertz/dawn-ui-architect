@@ -4,8 +4,8 @@ import { MapPin, Check, ArrowLeft, ArrowRight, CalendarDays, Users } from "lucid
 import { Nav } from "@/components/Nav";
 import { BrandIcon, CATEGORY_ICON_PATHS } from "@/lib/brandIcons";
 import { LAGOS_EXPERIENCES, type Experience, type DaySchedule } from "@/data/experiences";
-import type { AgencyListing } from "@/lib/api";
-import { api, imageUrl } from "@/lib/api";
+import type { AgencyListing, MyTrip } from "@/lib/api";
+import { api, imageUrl, session } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { tripImageUrl } from "@/lib/tripImage";
 import { toVenue, VENUE_VIBES, VIBE_EMOJI, type VenueItem } from "@/lib/attractions";
@@ -96,7 +96,7 @@ function PageHeader({ onBack }: { onBack?: () => void }) {
  * A trip an agency listed. It links straight to the public plan page, which is
  * the same page its share link points at — one destination, one behaviour.
  */
-function AgencyTripCard({ trip }: { trip: AgencyListing }) {
+function AgencyTripCard({ trip, mine }: { trip: AgencyListing; mine?: MyTrip }) {
   return (
     <Link
       to={trip.href}
@@ -105,11 +105,17 @@ function AgencyTripCard({ trip }: { trip: AgencyListing }) {
       <span className="absolute top-3 left-3 kj-label text-[10px] rounded-full bg-signal text-ink px-2.5 py-1">
         {trip.agency}
       </span>
+      {mine && (
+        <span className={`absolute top-3 right-3 kj-label text-[10px] rounded-full px-2.5 py-1 ${mine.status === "paid" ? "bg-google-green text-white" : "bg-ink text-white"}`}>
+          {mine.status === "paid" ? "Paid ✓" : mine.paidAmount > 0 ? "Paying" : "You're in"}
+        </span>
+      )}
       <div className="font-marcellus text-lg text-foreground leading-tight">{trip.name}</div>
       {trip.tagline && (
         <div className="font-jost font-light text-xs text-muted-foreground mt-1 line-clamp-2">{trip.tagline}</div>
       )}
       <div className="font-jost text-xs text-muted-foreground mt-2 tabular-nums">
+        {trip.date ? `${new Date(`${trip.date}T12:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short" })} · ` : ""}
         {trip.location} · {trip.days}{trip.days === 1 ? " day" : " days"}
         {trip.perPerson > 0 ? ` · ${formatNGN(trip.perPerson)}` : ""}
       </div>
@@ -1428,6 +1434,15 @@ export default function Explore() {
   // Trips an agency built and chose to list. They sit in the same catalog as
   // Karije's own, but say who is running them.
   const [agencyTrips, setAgencyTrips] = useState<AgencyListing[]>([]);
+  // Trips this account is already on, so their cards say so.
+  const [myTrips, setMyTrips] = useState<Record<string, MyTrip>>({});
+  useEffect(() => {
+    const token = session.get();
+    if (!token) return;
+    api.getMyTrips(token)
+      .then(({ trips }) => setMyTrips(Object.fromEntries(trips.filter(t => t.status !== "released").map(t => [t.tripId, t]))))
+      .catch(() => { /* signed out, or offline */ });
+  }, []);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   // Pre-select a category chip when arriving from a landing-page link like
@@ -1785,7 +1800,7 @@ export default function Explore() {
                   are only shown on the unfiltered view rather than silently
                   dropped by a filter that does not apply to them. */}
               {vibe === "all" && shownAgencyTrips.map((t) => (
-                <AgencyTripCard key={t.id} trip={t} />
+                <AgencyTripCard key={t.id} trip={t} mine={myTrips[t.id]} />
               ))}
             </div>
           )}
