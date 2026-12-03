@@ -1,4 +1,11 @@
 const axios = require('axios').create({ timeout: 20000 }); // never let a slow Paystack hang a request
+// Put Paystack's own reason ("Invalid key", "Invalid Email Address Passed")
+// in the error message, so the logs say why a call failed, not just "400".
+axios.interceptors.response.use(null, (err) => {
+  const why = err.response?.data?.message;
+  if (why) err.message = `Paystack ${err.response.status}: ${why}`;
+  return Promise.reject(err);
+});
 
 // PAYSTACK_BASE_URL is only for the local tests' stand-in.
 const BASE = (process.env.PAYSTACK_BASE_URL || 'https://api.paystack.co').replace(/\/$/, '');

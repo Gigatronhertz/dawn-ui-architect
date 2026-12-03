@@ -941,6 +941,7 @@ export default function PlanView() {
   const { tripId }      = useParams<{ tripId: string }>();
   const [searchParams]  = useSearchParams();
   const justPaid        = searchParams.get("paid") === "1";
+  const payErr          = searchParams.get("payerr");
   const toClaim         = searchParams.get("claim") === "1";
 
   const [data, setData]     = useState<PublicPlanResponse | null>(null);
@@ -1071,6 +1072,19 @@ export default function PlanView() {
                 <Link to="/my-plans" className="underline hover:text-foreground">My Plans</Link>.
               </p>
             </div>
+          </div>
+        )}
+
+        {/* Couldn't start a payment from a pay link */}
+        {payErr && !justPaid && (
+          <div role="alert" className="rounded-2xl bg-destructive/10 ring-1 ring-destructive/20 px-5 py-4 print:hidden">
+            <div className="font-display font-semibold text-destructive">We couldn't open the payment page</div>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {payErr === "email" ? "We need your email for the receipt — add it below and pay from there."
+                : payErr === "amount" ? "This trip has no price set yet. Ask the organiser, then try again."
+                : payErr === "nopay" ? "This trip isn't paid through Karije — the organiser will tell you how to pay."
+                : "Nothing was charged. Please try again in a minute; if it keeps happening, email hello@karije.com."}
+            </p>
           </div>
         )}
 

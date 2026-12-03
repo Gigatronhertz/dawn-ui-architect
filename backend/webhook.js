@@ -19,11 +19,15 @@ const router = Router();
 router.get('/pay/:participantId', async (req, res) => {
   const frontendUrl = (process.env.FRONTEND_URL || 'https://karije.com').replace(/\/$/, '');
 
+  let planUrl = null;
   try {
     const participant = await db.participants.getById(req.params.participantId);
-    if (!participant) return res.redirect(frontendUrl);
+    if (!participant) {
+      console.warn('[pay] no such participant', req.params.participantId);
+      return res.redirect(`${frontendUrl}/my-plans`);
+    }
 
-    const planUrl = `${frontendUrl}/plan/${participant.trip_id}`;
+    planUrl = `${frontendUrl}/plan/${participant.trip_id}`;
 
     // Never send someone to pay for something they've already paid for.
     if (participant.paid) return res.redirect(`${planUrl}?paid=1`);
@@ -36,11 +40,18 @@ router.get('/pay/:participantId', async (req, res) => {
     // form that asks.
     const trip = await db.trips.get(participant.trip_id);
     // A friend trip Karije isn't booking doesn't take payments through Karije.
-    if (!trip || !collects(trip)) return res.redirect(planUrl);
+    if (!trip || !collects(trip)) {
+      console.warn('[pay] trip does not take payment through Karije', participant.trip_id);
+      return res.redirect(`${planUrl}?payerr=nopay`);
+    }
     const { targetAmount, chargeAmount } = await db.participants.computeCharge(
       participant, perPersonPrice(trip), { payInFull: req.query.full === '1' }
     );
-    if (!participant.email || !chargeAmount || chargeAmount <= 0) return res.redirect(planUrl);
+    if (!participant.email) return res.redirect(`${planUrl}?payerr=email`);
+    if (!chargeAmount || chargeAmount <= 0) {
+      console.warn('[pay] no amount to charge', participant.id, { price: perPersonPrice(trip) });
+      return res.redirect(`${planUrl}?payerr=amount`);
+    }
 
     const { reference, authorization_url } = await initializeWebPayment({
       tripId:        participant.trip_id,
@@ -65,8 +76,8 @@ router.get('/pay/:participantId', async (req, res) => {
   } catch (err) {
     // A dead-end link is bad; a stack trace in the browser is worse. Send them
     // somewhere real and leave the reason in the logs.
-    console.error('[pay]', err.message);
-    return res.redirect(frontendUrl);
+    console.error('[pay]', req.params.participantId, err.message);
+    return res.redirect(planUrl ? `${planUrl}?payerr=1` : frontendUrl);
   }
 });
 

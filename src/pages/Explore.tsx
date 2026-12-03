@@ -1432,17 +1432,31 @@ export default function Explore() {
   const [loading, setLoading] = useState(true);
   // Pre-select a category chip when arriving from a landing-page link like
   // /start/explore?category=food — falls back to "all" for anything unknown.
-  const [vibe, setVibe] = useState(() => {
-    const fromUrl = searchParams.get("category");
-    return TRIP_CATEGORIES.some(c => c.value === fromUrl) ? fromUrl! : "all";
-  });
   // "ours" = trips Karije picked and runs. "nightlife"/"events" = curated
   // after-dark content for the city. "own" = build your own day out.
-  // Pre-selected via ?tab= from a landing-page link (e.g. the Hero search).
-  const [tab, setTab] = useState<"ours" | "nightlife" | "events" | "own">(() => {
-    const fromUrl = searchParams.get("tab");
-    return fromUrl === "nightlife" || fromUrl === "events" || fromUrl === "own" ? fromUrl : "ours";
-  });
+  // Pre-selected via ?tab= (or ?category=nightlife, which has its own tab).
+  const fromLink = (params: URLSearchParams) => {
+    const cat = params.get("category");
+    const t = params.get("tab");
+    const tab: "ours" | "nightlife" | "events" | "own" =
+      t === "nightlife" || t === "events" || t === "own" ? t : cat === "nightlife" ? "nightlife" : "ours";
+    const vibe = cat !== "nightlife" && TRIP_CATEGORIES.some(c => c.value === cat) ? cat! : "all";
+    return { tab, vibe };
+  };
+  const [vibe, setVibe] = useState(() => fromLink(searchParams).vibe);
+  const [tab, setTab] = useState<"ours" | "nightlife" | "events" | "own">(() => fromLink(searchParams).tab);
+  // Follow a new link while already on this page (e.g. Nav → Events).
+  const linkKey = searchParams.toString();
+  const firstLink = useRef(true);
+  useEffect(() => {
+    if (firstLink.current) { firstLink.current = false; return; }
+    const next = fromLink(new URLSearchParams(linkKey));
+    setTab(next.tab);
+    setVibe(next.vibe);
+    setStep("browse");
+    setSelected(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkKey]);
 
   // Real venues for this city, from the same 272-venue table the "Build your
   // own" planner uses — powers the Nightlife section regardless of which tab
@@ -1512,8 +1526,12 @@ export default function Explore() {
     return () => { live = false; };
   }, [city]);
 
-  // Reset to browse when city changes
+  // Reset to browse when the city changes — not on first load, or it would
+  // undo the category the visitor arrived with.
+  const lastCity = useRef(city);
   useEffect(() => {
+    if (lastCity.current === city) return;
+    lastCity.current = city;
     setStep("browse");
     setSelected(null);
     setVibe("all");
