@@ -67,7 +67,7 @@ export default function Terms() {
               "You pay Karije by bank transfer to an account number issued for your booking, or by card. Transfer the exact amount shown; a different amount can't be matched to your booking.",
               "Your place is confirmed when we receive your payment and send you a confirmation email. Until then, places aren't held.",
               "Each place is for one named traveller. Give accurate names, email addresses and phone numbers — we use them to confirm your booking and to reach you about the trip.",
-              "Some trips let you pay in monthly instalments. If you choose that, the full price must be paid by the date shown on the trip page, or we may cancel the booking under section 4.",
+              "You can pay for any trip you buy from Karije in monthly instalments, over at least 2 months. If you choose that, the full price must be paid by the date shown on the trip page, or we may cancel the booking under section 4.",
               "On a monthly plan you can choose auto-pay: we charge the card you paid your first instalment with, once a month, until your place is paid for. We email you 3 days before each charge, and you can turn auto-pay off on your trip page at any time.",
             ]} />
           </Section>

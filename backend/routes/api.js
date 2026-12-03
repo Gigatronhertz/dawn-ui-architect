@@ -430,10 +430,15 @@ router.get('/public/plan/:tripId', async (req, res) => {
     groupMin:         plan.curated?.groupMin ?? null,
     // Whether — and how — this specific trip can be paid off monthly. Only
     // ever true on an agency trip; the trip's own creator opts in.
-    installmentsEnabled:  !!trip.installments_enabled && !premium.LOCKED,
-    installmentMinMonths: Number(trip.installment_min_months) || 2,
-    installmentMaxMonths: Number(trip.installment_max_months) || 12,
-    installmentMinAmount: trip.installment_min_amount ? Number(trip.installment_min_amount) : null,
+    ...(() => {
+      const m = collection.installmentSettings(trip);
+      return {
+        installmentsEnabled:  m.enabled && !premium.LOCKED,
+        installmentMinMonths: m.minMonths,
+        installmentMaxMonths: m.maxMonths,
+        installmentMinAmount: m.minAmount,
+      };
+    })(),
   });
 });
 
@@ -488,7 +493,8 @@ router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs
 router.post('/public/plan/:tripId/subscribe', premium.premiumOnly, async (req, res) => {
   const trip = await db.trips.get(req.params.tripId);
   if (!trip) return res.status(404).json({ error: 'Plan not found.' });
-  if (!trip.agent_id || !trip.installments_enabled) {
+  const monthly = collection.installmentSettings(trip);
+  if (!monthly.enabled) {
     return res.status(400).json({ error: 'Monthly payments are not available on this trip.' });
   }
   if (!SHAREABLE.includes(trip.status)) {
@@ -504,24 +510,15 @@ router.post('/public/plan/:tripId/subscribe', premium.premiumOnly, async (req, r
     return res.status(400).json({ error: 'This person has already paid in full.' });
   }
 
-  const plan = trip.plan ? JSON.parse(trip.plan) : null;
-  const amount = plan?.cost_breakdown?.per_person;
+  // Karije's quoted price on a trip it books, else the plan's.
+  const amount = collection.perPersonPrice(trip);
   if (!amount || amount <= 0) {
     return res.status(400).json({ error: 'Could not determine the trip price.' });
   }
 
-  // How many months can be spread across — the agency's own min/max, further
-  // capped by how far out the trip actually is, so nobody signs up for a
-  // plan that outlives the trip. One month can never be split, regardless of
-  // what the agency configured.
-  const tripDate = trip.selected_date ? new Date(trip.selected_date) : null;
-  const monthsUntilTrip = tripDate && !isNaN(tripDate)
-    ? Math.max(1, Math.ceil((tripDate.getTime() - Date.now()) / (30 * 24 * 60 * 60 * 1000)))
-    : null;
-
-  const minMonths = Math.max(2, Number(trip.installment_min_months) || 2);
-  const rawMaxMonths = Number(trip.installment_max_months) || 12;
-  const maxMonths = monthsUntilTrip !== null ? Math.min(rawMaxMonths, monthsUntilTrip) : rawMaxMonths;
+  // The trip's own limits, already capped so a plan finishes by the pay-by
+  // date (or the trip date). One month can never be split.
+  const { minMonths, maxMonths } = monthly;
 
   if (maxMonths < minMonths) {
     return res.status(400).json({ error: 'This trip is too close now for a monthly plan.' });
@@ -533,7 +530,7 @@ router.post('/public/plan/:tripId/subscribe', premium.premiumOnly, async (req, r
   }
 
   const installmentAmount = Math.ceil(amount / requestedMonths);
-  const minAmount = Number(trip.installment_min_amount) || 0;
+  const minAmount = monthly.minAmount || 0;
   if (minAmount > 0 && installmentAmount < minAmount) {
     // Tell them the longest plan that still clears the agency's minimum,
     // rather than just rejecting the number they picked.

@@ -35,7 +35,7 @@ const MoreThanATrip = () => (
 
 // ── What you can count on — the features row ────────────────────────────────
 const FEATURES = [
-  { icon: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z M9 12l2 2 4-4", title: "Money held safe", desc: "Paid in, held till release" },
+  { icon: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z M9 12l2 2 4-4", title: "Secure payments", desc: "Card, transfer or USSD" },
   { icon: "M8 11a3 3 0 100-6 3 3 0 000 6z M16 11a3 3 0 100-6 3 3 0 000 6z M2 20c0-3 3-5 6-5s6 2 6 5 M14 15c3 0 8 1 8 5", title: "Verified agencies", desc: "ID- and business-checked" },
   { icon: "M4 6h16v12H4z M4 10h16 M8 15h3", title: "Pay your own share", desc: "In full, or monthly" },
   { icon: "M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 01-3.4 0", title: "We do the chasing", desc: "Reminders go out for you" },

@@ -1123,7 +1123,7 @@ function MoneySection({ adminKey }: { adminKey: string }) {
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
         {[
           { label: "Collected",       value: totals.collected,   hint: "from squad members" },
-          { label: "Paid out",        value: totals.paidOut,     hint: "released to organisers" },
+          { label: "Paid out",        value: totals.paidOut,     hint: "paid to agencies" },
           { label: "Still to pay",    value: totals.outstanding, hint: "owed right now", accent: true },
         ].map(s => (
           <div key={s.label} className={`rounded-xl border p-4 ${s.accent ? "border-amber-300 bg-amber-50" : "border-gray-200 bg-white"}`}>

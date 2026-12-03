@@ -49,4 +49,30 @@ function remindersOn(trip) {
   return trip.collection_tier === 'notify' || managedAccepted(trip);
 }
 
-module.exports = { TIERS, tripKind, collects, managedAccepted, perPersonPrice, remindersOn, parseJson };
+const MONTH = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Monthly payments on this trip. Every trip Karije takes payment for offers
+ * them: agency trips on the agency's own settings, Karije's own and
+ * Karije-booked trips over 2–6 months. A plan always finishes by the pay-by
+ * date (or, failing that, the trip date), so `maxMonths` is already capped.
+ */
+function installmentSettings(trip, now = Date.now()) {
+  const off = { enabled: false, minMonths: 2, maxMonths: 2, minAmount: null };
+  if (!trip || !collects(trip)) return off;
+  const agency = tripKind(trip) === 'agency';
+  if (agency && !trip.installments_enabled) return off;
+  const minMonths = agency ? Math.max(2, Number(trip.installment_min_months) || 2) : 2;
+  let maxMonths   = agency ? Math.max(minMonths, Number(trip.installment_max_months) || 12) : 6;
+  const due = managedAccepted(trip) ? trip.managed_pay_by : (trip.pay_by || trip.selected_date);
+  const dueAt = due ? new Date(due).getTime() : NaN;
+  if (Number.isFinite(dueAt)) maxMonths = Math.min(maxMonths, Math.max(1, Math.ceil((dueAt - now) / MONTH)));
+  return {
+    enabled: true,
+    minMonths,
+    maxMonths,
+    minAmount: agency && Number(trip.installment_min_amount) > 0 ? Number(trip.installment_min_amount) : null,
+  };
+}
+
+module.exports = { TIERS, tripKind, collects, managedAccepted, perPersonPrice, remindersOn, installmentSettings, parseJson };
