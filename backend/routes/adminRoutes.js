@@ -247,6 +247,70 @@ router.post('/managed/:tripId/decline', requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Community moderation ──────────────────────────────────────────────────────
+// Reports from the community side (routes/community.js), grouped by what was
+// reported. Three reports hide something until it's reviewed here.
+router.get('/community/reports', requireAdmin, async (req, res) => {
+  try {
+    const rows = await db.rawAll(
+      `SELECT target_kind, target_id, target_user, COUNT(*) AS n, GROUP_CONCAT(DISTINCT reason) AS reasons,
+              MIN(created_at) AS first_at, MAX(created_at) AS last_at, GROUP_CONCAT(details, ' | ') AS details
+         FROM reports WHERE resolved_at IS NULL GROUP BY target_kind, target_id ORDER BY n DESC, last_at DESC LIMIT 200`);
+    const out = [];
+    for (const r of rows) {
+      let content = null;
+      if (r.target_kind === 'post') content = (await db.raw('SELECT title, body FROM posts WHERE id = ?', [r.target_id])) || null;
+      if (r.target_kind === 'message') content = (await db.raw('SELECT body, room_id FROM messages WHERE id = ?', [r.target_id])) || null;
+      if (r.target_kind === 'status') content = (await db.raw('SELECT text FROM statuses WHERE user_id = ?', [r.target_id])) || null;
+      const user = r.target_user ? await db.raw('SELECT id, name, handle, email, banned_at, created_at FROM users WHERE id = ?', [r.target_user]) : null;
+      const priorRemovals = r.target_user ? await db.raw(`SELECT COUNT(DISTINCT target_id) AS n FROM reports WHERE target_user = ? AND action = 'removed'`, [r.target_user]) : null;
+      out.push({
+        kind: r.target_kind, id: r.target_id, reports: Number(r.n), reasons: String(r.reasons || '').split(','),
+        details: r.details || null, firstAt: Number(r.first_at), lastAt: Number(r.last_at), content,
+        user: user ? { id: user.id, name: user.name, handle: user.handle, email: user.email, banned: !!user.banned_at, joinedAt: Number(user.created_at), priorRemovals: Number(priorRemovals?.n || 0) } : null,
+      });
+    }
+    const stats = await db.raw(`SELECT
+        (SELECT COUNT(*) FROM users WHERE public_profile = 1) AS profiles,
+        (SELECT COUNT(*) FROM posts WHERE status = 'open' AND starts_at > unixepoch()) AS open_plans,
+        (SELECT COUNT(*) FROM statuses WHERE expires_at > unixepoch()) AS statuses,
+        (SELECT COUNT(*) FROM messages WHERE created_at > unixepoch() - 86400) AS messages_24h,
+        (SELECT COUNT(*) FROM users WHERE banned_at IS NOT NULL) AS banned`);
+    res.json({ reports: out, stats });
+  } catch (err) {
+    console.error('[admin] community reports failed:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Body: { action: 'dismiss' | 'remove' | 'ban', note? } — applies to every open report on that thing. */
+router.post('/community/reports/:kind/:id', requireAdmin, async (req, res) => {
+  const { kind, id } = req.params;
+  const action = String(req.body?.action || '');
+  if (!['dismiss', 'remove', 'ban'].includes(action)) return res.status(400).json({ error: 'Choose dismiss, remove or ban.' });
+  const any = await db.raw('SELECT target_user FROM reports WHERE target_kind = ? AND target_id = ? LIMIT 1', [kind, id]);
+  if (!any) return res.status(404).json({ error: 'No reports for that.' });
+  const t = Math.floor(Date.now() / 1000);
+  if (action === 'remove' || action === 'ban') {
+    if (kind === 'post') await db.raw(`UPDATE posts SET status = 'removed' WHERE id = ?`, [id]);
+    if (kind === 'message') await db.raw('UPDATE messages SET removed_at = ? WHERE id = ?', [t, id]);
+    if (kind === 'status') await db.raw('DELETE FROM statuses WHERE user_id = ?', [id]);
+  }
+  if (action === 'ban' && any.target_user) {
+    await db.raw('UPDATE users SET banned_at = ?, banned_reason = ?, public_profile = 0 WHERE id = ?', [t, String(req.body?.note || 'Community rules').slice(0, 300), any.target_user]);
+    await db.raw('DELETE FROM statuses WHERE user_id = ?', [any.target_user]);
+    await db.raw(`UPDATE posts SET status = 'removed' WHERE user_id = ? AND status <> 'removed'`, [any.target_user]);
+  }
+  await db.raw(`UPDATE reports SET resolved_at = ?, action = ? WHERE target_kind = ? AND target_id = ? AND resolved_at IS NULL`,
+    [t, action === 'dismiss' ? 'dismissed' : 'removed', kind, id]);
+  res.json({ ok: true });
+});
+
+router.post('/community/users/:id/unban', requireAdmin, async (req, res) => {
+  await db.raw('UPDATE users SET banned_at = NULL, banned_reason = NULL WHERE id = ?', [req.params.id]);
+  res.json({ ok: true });
+});
+
 // ── Risk flags (docs/AML_RISK_POLICY.md) ───────────────────────────────────────
 router.get('/risk/flags', requireAdmin, async (req, res) => {
   try {

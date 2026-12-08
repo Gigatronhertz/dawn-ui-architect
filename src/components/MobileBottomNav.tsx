@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Home, Compass, Plus, ClipboardList, Tag } from "lucide-react";
+import { Home, Compass, Plus, ClipboardList, MapPinned } from "lucide-react";
 
 /**
  * Persistent quick-link bar for mobile — the Chowdeck-style bottom tab bar
@@ -16,8 +16,8 @@ const ITEMS = [
   { to: "/",               label: "Home",     icon: Home,          primary: false },
   { to: "/start/explore",  label: "Explore",  icon: Compass,       primary: false },
   { to: "/start",          label: "Plan",     icon: Plus,          primary: true  },
+  { to: "/city",           label: "City",     icon: MapPinned,     primary: false },
   { to: "/my-plans",       label: "My Plans", icon: ClipboardList, primary: false },
-  { to: "/pricing",        label: "Pricing",  icon: Tag,           primary: false },
 ] as const;
 
 const isActive = (pathname: string, to: string) =>

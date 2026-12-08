@@ -505,6 +505,131 @@ const MIGRATIONS = [
   // Existing agency trips keep the price they were already collecting at.
   `UPDATE trips SET price_per_person = CAST(json_extract(plan, '$.cost_breakdown.per_person') AS INTEGER)
      WHERE agent_id IS NOT NULL AND price_per_person IS NULL AND json_valid(plan)`,
+
+  // ── Community (services/community.js, routes/community.js) ─────────────────
+  // A public profile is opt-in: first name, photo, handle, a short bio.
+  `ALTER TABLE users ADD COLUMN handle TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_handle ON users(lower(handle))`,
+  `ALTER TABLE users ADD COLUMN bio TEXT`,
+  `ALTER TABLE users ADD COLUMN public_profile INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE users ADD COLUMN adult_confirmed_at INTEGER`,
+  `ALTER TABLE users ADD COLUMN banned_at INTEGER`,
+  `ALTER TABLE users ADD COLUMN banned_reason TEXT`,
+  `ALTER TABLE users ADD COLUMN last_seen_at INTEGER`,
+  `ALTER TABLE users ADD COLUMN last_city TEXT`,
+  // An open plan: "Karaoke at Insomnia, Friday, looking for 3".
+  `CREATE TABLE IF NOT EXISTS posts (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    city        TEXT NOT NULL,
+    area        TEXT,
+    title       TEXT NOT NULL,
+    body        TEXT,
+    venue       TEXT,
+    lat         REAL,
+    lng         REAL,
+    starts_at   INTEGER NOT NULL,
+    spots       INTEGER NOT NULL DEFAULT 1,
+    cost        INTEGER NOT NULL DEFAULT 0,
+    event_id    TEXT,
+    trip_id     TEXT,
+    image_id    TEXT,
+    status      TEXT NOT NULL DEFAULT 'open',
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_posts_city ON posts(city, starts_at)`,
+  `CREATE TABLE IF NOT EXISTS post_members (
+    post_id     TEXT NOT NULL,
+    user_id     TEXT NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'pending',
+    message     TEXT,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
+    decided_at  INTEGER,
+    PRIMARY KEY (post_id, user_id)
+  )`,
+  // The wall: "free now", "need a +1 for a gig". One per person, expires.
+  `CREATE TABLE IF NOT EXISTS statuses (
+    user_id     TEXT PRIMARY KEY,
+    city        TEXT NOT NULL,
+    area        TEXT,
+    text        TEXT NOT NULL,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
+    expires_at  INTEGER NOT NULL
+  )`,
+  // Chat: a room per plan, open area rooms, and direct messages (accepted first).
+  `CREATE TABLE IF NOT EXISTS rooms (
+    id          TEXT PRIMARY KEY,
+    kind        TEXT NOT NULL,
+    post_id     TEXT,
+    city        TEXT,
+    area        TEXT,
+    name        TEXT,
+    dm_key      TEXT,
+    dm_from     TEXT,
+    dm_accepted INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_rooms_dm ON rooms(dm_key)`,
+  `CREATE TABLE IF NOT EXISTS room_members (
+    room_id      TEXT NOT NULL,
+    user_id      TEXT NOT NULL,
+    joined_at    INTEGER NOT NULL DEFAULT (unixepoch()),
+    last_read_id INTEGER NOT NULL DEFAULT 0,
+    muted        INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (room_id, user_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS messages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id     TEXT NOT NULL,
+    user_id     TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
+    removed_at  INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, id)`,
+  `CREATE TABLE IF NOT EXISTS reports (
+    id           TEXT PRIMARY KEY,
+    reporter_id  TEXT NOT NULL,
+    target_kind  TEXT NOT NULL,
+    target_id    TEXT NOT NULL,
+    target_user  TEXT,
+    reason       TEXT NOT NULL,
+    details      TEXT,
+    created_at   INTEGER NOT NULL DEFAULT (unixepoch()),
+    resolved_at  INTEGER,
+    action       TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS blocks (
+    user_id     TEXT NOT NULL,
+    blocked_id  TEXT NOT NULL,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
+    PRIMARY KEY (user_id, blocked_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS saves (
+    user_id     TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    ref_id      TEXT NOT NULL,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
+    PRIMARY KEY (user_id, kind, ref_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS notifications (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    title       TEXT NOT NULL,
+    body        TEXT,
+    link        TEXT,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
+    read_at     INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, id)`,
+  // Addresses already looked up, so each one costs one Google call ever.
+  `CREATE TABLE IF NOT EXISTS geo_cache (
+    query       TEXT PRIMARY KEY,
+    lat         REAL,
+    lng         REAL,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
 ];
 
 const ready = (async () => {

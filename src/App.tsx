@@ -1,5 +1,6 @@
 import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -26,6 +27,13 @@ import Privacy from "./pages/Privacy.tsx";
 import Terms from "./pages/Terms.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+
+// The city pages carry the 3D map library, so they load on demand.
+const City       = lazy(() => import("./pages/City.tsx"));
+const CityPlan   = lazy(() => import("./pages/CityPlan.tsx"));
+const CityRoom   = lazy(() => import("./pages/CityRoom.tsx"));
+const CityPerson = lazy(() => import("./pages/CityPerson.tsx"));
+const cityLoading = <main className="kj-dark min-h-screen bg-ink grid place-items-center"><div className="w-8 h-8 rounded-full border-2 border-signal border-t-transparent animate-spin" /></main>;
 
 const queryClient = new QueryClient();
 
@@ -60,6 +68,10 @@ const App = () => (
             <Route path="/pro/trips/:tripId" element={<ProTripDetail />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/events/:eventId" element={<EventPage />} />
+            <Route path="/city"             element={<Suspense fallback={cityLoading}><City /></Suspense>} />
+            <Route path="/city/plans/:id"   element={<Suspense fallback={cityLoading}><CityPlan /></Suspense>} />
+            <Route path="/city/rooms/:id"   element={<Suspense fallback={cityLoading}><CityRoom /></Suspense>} />
+            <Route path="/u/:handle"        element={<Suspense fallback={cityLoading}><CityPerson /></Suspense>} />
             <Route path="/login"   element={<Login />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms"   element={<Terms />} />

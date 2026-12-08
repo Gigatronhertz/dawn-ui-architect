@@ -118,6 +118,7 @@ export const Eyebrow = ({ children, className = "" }: { children: React.ReactNod
 
 // ── Nav links ──────────────────────────────────────────────────────────────
 const navLinks = [
+  { label: "City",           href: "/city" },
   { label: "Trips",          href: "/start/explore" },
   { label: "Build your own", href: "/start/explore?tab=own" },
   { label: "Events",         href: "/start/explore?tab=events" },

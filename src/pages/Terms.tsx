@@ -162,21 +162,36 @@ export default function Terms() {
             </P>
           </Section>
 
-          <Section title="12. Your information">
+          <Section title="12. Karije City: plans, the wall and chat">
+            <P>
+              Karije City lets you post plans others can ask to join, put a short status on your city&apos;s wall, and chat. You
+              need an account, a profile and to be 18 or over to use it.
+            </P>
+            <Ul items={[
+              "Plans posted in Karije City are arranged between the people taking part. Unless it is a trip sold on Karije, Karije is not the organiser or seller, and doesn't take or hold any money for it.",
+              "Meet in public places and look after your own safety. Never send money to someone you met through Karije City.",
+              "Don't post or send anything that harasses, threatens, deceives or exploits anyone, or that is sexual, hateful or illegal. Don't use it to advertise, spam or recruit.",
+              "Others see your first name, handle, photo and the area you choose, never your email, phone number or exact location. What you post can be seen by other people using Karije.",
+              "You can report anything and block anyone. Content reported by several people is hidden while we review it. We may remove content and suspend or ban accounts that break these rules, and pass information to the police where someone may be at risk or the law requires it.",
+              "Statuses come down after 24 hours. Plans come down after they happen or when you close them.",
+            ]} />
+          </Section>
+
+          <Section title="13. Your information">
             <P>
               How we collect and use your personal information is explained in our{" "}
               <Link to="/privacy" className="text-foreground hover:underline">Privacy Policy</Link>.
             </P>
           </Section>
 
-          <Section title="13. Changes to these terms">
+          <Section title="14. Changes to these terms">
             <P>
               We may update these terms. The version that applies to a booking is the one in force when you made it. We will show
               the date of the latest update at the top of this page.
             </P>
           </Section>
 
-          <Section title="14. Complaints and the law that applies">
+          <Section title="15. Complaints and the law that applies">
             <P>
               If something goes wrong, email{" "}
               <a href="mailto:hello@karije.com" className="text-foreground hover:underline">hello@karije.com</a>. We aim to respond

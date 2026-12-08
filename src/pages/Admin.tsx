@@ -25,7 +25,7 @@ import {
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
-type Tab = "experiences" | "nightlife" | "events" | "attractions" | "money" | "agents" | "revenue" | "risk" | "bookings" | "received";
+type Tab = "experiences" | "nightlife" | "events" | "attractions" | "money" | "agents" | "revenue" | "risk" | "bookings" | "received" | "community";
 
 type MoneyTrip = {
   tripId: string; name: string; destination: string | null; tripDate: string | null;
@@ -1436,6 +1436,75 @@ const RISK_LABEL: Record<string, string> = {
 };
 
 /** Flags from docs/AML_RISK_POLICY.md: high before any payout, medium within 2 business days. */
+type CommunityReport = {
+  kind: "post" | "message" | "status" | "user"; id: string; reports: number; reasons: string[]; details: string | null;
+  firstAt: number; lastAt: number; content: { title?: string; body?: string; text?: string } | null;
+  user: { id: string; name: string | null; handle: string | null; email: string; banned: boolean; joinedAt: number; priorRemovals: number } | null;
+};
+
+/** Reports from the community side. Three reports hide something until it's dealt with here. */
+function CommunitySection({ adminKey }: { adminKey: string }) {
+  const [reports, setReports] = useState<CommunityReport[] | null>(null);
+  const [stats, setStats] = useState<Record<string, number>>({});
+  const [err, setErr] = useState("");
+  const load = useCallback(() => {
+    apiFetch<{ reports: CommunityReport[]; stats: Record<string, number> }>("/admin/community/reports", adminKey)
+      .then(d => { setReports(d.reports); setStats(d.stats || {}); })
+      .catch(e => setErr(e.message));
+  }, [adminKey]);
+  useEffect(load, [load]);
+  async function act(r: CommunityReport, action: "dismiss" | "remove" | "ban") {
+    if (action === "ban" && !window.confirm(`Ban ${r.user?.handle || r.user?.email}? Their plans and status come down and they can't post again.`)) return;
+    try {
+      await apiFetch(`/admin/community/reports/${r.kind}/${encodeURIComponent(r.id)}`, adminKey, { method: "POST", body: JSON.stringify({ action }) });
+      load();
+    } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't do that."); }
+  }
+  const date = (t: number) => new Date(t * 1000).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return (
+    <div className="mx-auto max-w-4xl px-6 py-8 space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        {[["profiles", "Public profiles"], ["open_plans", "Open plans"], ["statuses", "On the wall"], ["messages_24h", "Messages (24h)"], ["banned", "Banned"]].map(([k, l]) => (
+          <div key={k} className="rounded-xl border border-gray-200 bg-white p-4"><div className="text-2xl font-semibold">{stats[k] ?? 0}</div><div className="text-xs text-gray-500">{l}</div></div>
+        ))}
+      </div>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <h2 className="text-lg font-semibold">Open reports</h2>
+      {reports?.length === 0 && <p className="text-sm text-gray-500">Nothing to review. 🎉</p>}
+      <ul className="space-y-3">
+        {reports?.map(r => (
+          <li key={`${r.kind}:${r.id}`} className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded bg-gray-900 text-white px-2 py-0.5 uppercase">{r.kind}</span>
+              <span className={`rounded px-2 py-0.5 ${r.reports >= 3 ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>{r.reports} report{r.reports === 1 ? "" : "s"}{r.reports >= 3 ? " · hidden" : ""}</span>
+              {r.reasons.map(x => <span key={x} className="rounded bg-gray-100 px-2 py-0.5">{x}</span>)}
+              <span className="text-gray-400 ml-auto">{date(r.lastAt)}</span>
+            </div>
+            <div className="text-sm">
+              {r.content?.title && <div className="font-semibold">{r.content.title}</div>}
+              {(r.content?.body || r.content?.text) && <div className="whitespace-pre-wrap">{r.content.body || r.content.text}</div>}
+              {!r.content && <div className="text-gray-400">(content already gone)</div>}
+            </div>
+            {r.details && <div className="text-xs text-gray-500">Reporter notes: {r.details}</div>}
+            {r.user && (
+              <div className="text-xs text-gray-600">
+                By {r.user.name || "—"} {r.user.handle ? `@${r.user.handle}` : ""} · {r.user.email} · joined {date(r.user.joinedAt)}
+                {r.user.priorRemovals > 0 && <span className="text-red-600"> · {r.user.priorRemovals} earlier removal{r.user.priorRemovals === 1 ? "" : "s"}</span>}
+                {r.user.banned && <span className="text-red-600"> · banned</span>}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button onClick={() => act(r, "dismiss")} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm">Dismiss</button>
+              {r.kind !== "user" && <button onClick={() => act(r, "remove")} className="rounded-lg bg-gray-900 text-white px-3 py-1.5 text-sm">Remove it</button>}
+              {r.user && !r.user.banned && <button onClick={() => act(r, "ban")} className="rounded-lg bg-red-600 text-white px-3 py-1.5 text-sm">Remove and ban</button>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function RiskSection({ adminKey }: { adminKey: string }) {
   const [flags, setFlags]   = useState<RiskFlag[] | null>(null);
   const [limit, setLimit]   = useState(0);
@@ -2601,6 +2670,7 @@ export default function Admin() {
     { id: "received",    label: "Payments",    hint: "Every payment as it lands" },
     { id: "bookings",    label: "Bookings",    hint: "Friend trips asking Karije to book them" },
     { id: "risk",        label: "Risk",        hint: "Flags to review under the AML risk policy" },
+    { id: "community",   label: "Community",   hint: "Reports from the city feed, wall and chats" },
   ];
 
   return (
@@ -2636,6 +2706,7 @@ export default function Admin() {
       {tab === "events"      && <EventsSection      adminKey={adminKey} />}
       {tab === "revenue"     && <RevenueSection     adminKey={adminKey} />}
       {tab === "risk"        && <RiskSection adminKey={adminKey} />}
+      {tab === "community"   && <CommunitySection adminKey={adminKey} />}
       {tab === "bookings"    && <BookingsSection adminKey={adminKey} />}
       {tab === "received"    && <ReceivedSection adminKey={adminKey} />}
       {tab === "money"       && <MoneySection       adminKey={adminKey} />}

@@ -1,0 +1,136 @@
+import { useEffect, useRef } from "react";
+import * as maplibregl from "maplibre-gl";
+import type { Map as MlMap, Marker } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+// The map draws tiles in a background worker. The bundler renames the
+// library's own files, so tell it exactly where its worker ended up.
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { LocateFixed } from "lucide-react";
+import { art, pic, type MapPin } from "@/lib/community";
+
+/**
+ * The city in 3D: a tilted dark map with buildings extruded, and a pin for
+ * every event, nightlife spot and open plan, plus a "people free here" bubble
+ * per neighbourhood from the wall.
+ *
+ * Tiles come from OpenFreeMap (free, no key). "Find me" uses the phone's own
+ * location only to move the map — it is never sent to Karije.
+ */
+const STYLE = "https://tiles.openfreemap.org/styles/dark";
+
+function node(tag: string, cls?: string, kids: (Node | null)[] = []) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  kids.forEach((k) => k && n.appendChild(k));
+  return n;
+}
+function image(src: string | null) {
+  if (!src) return null;
+  const i = document.createElement("img");
+  i.src = src; i.alt = ""; i.loading = "lazy";
+  // A picture that won't load shows the plain yellow card instead of a broken icon.
+  i.onerror = () => { i.replaceWith(node("span", "kj-pin-fallback")); };
+  return i;
+}
+
+// Built with DOM calls, never innerHTML, so nothing in a title or image link can become markup.
+function pinEl(p: MapPin, onClick: () => void) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.setAttribute("aria-label", p.title);
+  el.className = "kj-pin";
+  el.onclick = (e) => { e.stopPropagation(); onClick(); };
+  if (p.kind === "event" || p.kind === "nightlife") {
+    const img = image(art(p.image, 160, 200));
+    el.append(node("span", "kj-pin-card", [img || node("span", "kj-pin-fallback")]), node("span", "kj-pin-stem"));
+  } else if (p.kind === "plan") {
+    const face = image(pic(p.image));
+    const plan = node("span", "kj-pin-plan", [face]);
+    if (!face) plan.textContent = "★";
+    const tag = node("span", "kj-pin-tag"); tag.textContent = p.sub;
+    el.append(plan, tag);
+  } else {
+    const people = node("span", "kj-pin-people", (p.photos || []).slice(0, 3).map((u) => image(pic(u))));
+    const n = node("b"); n.textContent = `${p.title.split(" ")[0]} free`;
+    people.appendChild(n);
+    el.append(people);
+  }
+  return el;
+}
+
+maplibregl.setWorkerUrl(workerUrl);
+
+export function CityMap({ center, pins, onSelect }: { center: [number, number]; pins: MapPin[]; onSelect: (p: MapPin) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<MlMap | null>(null);
+  const markers = useRef<Marker[]>([]);
+  const select = useRef(onSelect);
+  select.current = onSelect;
+
+  useEffect(() => {
+    if (!box.current) return;
+    const m = new maplibregl.Map({
+      container: box.current,
+      style: STYLE,
+      center: [center[1], center[0]],
+      zoom: 13.2,
+      pitch: 58,
+      bearing: -17,
+      attributionControl: { compact: true },
+    });
+    m.on("load", () => {
+      // 3D buildings, if the style doesn't already draw them.
+      if (!m.getLayer("karije-3d") && m.getSource("openmaptiles")) {
+        try {
+          m.addLayer({
+            id: "karije-3d", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 12.5,
+            paint: {
+              "fill-extrusion-color": "#2a2622",
+              "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
+              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+              "fill-extrusion-opacity": 0.85,
+            },
+          });
+        } catch { /* style without building data */ }
+      }
+    });
+    map.current = m;
+    return () => { m.remove(); map.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { map.current?.flyTo({ center: [center[1], center[0]], zoom: 13.2, essential: true }); }, [center]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    markers.current.forEach((mk) => mk.remove());
+    markers.current = pins.map((p) =>
+      new maplibregl.Marker({ element: pinEl(p, () => select.current(p)), anchor: "bottom" }).setLngLat([p.lng, p.lat]).addTo(m));
+    // Open on everything that's on: fit the pins, not just the city centre.
+    if (pins.length > 1) {
+      const b = new maplibregl.LngLatBounds();
+      pins.forEach((p) => b.extend([p.lng, p.lat]));
+      m.fitBounds(b, { padding: { top: 150, bottom: 190, left: 50, right: 50 }, maxZoom: 14.5, pitch: 58, bearing: -17, duration: 900 });
+    }
+  }, [pins]);
+
+  function locate() {
+    navigator.geolocation?.getCurrentPosition(
+      (pos) => map.current?.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 14.5, essential: true }),
+      () => { /* denied — stay where we are */ },
+      { enableHighAccuracy: false, timeout: 8000 },
+    );
+  }
+
+  return (
+    <div className="absolute inset-0">
+      {/* Sized with width/height, not inset: the library makes its container position:relative. */}
+      <div ref={box} className="w-full h-full" />
+      <button type="button" onClick={locate} aria-label="Show where I am"
+        className="absolute right-4 top-[76px] w-12 h-12 rounded-full bg-ink/90 text-white grid place-items-center shadow-lg ring-1 ring-white/10">
+        <LocateFixed className="w-5 h-5" />
+      </button>
+    </div>
+  );
+}

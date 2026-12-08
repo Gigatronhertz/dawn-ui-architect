@@ -43,6 +43,21 @@ export default function Privacy() {
           </section>
 
           <section>
+            <h2 className="font-marcellus text-xl text-foreground mb-3">Karije City</h2>
+            <p className="text-muted-foreground text-sm leading-relaxed mb-3">
+              Karije City is optional. If you set up a city profile, we use it like this:
+            </p>
+            <ul className="text-muted-foreground text-sm space-y-1.5 pl-4 list-disc">
+              <li>Other people see your first name, handle, photo and short bio, and the plans and statuses you post. They never see your email or phone number.</li>
+              <li>Your status shows the neighbourhood you pick, never your actual location. The map's "find me" button uses your phone's location only to move the map on your screen; it is not sent to us.</li>
+              <li>We keep plans, statuses and chat messages so the service works and so we can review reports. Statuses are removed after 24 hours.</li>
+              <li>When something is reported, we look at the content and the accounts involved. We may share information with the police where someone may be at risk or the law requires it.</li>
+              <li>We note roughly when you were last active and in which city, to show how many people are around. We don't track where you go.</li>
+              <li>You can make your profile private, take your status down, block people, or ask us to delete your community data at any time.</li>
+            </ul>
+          </section>
+
+          <section>
             <h2 className="font-marcellus text-xl text-foreground mb-3">Data storage</h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Your trip data is stored securely on servers hosted in the EU (Render / Turso). Payment records are held by Paystack, governed by their privacy policy and Nigerian CBN regulations. We retain your trip history for 12 months, after which inactive accounts are anonymised.
