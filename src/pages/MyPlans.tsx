@@ -4,6 +4,9 @@ import { ArrowRight, MessageCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, type UserPlan, type SquadMember, type MyTrip, type Profile } from "@/lib/api";
 import { normalisePhone } from "@/lib/phone";
+import { Avatar } from "@/components/city/bits";
+import { ProfileSetup, useCommunityMe } from "@/components/city/forms";
+import { NotificationsSheet } from "@/components/city/sections";
 import { Nav } from "@/components/Nav";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { tripImageUrl } from "@/lib/tripImage";
@@ -218,6 +221,8 @@ export default function MyPlans() {
 
         <YourDetails />
 
+        <CityProfileCard />
+
         <a href="mailto:hello@karije.com?subject=Help%20with%20my%20trip" className="group kj-card kj-card-hover flex items-center gap-4 p-5 mt-4">
           <span className="w-12 h-12 shrink-0 rounded-full bg-signal text-ink grid place-items-center"><MessageCircle className="w-5 h-5" /></span>
           <span className="flex-1">
@@ -302,6 +307,36 @@ function TripPlace({ t }: { t: MyTrip }) {
         {owes ? (t.status === "reserved" ? "Pay to confirm your place →" : "Pay the next part →") : t.status === "released" ? "Join again →" : "View trip →"}
       </Link>
     </li>
+  );
+}
+
+// ── Karije City profile ──────────────────────────────────────────────────────
+
+/** Your public profile for plans, the wall and chats, and your notifications. */
+function CityProfileCard() {
+  const { me, unread, refresh } = useCommunityMe();
+  const [setup, setSetup] = useState(false);
+  const [bell, setBell] = useState(false);
+  return (
+    <div className="kj-card p-5 flex flex-wrap items-center gap-4">
+      {me?.ready ? <Avatar person={me} size={52} /> : <span className="w-[52px] h-[52px] rounded-full bg-secondary grid place-items-center text-xl">👋</span>}
+      <div className="min-w-0 flex-1">
+        <h2 className="font-semibold">{me?.ready ? <>{me.name} <span className="text-muted-foreground font-normal">@{me.handle}</span></> : "Your public profile"}</h2>
+        <p className="text-sm text-muted-foreground">
+          {me?.ready ? "How people see you on plans, the wall and in chats." : "Set one up to post plans, ask to join, go on the wall and chat."}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        {me?.ready && (
+          <button type="button" onClick={() => setBell(true)} className="kj-btn-outline">
+            Notifications{unread > 0 ? ` (${unread})` : ""}
+          </button>
+        )}
+        <button type="button" onClick={() => setSetup(true)} className="kj-btn rounded-full text-sm px-5 py-2">{me?.ready ? "Edit" : "Set up"}</button>
+      </div>
+      <ProfileSetup open={setup} onClose={() => setSetup(false)} onReady={refresh} me={me} />
+      <NotificationsSheet open={bell} onClose={() => { setBell(false); refresh(); }} />
+    </div>
   );
 }
 

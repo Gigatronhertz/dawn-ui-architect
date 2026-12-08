@@ -67,7 +67,7 @@ export default function CityRoom() {
   }
   async function accept(ok: boolean) {
     await community.acceptDm(id, ok).catch(() => {});
-    if (ok) load(true); else navigate("/city?tab=rooms");
+    if (ok) load(true); else navigate("/chats");
   }
 
   const canType = room && !(room.request === "received") && !(room.request === "sent" && msgs.some((m) => m.mine));
@@ -75,7 +75,7 @@ export default function CityRoom() {
   return (
     <main className="kj-dark fixed inset-0 z-[55] bg-ink text-foreground flex flex-col">
       <header className="flex items-center gap-3 px-4 py-3 border-b border-white/10">
-        <button type="button" onClick={() => navigate("/city?tab=rooms")} aria-label="Back" className="w-9 h-9 grid place-items-center"><ArrowLeft className="w-5 h-5" /></button>
+        <button type="button" onClick={() => navigate("/chats")} aria-label="Back" className="w-9 h-9 grid place-items-center"><ArrowLeft className="w-5 h-5" /></button>
         {room?.with ? <Avatar person={room.with} size={36} /> : <span className="w-9 h-9 rounded-full bg-secondary grid place-items-center text-[10px] font-bold">{room?.kind === "plan" ? "PLAN" : "AREA"}</span>}
         <div className="min-w-0 flex-1">
           <div className="font-semibold truncate">{room?.with ? <Name person={room.with} /> : room?.name || "Chat"}</div>
@@ -84,9 +84,9 @@ export default function CityRoom() {
               : room?.kind === "area" ? "Open to everyone in the area — be kind" : room?.with?.handle ? `@${room.with.handle}` : ""}
           </div>
         </div>
-        {room?.with && <SafetyMenu kind="user" id={room.with.id} person={room.with} onBlocked={() => navigate("/city?tab=rooms")} />}
+        {room?.with && <SafetyMenu kind="user" id={room.with.id} person={room.with} onBlocked={() => navigate("/chats")} />}
         {room?.kind === "area" && room.joined && (
-          <button type="button" onClick={() => community.joinRoom(id, true).then(() => navigate("/city?tab=rooms"))} className="text-xs text-muted-foreground">Leave</button>
+          <button type="button" onClick={() => community.joinRoom(id, true).then(() => navigate("/chats"))} className="text-xs text-muted-foreground">Leave</button>
         )}
       </header>
 
@@ -133,7 +133,7 @@ export default function CityRoom() {
           <button type="submit" disabled={sending || !text.trim()} aria-label="Send" className="w-11 h-11 rounded-full bg-signal text-ink grid place-items-center disabled:opacity-50"><Send className="w-5 h-5" /></button>
         </form>
       )}
-      <ProfileSetup open={setup} onClose={() => { setSetup(false); if (!me?.ready) navigate("/city?tab=rooms"); }} onReady={() => { refresh(); }} me={me} />
+      <ProfileSetup open={setup} onClose={() => { setSetup(false); if (!me?.ready) navigate("/chats"); }} onReady={() => { refresh(); }} me={me} />
     </main>
   );
 }

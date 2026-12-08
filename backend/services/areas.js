@@ -47,6 +47,19 @@ const CITIES = {
       'Old GRA':       [4.7800, 7.0100],
     },
   },
+  // Every other city Explore covers: a centre, no neighbourhoods yet.
+  'Ibadan':     { center: [7.3775, 3.9470],  areas: {} },
+  'Enugu':      { center: [6.4584, 7.5464],  areas: {} },
+  'Calabar':    { center: [4.9757, 8.3417],  areas: {} },
+  'Benin City': { center: [6.3350, 5.6037],  areas: {} },
+  'Kano':       { center: [12.0022, 8.5920], areas: {} },
+  'Kaduna':     { center: [10.5105, 7.4165], areas: {} },
+  'Jos':        { center: [9.8965, 8.8583],  areas: {} },
+  'Abeokuta':   { center: [7.1475, 3.3619],  areas: {} },
+  'Ilorin':     { center: [8.4966, 4.5426],  areas: {} },
+  'Akure':      { center: [7.2571, 5.2058],  areas: {} },
+  'Owerri':     { center: [5.4836, 7.0333],  areas: {} },
+  'Warri':      { center: [5.5544, 5.7932],  areas: {} },
 };
 
 const cityNames = () => Object.keys(CITIES);

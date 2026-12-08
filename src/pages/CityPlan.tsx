@@ -51,18 +51,18 @@ export default function CityPlan() {
       <div aria-hidden="true" className="h-[70px]" />
       <div className="mx-auto max-w-xl px-4 pt-4 pb-40 space-y-5">
         <div className="flex items-center justify-between">
-          <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/city?tab=feed"))} className="inline-flex items-center gap-2 text-sm text-white/80">
+          <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/start/explore?tab=plans&view=list"))} className="inline-flex items-center gap-2 text-sm text-white/80">
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
           {plan && (
             <div className="flex items-center gap-1">
               <button type="button" onClick={share} aria-label="Share" className="w-9 h-9 grid place-items-center"><Share2 className="w-5 h-5" /></button>
-              {plan.myStatus !== "host" && <SafetyMenu kind="post" id={plan.id} person={plan.host} onBlocked={() => navigate("/city?tab=feed")} />}
+              {plan.myStatus !== "host" && <SafetyMenu kind="post" id={plan.id} person={plan.host} onBlocked={() => navigate("/start/explore?tab=plans&view=list")} />}
             </div>
           )}
         </div>
 
-        {err && !plan && <div className="rounded-2xl bg-card p-6 text-center"><p className="mb-3">{err}</p><Link to="/city?tab=feed" className="kj-btn">See other plans</Link></div>}
+        {err && !plan && <div className="rounded-2xl bg-card p-6 text-center"><p className="mb-3">{err}</p><Link to="/start/explore?tab=plans&view=list" className="kj-btn">See other plans</Link></div>}
         {!plan && !err && <div className="py-16 grid place-items-center"><div className="w-8 h-8 rounded-full border-2 border-signal border-t-transparent animate-spin" /></div>}
 
         {plan && (

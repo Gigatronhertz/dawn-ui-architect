@@ -47,7 +47,7 @@ export type FeedTrip = {
 export type FeedItem = (Plan & { at: number }) | FeedEvent | FeedTrip;
 
 export type MapPin = {
-  kind: "plan" | "event" | "nightlife" | "people"; id: string; title: string; sub: string; lat: number; lng: number;
+  kind: "plan" | "event" | "nightlife" | "people" | "trip" | "agency" | "place"; id: string; title: string; sub: string; lat: number; lng: number;
   image?: string | null; photos?: string[]; area?: string | null; at?: number;
 };
 
@@ -87,7 +87,8 @@ export const community = {
   person: (handle: string) => call<{ person: Person & { bio: string }; hosting: { id: string; title: string; city: string; area: string | null; starts_at: number; spots: number }[] }>("GET", `/people/${encodeURIComponent(handle)}`),
 
   feed: (city: string, area?: string | null) => call<{ city: string; area: string | null; items: FeedItem[] }>("GET", `/feed${q({ city, area })}`),
-  map: (city: string) => call<{ city: string; center: [number, number]; pins: MapPin[] }>("GET", `/map${q({ city })}`),
+  /** `places` adds the venue library (for building your own day out). */
+  map: (city: string, places = false) => call<{ city: string; center: [number, number]; pins: MapPin[] }>("GET", `/map${q({ city, places: places ? 1 : null })}`),
   online: (city: string) => call<{ online: number | null }>("GET", `/online${q({ city })}`),
 
   createPlan: (body: { title: string; body?: string; city: string; area?: string | null; venue?: string; startsAt: number; spots: number; cost?: number; eventId?: string | null }) =>

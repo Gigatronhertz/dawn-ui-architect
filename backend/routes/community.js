@@ -462,13 +462,39 @@ router.get('/map', optionalAuth, async (req, res) => {
       pins.push({ kind: 'plan', id: p.id, title: p.title, sub: `${p.spotsLeft} spot${p.spotsLeft === 1 ? '' : 's'} left`, image: p.host?.photo, ...jitter(p.id, Number(r.lat), Number(r.lng), false), at: p.startsAt });
     });
     const state = cityToState(city) || city;
-    for (const e of (await db.events.list({ state, all: false })).filter(e => !isPast(e.eventDate))) {
-      const pos = await geo.place(e.location, city);
+    const events = (await db.events.list({ state, all: false })).filter(e => !isPast(e.eventDate));
+    (await geo.placeAll(events, city, (e) => e.location)).forEach((pos, i) => {
+      const e = events[i];
       pins.push({ kind: 'event', id: e.id, title: e.name, sub: e.eventDate || '', image: e.imageId || null, ...jitter(e.id, pos.lat, pos.lng, pos.exact) });
-    }
-    for (const v of await db.nightlifeVenues.list({ state, all: false }).catch(() => [])) {
-      const pos = await geo.place(`${v.name}, ${v.location}`, city);
+    });
+    const venues = await db.nightlifeVenues.list({ state, all: false }).catch(() => []);
+    (await geo.placeAll(venues, city, (v) => `${v.name}, ${v.location}`)).forEach((pos, i) => {
+      const v = venues[i];
       pins.push({ kind: 'nightlife', id: v.id, title: v.name, sub: v.vibe || v.location, image: v.imageId || null, ...jitter(v.id, pos.lat, pos.lng, pos.exact) });
+    });
+    // Karije's own trips in this city.
+    const exps = (await db.experiences.list().catch(() => [])).filter(x => x.published !== false && (x.state === state || x.state === city));
+    (await geo.placeAll(exps, city, (x) => x.location)).forEach((pos, i) => {
+      const x = exps[i];
+      pins.push({ kind: 'trip', id: x.id, title: x.name, sub: x.pricePerPersonPerDay ? `₦${Number(x.pricePerPersonPerDay).toLocaleString('en-NG')} a day` : (x.location || ''), image: x.imageId || null, ...jitter(x.id, pos.lat, pos.lng, pos.exact) });
+    });
+    // Agency trips going somewhere in this city.
+    const agency = (await db.rawAll(
+      `SELECT t.id, t.title, t.destination, t.selected_date, t.cover_image_id, a.agency_name FROM trips t JOIN agents a ON a.id = t.agent_id
+        WHERE t.listed = 1 AND t.status = 'custom' AND a.verification_status = 'verified' AND lower(t.destination) = lower(?)`, [city]))
+      .filter(t => !isPast(t.selected_date));
+    for (const t of agency) {
+      const c0 = areas.CITIES[city].center;
+      pins.push({ kind: 'agency', id: t.id, title: t.title || t.destination, sub: t.agency_name, image: imgUrl(t.cover_image_id), ...jitter(t.id, c0[0], c0[1], false) });
+    }
+    // The venue library, for building your own day out on the map.
+    if (req.query.places === '1') {
+      const rows = await db.attractions.byState(state).catch(() => []);
+      (await geo.placeAll(rows, city, (a) => [a.name, a.address].filter(Boolean).join(', '))).forEach((pos, i) => {
+        const a = rows[i];
+        pins.push({ kind: 'place', id: `attr-${a.id}`, title: a.name, sub: a.fee_note || (a.fee_max > 0 ? `₦${a.fee_min}–₦${a.fee_max}` : 'Free'),
+          image: a.image_id ? imgUrl(a.image_id) : null, ...jitter(`attr-${a.id}`, pos.lat, pos.lng, pos.exact) });
+      });
     }
     // The wall, by area only: how many people are free there, never where they are.
     const blocked = await blockedSet(viewer?.id);
@@ -485,7 +511,7 @@ router.get('/map', optionalAuth, async (req, res) => {
     }
     const c = areas.CITIES[city];
     for (const [area, a] of byArea) {
-      const pt = area && c.areas[area] ? c.areas[area] : c.center;
+      const pt = area && c.areas[area] ? c.areas[area] : c.center;  // no neighbourhoods: the centre
       pins.push({ kind: 'people', id: `people:${area || 'city'}`, title: `${a.count} free${area ? ` in ${area}` : ''}`, sub: 'On the wall', area: area || null, photos: a.photos, lat: pt[0], lng: pt[1] });
     }
     res.json({ city, center: c.center, pins });

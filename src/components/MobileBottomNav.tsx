@@ -1,6 +1,7 @@
-import { useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { Home, Compass, Plus, ClipboardList, MapPinned } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Home, Compass, Plus, ClipboardList, MessageCircle, Sparkles, Wand2, Megaphone, Smile } from "lucide-react";
+import { Sheet } from "@/components/city/bits";
 
 /**
  * Persistent quick-link bar for mobile — the Chowdeck-style bottom tab bar
@@ -15,8 +16,8 @@ import { Home, Compass, Plus, ClipboardList, MapPinned } from "lucide-react";
 const ITEMS = [
   { to: "/",               label: "Home",     icon: Home,          primary: false },
   { to: "/start/explore",  label: "Explore",  icon: Compass,       primary: false },
-  { to: "/start",          label: "Plan",     icon: Plus,          primary: true  },
-  { to: "/city",           label: "City",     icon: MapPinned,     primary: false },
+  { to: "/start",          label: "New",      icon: Plus,          primary: true  },
+  { to: "/chats",          label: "Chats",    icon: MessageCircle, primary: false },
   { to: "/my-plans",       label: "My Plans", icon: ClipboardList, primary: false },
 ] as const;
 
@@ -25,7 +26,11 @@ const isActive = (pathname: string, to: string) =>
 
 export const MobileBottomNav = () => {
   const { pathname } = useLocation();
-  const hidden = pathname.startsWith("/pro") || pathname.startsWith("/admin");
+  const navigate = useNavigate();
+  const [plusOpen, setPlusOpen] = useState(false);
+  // A chat is full screen with its own composer; /pro and /admin have their own nav.
+  const hidden = pathname.startsWith("/pro") || pathname.startsWith("/admin") || pathname.startsWith("/city/rooms/");
+  const go = (to: string) => { setPlusOpen(false); navigate(to); };
 
   // Reserves scroll-space on the page beneath the fixed bar — toggled here
   // rather than per-page, since pages don't share one layout wrapper.
@@ -46,11 +51,11 @@ export const MobileBottomNav = () => {
           const active = isActive(pathname, to);
           if (primary) {
             return (
-              <Link key={to} to={to} aria-label={label} className="flex flex-col items-center justify-center py-1">
+              <button key={to} type="button" onClick={() => setPlusOpen(true)} aria-label="New: plan a trip, post a plan or set your status" className="flex flex-col items-center justify-center py-1">
                 <span className="w-14 h-14 -mt-1 rounded-full bg-signal text-ink grid place-items-center active:scale-95 transition-transform">
                   <Icon className="w-6 h-6" strokeWidth={2.5} />
                 </span>
-              </Link>
+              </button>
             );
           }
           return (
@@ -68,6 +73,21 @@ export const MobileBottomNav = () => {
           );
         })}
       </div>
+      <Sheet open={plusOpen} onClose={() => setPlusOpen(false)} title="What's the plan?">
+        <div className="space-y-2 pointer-events-auto">
+          {[
+            { to: "/start", icon: Sparkles, t: "Plan a trip with AI", d: "A full itinerary your friends can pay into" },
+            { to: "/start/explore?tab=own", icon: Wand2, t: "Build your own on the map", d: "Tap places in the city, we add up the cost" },
+            { to: "/start/explore?compose=plan", icon: Megaphone, t: "Post a plan", d: '"Karaoke at Insomnia, Friday — looking for 3"' },
+            { to: "/start/explore?compose=status", icon: Smile, t: "Set your status", d: '"free now", "need a +1 for a gig" — for 24 hours' },
+          ].map(({ to, icon: I, t, d }) => (
+            <button key={to} type="button" onClick={() => go(to)} className="w-full text-left rounded-xl bg-secondary px-4 py-3 flex items-start gap-3">
+              <I className="w-5 h-5 text-signal mt-0.5 shrink-0" />
+              <span><span className="block font-semibold">{t}</span><span className="block text-sm text-muted-foreground">{d}</span></span>
+            </button>
+          ))}
+        </div>
+      </Sheet>
     </nav>
   );
 };

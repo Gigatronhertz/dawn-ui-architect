@@ -50,4 +50,14 @@ async function place(placeText, city) {
   return { lat: rough.lat, lng: rough.lng, exact: false };
 }
 
-module.exports = { place, lookup };
+/** place() for many at once, a few at a time (each new address is one Google call). */
+async function placeAll(items, city, textOf, batch = 8) {
+  const out = new Array(items.length);
+  for (let i = 0; i < items.length; i += batch) {
+    const part = await Promise.all(items.slice(i, i + batch).map((it) => place(textOf(it), city)));
+    part.forEach((p, j) => { out[i + j] = p; });
+  }
+  return out;
+}
+
+module.exports = { place, placeAll, lookup };

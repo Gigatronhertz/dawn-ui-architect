@@ -39,7 +39,7 @@ export default function CityPerson() {
                 <Name person={person} className="font-display text-3xl" />
                 <div className="text-muted-foreground">@{person.handle}</div>
               </div>
-              {me?.id !== person.id && <SafetyMenu kind="user" id={person.id} person={person} onBlocked={() => navigate("/city")} />}
+              {me?.id !== person.id && <SafetyMenu kind="user" id={person.id} person={person} onBlocked={() => navigate("/start/explore")} />}
             </div>
             {person.bio && <p>{person.bio}</p>}
             {person.verified && <p className="text-sm text-muted-foreground">✓ Verified — a Karije agency, or has paid for a Karije trip.</p>}

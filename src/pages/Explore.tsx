@@ -6,6 +6,15 @@ import { BrandIcon, CATEGORY_ICON_PATHS } from "@/lib/brandIcons";
 import { LAGOS_EXPERIENCES, type Experience, type DaySchedule } from "@/data/experiences";
 import type { AgencyListing, MyTrip } from "@/lib/api";
 import { api, imageUrl, session } from "@/lib/api";
+import { lazy, Suspense } from "react";
+import type { Layer } from "@/components/city/ExploreMapView";
+import { NewPlanSheet, ProfileSetup, StatusSheet, useCommunityMe } from "@/components/city/forms";
+import { PeopleWall, PlansFeed } from "@/components/city/sections";
+import { community, type CityInfo, type MapPin as CityPin } from "@/lib/community";
+// The 3D map is a large library: load it only when a map is on screen.
+const BuildMap = lazy(() => import("@/components/city/BuildMap").then((m) => ({ default: m.BuildMap })));
+const ExploreMapView = lazy(() => import("@/components/city/ExploreMapView"));
+const mapLoading = <div className="kj-dark fixed inset-0 md:top-[70px] bg-ink grid place-items-center"><div className="w-8 h-8 rounded-full border-2 border-signal border-t-transparent animate-spin" /></div>;
 import { useAuth } from "@/contexts/AuthContext";
 import { tripImageUrl } from "@/lib/tripImage";
 import { toVenue, VENUE_VIBES, VIBE_EMOJI, type VenueItem } from "@/lib/attractions";
@@ -15,6 +24,9 @@ import { Premium } from "@/lib/premium";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type ExploreStep = "browse" | "detail" | "share";
+type ExploreTab = "ours" | "nightlife" | "events" | "own" | "plans" | "people";
+const tabToLayer = (t: ExploreTab): Layer => (t === "ours" || t === "own" ? "all" : t);
+const layerToTab = (l: Layer): ExploreTab => (l === "all" || l === "trips" ? "ours" : l);
 
 /** Vibe chips — `value` matches the `category` column on a curated trip. */
 const VIBE_FILTERS = TRIP_CATEGORIES;
@@ -665,7 +677,10 @@ export function BuildYourOwn({
   seed = null,
   presetVenueName,
   agencyPrice,
+  withMap = false,
 }: {
+  /** Show the city's venues on the 3D map to pick from. */
+  withMap?: boolean;
   city: string;
   /** Take over saving. Receives the built days and headcount. */
   onSave?: (payload: { city: string; squadSize: number; days: { activities: { time: string; title: string; cost_per_person: number }[] }[] }) => Promise<void>;
@@ -967,7 +982,16 @@ export function BuildYourOwn({
     }
   }
 
+  // Venues already in the plan, by library id (stop ids start with the venue id).
+  const addedIds = new Set(days.flatMap(d => (stops[d] ?? []).map(s => s.id.replace(/-\d+$/, ""))));
+
   return (
+    <>
+    {withMap && (
+      <Suspense fallback={<div className="h-[56vh] min-h-[360px] md:h-[480px] rounded-2xl bg-ink mb-6" />}>
+        <BuildMap city={city} venues={venues} days={dayCount} addedIds={addedIds} onAdd={(d, v) => addStop(d, v)} />
+      </Suspense>
+    )}
     <div className="grid lg:grid-cols-[1fr,340px] gap-8 items-start">
       {/* ── Left: the days being built ── */}
       <div className="space-y-5 min-w-0">
@@ -1410,6 +1434,7 @@ export function BuildYourOwn({
         </div>
       )}
     </div>
+    </>
   );
 }
 
@@ -1459,16 +1484,20 @@ export default function Explore() {
   // "ours" = trips Karije picked and runs. "nightlife"/"events" = curated
   // after-dark content for the city. "own" = build your own day out.
   // Pre-selected via ?tab= (or ?category=nightlife, which has its own tab).
+  // Explore opens on the map; ?view=list, a trip category or Build your own open the list.
   const fromLink = (params: URLSearchParams) => {
     const cat = params.get("category");
     const t = params.get("tab");
-    const tab: "ours" | "nightlife" | "events" | "own" =
-      t === "nightlife" || t === "events" || t === "own" ? t : cat === "nightlife" ? "nightlife" : "ours";
+    const tab: ExploreTab =
+      t === "nightlife" || t === "events" || t === "own" || t === "plans" || t === "people" ? t : cat === "nightlife" ? "nightlife" : "ours";
     const vibe = cat !== "nightlife" && TRIP_CATEGORIES.some(c => c.value === cat) ? cat! : "all";
-    return { tab, vibe };
+    const view: "map" | "list" = params.get("view") === "list" || vibe !== "all" || tab === "own" ? "list" : "map";
+    return { tab, vibe, view };
   };
   const [vibe, setVibe] = useState(() => fromLink(searchParams).vibe);
-  const [tab, setTab] = useState<"ours" | "nightlife" | "events" | "own">(() => fromLink(searchParams).tab);
+  const [tab, setTab] = useState<ExploreTab>(() => fromLink(searchParams).tab);
+  const [view, setView] = useState<"map" | "list">(() => fromLink(searchParams).view);
+  const [layer, setLayer] = useState<Layer>(() => tabToLayer(fromLink(searchParams).tab));
   // Follow a new link while already on this page (e.g. Nav → Events).
   const linkKey = searchParams.toString();
   const firstLink = useRef(true);
@@ -1477,6 +1506,8 @@ export default function Explore() {
     const next = fromLink(new URLSearchParams(linkKey));
     setTab(next.tab);
     setVibe(next.vibe);
+    setView(next.view);
+    setLayer(tabToLayer(next.tab));
     setStep("browse");
     setSelected(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1662,10 +1693,65 @@ export default function Explore() {
     setStep("detail");
   }
 
+  // ── The map and the community side ──────────────────────────────────────
+  const { me: cityMe, refresh: refreshCityMe } = useCommunityMe();
+  const [cityInfo, setCityInfo] = useState<CityInfo[]>([]);
+  useEffect(() => { community.areas().then(r => setCityInfo(r.cities)).catch(() => {}); }, []);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [composing, setComposing] = useState<"plan" | "status" | null>(null);
+  const [myStatus, setMyStatus] = useState<{ text: string; area: string | null } | null>(null);
+  const [cityReload, setCityReload] = useState(0);
+  const needProfile = (go: () => void) => { if (cityMe?.ready) go(); else setSetupOpen(true); };
+  // The + menu's "Post a plan" / "Set my status" land here as ?compose=.
+  const composeParam = searchParams.get("compose");
+  useEffect(() => {
+    if (composeParam === "plan" || composeParam === "status") needProfile(() => setComposing(composeParam));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [composeParam, cityMe?.ready]);
+  const communitySheets = (
+    <>
+      <ProfileSetup open={setupOpen} onClose={() => setSetupOpen(false)} onReady={refreshCityMe} me={cityMe} />
+      <NewPlanSheet open={composing === "plan"} onClose={() => setComposing(null)} city={city} cities={cityInfo}
+        onCreated={(id) => navigate(`/city/plans/${id}`)} />
+      <StatusSheet open={composing === "status"} onClose={() => setComposing(null)} city={city} cities={cityInfo} current={myStatus}
+        onSaved={() => { setTab("people"); setView("list"); setCityReload(n => n + 1); }} />
+    </>
+  );
+  /** A pin on the map: open the same thing its card in the list opens. */
+  function openPin(p: CityPin) {
+    if (p.kind === "trip") { const exp = experiences.find(e => e.id === p.id); if (exp) handleSelect(exp); return; }
+    if (p.kind === "agency") { navigate(`/plan/${p.id}`); return; }
+    if (p.kind === "event") { const ev = events.find(e => e.id === p.id); if (ev) setOpenEvent(ev); else navigate(`/events/${p.id}`); return; }
+    if (p.kind === "nightlife") { const v = nightlifeCurated.find(x => x.id === p.id); if (v) setOpenVenue(v); return; }
+    if (p.kind === "plan") { navigate(`/city/plans/${p.id}`); return; }
+    if (p.kind === "people") { setTab("people"); setView("list"); }
+  }
+
   const totalCost       = selected ? selected.pricePerPersonPerDay * days * squadSize : 0;
   const perPersonTotal  = selected ? selected.pricePerPersonPerDay * days : 0;
 
   // ── Step: Browse ─────────────────────────────────────────────────────────
+  if (step === "browse" && view === "map" && tab !== "own") {
+    return (
+      <main className="kj-dark min-h-screen bg-ink">
+        {/* On a phone the map is the whole screen: the top bar steps aside (the bottom bar stays). */}
+        <div className="hidden md:block"><Nav /></div>
+        <Suspense fallback={mapLoading}>
+          <ExploreMapView
+            city={city} cities={ALL_EXPLORE_CITIES} onCity={setCity}
+            layer={layer} onLayer={setLayer}
+            onOpen={openPin}
+            onList={() => { setTab(layerToTab(layer)); setView("list"); }}
+            onBuild={() => { setTab("own"); setView("list"); }}
+          />
+        </Suspense>
+        {communitySheets}
+        {openVenue && <NightlifeVenueDetail venue={openVenue} onClose={() => setOpenVenue(null)} />}
+        {openEvent && <EventDetail event={openEvent} onClose={() => setOpenEvent(null)} />}
+      </main>
+    );
+  }
+
   if (step === "browse") {
     return (
       <main className="min-h-screen bg-background">
@@ -1686,7 +1772,11 @@ export default function Explore() {
                   {tab === "events" &&
                     `Concerts, festivals and pop-ups happening in ${city} that your squad can plan a trip around.`}
                   {tab === "own" &&
-                    `Plan your own day out in ${city}. Add the places you want, we'll tell you what they cost, then share it with your squad to collect everyone's share.`}
+                    `Plan your own day out in ${city}. Tap places on the map (or search below), we'll tell you what they cost, then share it with your squad to collect everyone's share.`}
+                  {tab === "plans" &&
+                    `Open plans in ${city} — karaoke, brunch, a +1 for a gig. Ask to join and the host lets you in.`}
+                  {tab === "people" &&
+                    `Who's free in ${city} right now. Put yourself on the wall for 24 hours, or send someone a message request.`}
                 </p>
               </div>
               {/* City picker */}
@@ -1712,6 +1802,8 @@ export default function Explore() {
                 { id: "ours",      label: "Trips" },
                 { id: "nightlife", label: "Nightlife" },
                 { id: "events",    label: "Events" },
+                { id: "plans",     label: "Plans" },
+                { id: "people",    label: "People" },
                 { id: "own",       label: "Build your own" },
               ] as const).map(({ id, label }) => (
                 <button
@@ -1727,6 +1819,13 @@ export default function Explore() {
                 </button>
               ))}
             </div>
+
+            {tab !== "own" && (
+              <button type="button" onClick={() => { setLayer(tabToLayer(tab)); setView("map"); }}
+                className="ml-2 align-top inline-flex items-center gap-2 rounded-full bg-ink text-white px-4 py-2.5 text-sm font-semibold">
+                <MapPin className="w-4 h-4" /> Map
+              </button>
+            )}
 
             {tab === "ours" && (
               <div className="relative mb-4 max-w-[640px]">
@@ -1760,7 +1859,20 @@ export default function Explore() {
             )}
           </div>
 
-          {tab === "own" && <BuildYourOwn city={city} presetVenueName={presetVenueName} />}
+          {tab === "own" && <BuildYourOwn city={city} presetVenueName={presetVenueName} withMap />}
+
+          {tab === "plans" && (
+            <div className="-mx-6 md:mx-0">
+              <PlansFeed city={city} area="" reload={cityReload} me={cityMe} needProfile={needProfile}
+                onNewPlan={() => needProfile(() => setComposing("plan"))} />
+            </div>
+          )}
+          {tab === "people" && (
+            <div className="-mx-6 md:mx-0">
+              <PeopleWall city={city} area="" reload={cityReload} meReady={!!cityMe?.ready} needProfile={needProfile}
+                onSetStatus={() => needProfile(() => setComposing("status"))} onMine={setMyStatus} />
+            </div>
+          )}
 
           {tab === "nightlife" && (
             <NightlifeSection
@@ -1852,6 +1964,7 @@ export default function Explore() {
 
         </div>
 
+        {communitySheets}
         {openVenue && <NightlifeVenueDetail venue={openVenue} onClose={() => setOpenVenue(null)} />}
         {openFallbackVenue && <FallbackVenueDetail venue={openFallbackVenue} onClose={() => setOpenFallbackVenue(null)} />}
         {openEvent && <EventDetail event={openEvent} onClose={() => setOpenEvent(null)} />}
