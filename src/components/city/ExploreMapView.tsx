@@ -77,7 +77,6 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
   // A new filter starts the cards from the first one.
   useEffect(() => { setSelId(null); rail.current?.scrollTo({ left: 0 }); }, [layer]);
 
-  // The card in the middle of the row is the one on the map.
   useEffect(() => {
     const el = rail.current;
     if (!el) return;
@@ -86,10 +85,11 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
       clearTimeout(t);
       t = setTimeout(() => {
         if (fromPin.current) { fromPin.current = false; return; }
-        const mid = el.scrollLeft + el.clientWidth / 2;
+        // The first card in view (cards snap to the left edge) is the one on the map.
+        const start = el.scrollLeft + 16;
         let best: string | null = null, gap = Infinity;
         el.querySelectorAll<HTMLElement>("[data-pin]").forEach((c) => {
-          const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
+          const d = Math.abs(c.offsetLeft - start);
           if (d < gap) { gap = d; best = c.dataset.pin || null; }
         });
         if (best) setSelId(best);
@@ -104,14 +104,14 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
     const card = rail.current?.querySelector<HTMLElement>(`[data-pin="${CSS.escape(p.id)}"]`);
     if (card && rail.current) {
       fromPin.current = true;
-      rail.current.scrollTo({ left: card.offsetLeft - (rail.current.clientWidth - card.offsetWidth) / 2, behavior: "smooth" });
+      rail.current.scrollTo({ left: card.offsetLeft - 16, behavior: "smooth" });
     }
   }
 
   return (
     <div className="kj-dark kj-explore-map fixed inset-x-0 bottom-0 top-0 md:top-[70px] bg-ink text-foreground z-10">
       <CityMap center={center} pins={shown} onSelect={pickPin} selectedId={selId} beaconFor={social}
-        topOffset={164} bottomOffset={300} pitch={48} />
+        topOffset={164} bottomOffset={230} pitch={48} />
 
       {/* Top: the city, your alerts and face, then who's free right now. */}
       <div className="absolute inset-x-0 top-0 z-10 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6 bg-gradient-to-b from-ink via-ink/80 to-transparent pointer-events-none">
@@ -163,7 +163,7 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
 
       {/* Bottom: filters, then the cards for what's on the map. */}
       <div className="absolute inset-x-0 z-10 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] md:bottom-4 pointer-events-none">
-        <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 pb-3 pointer-events-auto">
+        <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 pb-2 pointer-events-auto">
           {LAYERS.map((l) => (
             <button key={l.id} type="button" onClick={() => onLayer(l.id)} aria-pressed={layer === l.id}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold shadow-lg active:scale-95 transition ${layer === l.id ? "bg-white text-ink" : "bg-ink text-white"}`}>
@@ -176,7 +176,7 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
         </div>
 
         {shown.length > 0 && (
-          <div ref={rail} className="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory px-4 scroll-px-4 pointer-events-auto" aria-label="On the map">
+          <div ref={rail} className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory px-4 scroll-px-4 gap-2 pointer-events-auto" aria-label="On the map">
             {shown.map((p) => <PinCard key={p.id} pin={p} on={p.id === selId} onOpen={() => onOpen(p)} />)}
             <span className="shrink-0 w-1" aria-hidden="true" />
           </div>
@@ -194,40 +194,39 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
   );
 }
 
-/** One thing on the map, as a card in the bottom row. */
+/** One thing on the map, as a small card in the bottom row (about two fit on a phone). */
 function PinCard({ pin: p, on, onOpen }: { pin: MapPin; on: boolean; onOpen: () => void }) {
-  const photo = p.kind === "plan" ? pic(p.cover) : p.kind === "people" ? null : art(p.image, 240, 240);
+  const photo = p.kind === "plan" ? pic(p.cover) : p.kind === "people" ? null : art(p.image, 160, 160);
   const line = p.kind === "plan"
-    ? [p.at ? when(p.at) : null, p.area].filter(Boolean).join(" · ")
+    ? [p.at ? when(p.at) : null].filter(Boolean).join("")
     : p.kind === "people" ? "On the wall now" : p.sub;
   return (
     <button type="button" data-pin={p.id} onClick={onOpen}
-      className={`snap-center shrink-0 w-[78vw] max-w-[320px] h-[116px] rounded-2xl bg-ink text-left flex overflow-hidden shadow-xl transition active:scale-[.98] ${on ? "ring-2 ring-signal" : ""}`}>
-      <span className="relative shrink-0 w-[104px] h-full bg-white/5">
-        {photo && <img src={photo} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
-        {!photo && p.kind === "plan" && <span className="absolute inset-0 grid place-items-center"><Avatar person={{ name: p.host || p.title, photo: p.image || null }} size={64} /></span>}
-        {p.kind === "people" && (
+      className={`snap-start shrink-0 w-[46vw] max-w-[220px] h-[64px] rounded-2xl bg-ink text-left flex items-center gap-2.5 p-2 shadow-xl transition active:scale-[.97] ${on ? "ring-2 ring-signal" : ""}`}>
+      <span className="relative shrink-0 w-12 h-12">
+        {p.kind === "people" ? (
           <span className="absolute inset-0 grid place-items-center">
-            <span className="flex -space-x-3">
-              {(p.photos?.length ? p.photos : [null]).slice(0, 3).map((u, i) => (
-                <span key={i} className="rounded-full ring-2 ring-ink"><Avatar person={{ name: p.area || "?", photo: u }} size={40} /></span>
+            <span className="flex -space-x-4">
+              {(p.photos?.length ? p.photos : [null]).slice(0, 2).map((u, i) => (
+                <span key={i} className="rounded-full ring-2 ring-ink"><Avatar person={{ name: p.area || "?", photo: u }} size={34} /></span>
               ))}
             </span>
           </span>
+        ) : p.kind === "plan" && !photo ? (
+          <span className="block rounded-full p-[2px] bg-signal"><span className="block rounded-full p-[2px] bg-ink"><Avatar person={{ name: p.host || p.title, photo: p.image || null }} size={40} /></span></span>
+        ) : (
+          <>
+            <span className="absolute inset-0 rounded-xl bg-white/10 grid place-items-center font-semibold">{(p.title.trim()[0] || "").toUpperCase()}</span>
+            {photo && <img src={photo} alt="" loading="lazy" className="absolute inset-0 w-full h-full rounded-xl object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+          </>
         )}
       </span>
-      <span className="min-w-0 flex-1 p-3 flex flex-col">
-        {p.kind === "plan" && (
-          <span className="flex items-center gap-1.5 text-xs text-white/80">
-            <Avatar person={{ name: p.host || "?", photo: p.image || null }} size={18} />
-            <span className="truncate">{p.host ? `${p.host.split(" ")[0]} is hosting` : "Open plan"}</span>
-          </span>
-        )}
-        <span className="mt-0.5 font-semibold leading-snug line-clamp-2">{p.title}</span>
-        <span className="mt-auto text-xs text-white/70 truncate">{line}</span>
-        {p.kind === "plan" && (
-          <span className="text-xs font-semibold text-signal truncate">{p.going ? `${p.going} going · ` : ""}{p.sub}</span>
-        )}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-semibold leading-tight truncate">{p.title}</span>
+        <span className="block text-[11px] text-white/70 truncate mt-0.5">
+          {p.kind === "plan" ? `${p.host ? p.host.split(" ")[0] : "Open plan"} · ${line}` : line}
+        </span>
+        {p.kind === "plan" && <span className="block text-[11px] font-semibold text-signal truncate">{p.going ? `${p.going} going · ` : ""}{p.sub}</span>}
       </span>
     </button>
   );
