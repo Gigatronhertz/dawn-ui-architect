@@ -630,6 +630,20 @@ const MIGRATIONS = [
     lng         REAL,
     created_at  INTEGER NOT NULL DEFAULT (unixepoch())
   )`,
+  // Photos people upload for a plan. Uploaded first (owner recorded), then
+  // attached when the plan is posted, so nobody can attach someone else's.
+  `CREATE TABLE IF NOT EXISTS community_uploads (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    post_id     TEXT,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
+  `CREATE TABLE IF NOT EXISTS post_images (
+    post_id     TEXT NOT NULL,
+    image_id    TEXT NOT NULL,
+    position    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (post_id, image_id)
+  )`,
 ];
 
 const ready = (async () => {

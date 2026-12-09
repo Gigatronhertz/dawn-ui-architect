@@ -1698,7 +1698,7 @@ export default function Explore() {
   }
 
   // ── The map and the community side ──────────────────────────────────────
-  const { me: cityMe, refresh: refreshCityMe } = useCommunityMe();
+  const { me: cityMe, loaded: cityMeLoaded, refresh: refreshCityMe } = useCommunityMe();
   const [cityInfo, setCityInfo] = useState<CityInfo[]>([]);
   useEffect(() => { community.areas().then(r => setCityInfo(r.cities)).catch(() => {}); }, []);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -1709,9 +1709,12 @@ export default function Explore() {
   // The + menu's "Post a plan" / "Set my status" land here as ?compose=.
   const composeParam = searchParams.get("compose");
   useEffect(() => {
+    // Wait for the profile to load, or setup flashes open for people who already have one.
+    if (!cityMeLoaded) return;
+    if (cityMe?.ready) setSetupOpen(false);
     if (composeParam === "plan" || composeParam === "status") needProfile(() => setComposing(composeParam));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [composeParam, cityMe?.ready]);
+  }, [composeParam, cityMe?.ready, cityMeLoaded]);
   const communitySheets = (
     <>
       <ProfileSetup open={setupOpen} onClose={() => setSetupOpen(false)} onReady={refreshCityMe} me={cityMe} />

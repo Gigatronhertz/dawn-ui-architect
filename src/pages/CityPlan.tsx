@@ -4,7 +4,7 @@ import { ArrowLeft, CalendarDays, MapPin, MessageCircle, Share2, Users } from "l
 import { Nav } from "@/components/Nav";
 import { Avatar, Name, SafetyMenu } from "@/components/city/bits";
 import { ProfileSetup, useCommunityMe } from "@/components/city/forms";
-import { art, community, when, type Plan } from "@/lib/community";
+import { art, community, pic, when, type Plan } from "@/lib/community";
 
 const fmtNGN = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 
@@ -79,6 +79,15 @@ export default function CityPlan() {
               {plan.status === "closed" && <span className="inline-flex rounded-full bg-secondary px-3 py-1 text-xs">Closed — not taking new people</span>}
             </header>
 
+            {plan.photos && plan.photos.length > 0 && (
+              <div className="-mx-4 px-4 flex gap-2 overflow-x-auto snap-x snap-mandatory" aria-label="Photos">
+                {plan.photos.map((src, i) => (
+                  <img key={src} src={pic(src) || ""} alt={`${plan.title}, photo ${i + 1}`} loading={i ? "lazy" : "eager"}
+                    className={`snap-start shrink-0 rounded-2xl object-cover bg-secondary h-56 ${plan.photos!.length === 1 ? "w-full" : "w-[80%]"}`} />
+                ))}
+              </div>
+            )}
+
             {plan.event && (
               <Link to={`/events/${plan.event.id}`} className="flex items-center gap-3 rounded-2xl bg-card p-3">
                 {plan.event.image && <img src={art(plan.event.image, 120, 120) || ""} alt="" className="w-14 h-14 rounded-xl object-cover" />}
@@ -91,7 +100,7 @@ export default function CityPlan() {
               {(plan.venue || plan.area) && (
                 <li className="flex items-center gap-3 p-4">
                   <MapPin className="w-5 h-5 text-signal" />
-                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([plan.venue, plan.area, plan.city].filter(Boolean).join(", "))}`}
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(plan.lat != null && plan.lng != null ? `${plan.lat},${plan.lng}` : [plan.venue, plan.area, plan.city].filter(Boolean).join(", "))}`}
                     target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{[plan.venue, plan.area].filter(Boolean).join(", ")}</a>
                 </li>
               )}

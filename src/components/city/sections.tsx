@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Bookmark, BookmarkCheck, Hand, Share2 } from "lucide-react";
 import { Avatar, Name, SafetyMenu, Sheet } from "@/components/city/bits";
 import {
-  ago, art, community, when,
+  ago, art, community, pic, when,
   type AreaRoom, type FeedItem, type Notification, type RoomSummary, type WallStatus,
 } from "@/lib/community";
 
@@ -70,6 +70,12 @@ function FeedCard({ item, signedIn, needProfile, onChange }: { item: FeedItem; s
   if (item.kind === "plan") {
     return (
       <article className="kj-dark rounded-2xl bg-ink text-white p-5 space-y-3">
+        {item.image && (
+          <Link to={`/city/plans/${item.id}`} className="block -mx-5 -mt-5 mb-4" tabIndex={-1} aria-hidden="true">
+            <img src={pic(item.image) || ""} alt="" loading="lazy" className="w-full h-44 object-cover rounded-t-2xl"
+              onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} />
+          </Link>
+        )}
         <header className="flex items-center gap-3">
           <Avatar person={item.host} size={40} />
           <div className="min-w-0 flex-1">

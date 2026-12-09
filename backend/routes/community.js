@@ -233,6 +233,9 @@ async function postView(p, viewer, { users, verified, counts }) {
     eventId: p.event_id,
     tripId: p.trip_id,
     image: imgUrl(p.image_id),
+    photos: (await db.rawAll('SELECT image_id FROM post_images WHERE post_id = ? ORDER BY position', [p.id])).map(r => imgUrl(r.image_id)),
+    lat: p.lat == null ? null : Number(p.lat),
+    lng: p.lng == null ? null : Number(p.lng),
     status: p.status,
     host: card(host, verified),
     createdAt: Number(p.created_at),
@@ -266,7 +269,35 @@ async function visiblePosts(where, args, viewer) {
   return rows.filter(r => !blocked.has(r.user_id) && !hidden.has(r.id));
 }
 
-/** Body: { title, body?, city, area?, venue?, startsAt (unix), spots, cost?, eventId? } */
+// ── Where a plan is, and its photos ─────────────────────────────────────────
+// The composer drops a pin or types a place; these say what's there. Google
+// when GOOGLE_API_KEY works, our own places otherwise (services/geo.js).
+const geoLimit = limit({ name: 'community-geo', max: 240, windowMs: 60 * 60 * 1000, by: (r) => r.user?.uid });
+router.get('/geo/reverse', requireAuth, geoLimit, async (req, res) => {
+  const city = cityParam(req);
+  const lat = Number(req.query.lat), lng = Number(req.query.lng);
+  if (!geo.inCity(city, lat, lng)) return res.status(400).json({ error: `That spot isn't in ${city}.` });
+  res.json({ place: await geo.reverse(lat, lng, city) });
+});
+router.get('/geo/search', requireAuth, geoLimit, async (req, res) => {
+  const city = cityParam(req);
+  res.json({ results: await geo.search(clean(req.query.q, 120), city), provider: geo.provider() });
+});
+
+const MAX_PLAN_PHOTOS = 6;
+router.post('/uploads/plan-photo', requireAuth, limit({ name: 'community-plan-photo', max: 40, windowMs: 60 * 60 * 1000, by: (r) => r.user?.uid }),
+  raw({ type: PHOTO_MIME, limit: 4 * 1024 * 1024 }), async (req, res) => {
+    const u = await member(req, res); if (!u) return;
+    const mime = (req.headers['content-type'] || '').split(';')[0].trim();
+    if (!PHOTO_MIME.includes(mime)) return res.status(415).json({ error: 'Upload a JPEG, PNG or WebP image.' });
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'No image received.' });
+    const id = `plan_${crypto.randomUUID().replace(/-/g, '')}`;
+    await db.tripImages.insert({ id, mime, bytes: req.body });
+    await db.raw('INSERT INTO community_uploads (id, user_id) VALUES (?, ?)', [id, u.id]);
+    res.json({ id, url: imgUrl(id) });
+  });
+
+/** Body: { title, body?, city, area?, venue?, lat?, lng?, photos?: uploadIds[], startsAt (unix), spots, cost?, eventId? } */
 router.post('/posts', requireAuth, limit({ name: 'community-post', max: 8, windowMs: 24 * 60 * 60 * 1000, by: (r) => r.user?.uid }), async (req, res) => {
   const u = await member(req, res); if (!u) return;
   const b = req.body || {};
@@ -290,15 +321,31 @@ router.post('/posts', requireAuth, limit({ name: 'community-post', max: 8, windo
     eventId = ev.id;
     venue = venue || ev.location || null;
   }
-  const pos = await geo.place(venue || area || '', city);
+  // A spot picked on the map wins over a guess from the venue text.
+  const lat = Number(b.lat), lng = Number(b.lng);
+  const picked = b.lat != null && b.lng != null;
+  if (picked && !geo.inCity(city, lat, lng)) return res.status(400).json({ error: `That spot isn't in ${city}. Move the pin into the city.` });
+  const pos = picked ? { lat, lng } : await geo.place(venue || area || '', city);
+  const finalArea = area || (picked ? geo.nearestArea(city, lat, lng) : null);
+  // Photos: ids this person uploaded and hasn't used on another plan.
+  const photoIds = Array.isArray(b.photos) ? [...new Set(b.photos.map(String))].slice(0, MAX_PLAN_PHOTOS) : [];
+  if (photoIds.length) {
+    const mine = await db.rawAll(
+      `SELECT id FROM community_uploads WHERE user_id = ? AND post_id IS NULL AND id IN (${photoIds.map(() => '?').join(',')})`, [u.id, ...photoIds]);
+    if (mine.length !== photoIds.length) return res.status(400).json({ error: 'One of those photos is missing. Upload it again.' });
+  }
   const id = crypto.randomUUID();
   await db.raw(
-    `INSERT INTO posts (id, user_id, city, area, title, body, venue, lat, lng, starts_at, spots, cost, event_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, u.id, city, area, title, clean(b.body, 600) || null, venue, pos.lat, pos.lng, startsAt, spots, cost, eventId]
+    `INSERT INTO posts (id, user_id, city, area, title, body, venue, lat, lng, starts_at, spots, cost, event_id, image_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, u.id, city, finalArea, title, clean(b.body, 600) || null, venue, pos.lat, pos.lng, startsAt, spots, cost, eventId, photoIds[0] || null]
   );
+  for (const [i, pid] of photoIds.entries()) {
+    await db.raw('INSERT OR IGNORE INTO post_images (post_id, image_id, position) VALUES (?, ?, ?)', [id, pid, i]);
+    await db.raw('UPDATE community_uploads SET post_id = ? WHERE id = ?', [id, pid]);
+  }
   // The plan's own chat, host first.
-  await db.raw(`INSERT OR IGNORE INTO rooms (id, kind, post_id, city, area, name) VALUES (?, 'plan', ?, ?, ?, ?)`, [`plan:${id}`, id, city, area, title]);
+  await db.raw(`INSERT OR IGNORE INTO rooms (id, kind, post_id, city, area, name) VALUES (?, 'plan', ?, ?, ?, ?)`, [`plan:${id}`, id, city, finalArea, title]);
   await db.raw('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)', [`plan:${id}`, u.id]);
   const [view] = await postViews([await db.raw('SELECT * FROM posts WHERE id = ?', [id])], u);
   res.json({ post: view });

@@ -27,10 +27,14 @@ export type MyProfile = Person & { bio: string; public: boolean; adultConfirmed:
 
 export type CityInfo = { city: string; center: [number, number]; areas: { name: string; lat: number; lng: number }[] };
 
+export type GeoPlace = {
+  id?: string; label: string; address: string; area: string | null; lat: number; lng: number; exact: boolean; provider: "google" | "local";
+};
+
 export type Plan = {
   kind: "plan"; id: string; title: string; body: string; city: string; area: string | null; venue: string | null;
   startsAt: number; spots: number; spotsLeft: number; going: number; cost: number; eventId: string | null;
-  tripId: string | null; image: string | null; status: string; host: Person; createdAt: number;
+  tripId: string | null; image: string | null; photos?: string[]; lat?: number | null; lng?: number | null; status: string; host: Person; createdAt: number;
   myStatus: "host" | "pending" | "approved" | "declined" | "left" | null; roomId: string; saved?: boolean;
   goingPeople?: Person[]; requests?: { person: Person; message: string; at: number }[];
   event?: { id: string; name: string; date: string | null; location: string; ticketUrl: string | null; image: string | null } | null;
@@ -84,6 +88,20 @@ export const community = {
     if (!res.ok) throw new ApiError(data.error || "Upload failed.", res.status);
     return data as { photo: string };
   },
+  /** What's at a point on the map (Google when the key works, else the nearest area). */
+  reverseGeo: (city: string, lat: number, lng: number) => call<{ place: GeoPlace }>("GET", `/geo/reverse${q({ city, lat: String(lat), lng: String(lng) })}`),
+  /** Places matching typed text in this city. */
+  searchGeo: (city: string, text: string) => call<{ results: GeoPlace[]; provider: "google" | "local" }>("GET", `/geo/search${q({ city, q: text })}`),
+  /** A photo for a plan, before posting it. Returns the id to send with createPlan. */
+  uploadPlanPhoto: async (file: Blob) => {
+    const token = session.get();
+    const res = await fetch(`${API_URL}/api/community/uploads/plan-photo`, {
+      method: "POST", headers: { "Content-Type": file.type || "image/jpeg", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: file,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(data.error || "Upload failed.", res.status);
+    return data as { id: string; url: string };
+  },
   person: (handle: string) => call<{ person: Person & { bio: string }; hosting: { id: string; title: string; city: string; area: string | null; starts_at: number; spots: number }[] }>("GET", `/people/${encodeURIComponent(handle)}`),
 
   feed: (city: string, area?: string | null) => call<{ city: string; area: string | null; items: FeedItem[] }>("GET", `/feed${q({ city, area })}`),
@@ -91,7 +109,7 @@ export const community = {
   map: (city: string, places = false) => call<{ city: string; center: [number, number]; pins: MapPin[] }>("GET", `/map${q({ city, places: places ? 1 : null })}`),
   online: (city: string) => call<{ online: number | null }>("GET", `/online${q({ city })}`),
 
-  createPlan: (body: { title: string; body?: string; city: string; area?: string | null; venue?: string; startsAt: number; spots: number; cost?: number; eventId?: string | null }) =>
+  createPlan: (body: { title: string; body?: string; city: string; area?: string | null; venue?: string; lat?: number | null; lng?: number | null; photos?: string[]; startsAt: number; spots: number; cost?: number; eventId?: string | null }) =>
     call<{ post: Plan }>("POST", "/posts", body),
   plan: (id: string) => call<{ post: Plan }>("GET", `/posts/${encodeURIComponent(id)}`),
   updatePlan: (id: string, body: { title?: string; body?: string; spots?: number; status?: "open" | "closed" }) =>
