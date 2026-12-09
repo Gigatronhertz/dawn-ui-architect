@@ -106,6 +106,8 @@ export default {
         sans:       ['"Nunito"', 'system-ui', 'sans-serif'],
         jost:       ['"Nunito"', 'system-ui', 'sans-serif'],
       },
+      /* Older pages ask for light text; Nunito reads best at its regular weight. */
+      fontWeight: { light: "400" },
       letterSpacing: {
         logo:  "0.20em",
         label: "0.38em",

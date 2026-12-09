@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Camera, Smile } from "lucide-react";
+import { Camera, Smile, X } from "lucide-react";
 import { FaceMaker } from "@/components/city/FaceMaker";
 import { shrinkPhoto } from "@/components/city/photos";
 import { session } from "@/lib/api";
@@ -154,7 +154,7 @@ function PlanPhotos({ photos, setPhotos }: { photos: { id: string; url: string }
           <div key={p.id} className="relative shrink-0 w-20 h-20 rounded-xl overflow-hidden bg-secondary">
             <img src={pic(p.url) || ""} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
             <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setPhotos((all) => all.filter((x) => x.id !== p.id))}
-              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white text-xs grid place-items-center">✕</button>
+              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white text-xs grid place-items-center"><X className="w-4 h-4" aria-hidden="true" /></button>
           </div>
         ))}
         {Array.from({ length: busy }).map((_, i) => <div key={`up${i}`} className="shrink-0 w-20 h-20 rounded-xl bg-secondary animate-pulse" aria-label="Uploading" />)}

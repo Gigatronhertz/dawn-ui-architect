@@ -172,7 +172,7 @@ export default function CityRoom() {
                 <div className="flex items-center gap-2 pt-3 pb-1">
                   {room?.kind !== "dm" && !m.mine && <Avatar person={m.from} size={22} />}
                   <span className="text-[13px] font-extrabold" style={{ color: c }}>{m.mine ? "Me" : m.from?.name || "Someone"}</span>
-                  <span className="text-[11px] text-white/40">{time(m.at)}</span>
+                  <span className="text-xs text-white/40">{time(m.at)}</span>
                 </div>
               )}
               <div className="group flex items-start gap-2 pl-3 py-0.5" style={{ borderLeft: `2.5px solid ${c}` }}>
@@ -193,7 +193,7 @@ export default function CityRoom() {
                 {!m.mine && <span className="opacity-50 group-hover:opacity-100 focus-within:opacity-100"><SafetyMenu kind="message" id={String(m.id)} person={m.from} onBlocked={() => load(true)} /></span>}
               </div>
               {room?.kind === "dm" && myLast && m.id === myLast.id && (
-                <div className="text-right text-[11px] font-bold text-white/50 pt-1">{seenUpTo != null && seenUpTo >= m.id ? "Seen" : "Delivered"}</div>
+                <div className="text-right text-xs font-bold text-white/50 pt-1">{seenUpTo != null && seenUpTo >= m.id ? "Seen" : "Delivered"}</div>
               )}
             </Fragment>
           );

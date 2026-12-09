@@ -76,7 +76,7 @@ function SidebarContent({
         </div>
         <div className="min-w-0">
           <div className="font-display font-semibold text-sm leading-tight truncate">{agencyName || "Your agency"}</div>
-          <div className="text-[10px] text-muted-foreground ">Karije Pro</div>
+          <div className="text-xs text-muted-foreground ">Karije Pro</div>
         </div>
       </div>
 
@@ -109,17 +109,17 @@ function SidebarContent({
               to={`/pro/dashboard?tab=${id}`}
               onClick={onNavigate}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
-                active === id
-                  ? "bg-foreground text-background font-medium"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              }`}
+ active === id
+ ? "bg-foreground text-background font-medium"
+ : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+ }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span className="flex-1 text-left">{label}</span>
               {badge ? (
-                <span className={`text-[10px] font-semibold px-1.5 py-0.5 ${
-                  active === id ? "bg-background/20" : "bg-secondary"
-                }`}>
+                <span className={`text-xs font-semibold px-1.5 py-0.5 ${
+ active === id ? "bg-background/20" : "bg-secondary"
+ }`}>
                   {badge}
                 </span>
               ) : null}
@@ -133,7 +133,7 @@ function SidebarContent({
           to="/pro/setup"
           className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors truncate"
         >
-          <span className="w-6 h-6 rounded-full bg-secondary grid place-items-center text-[10px] font-semibold shrink-0">
+          <span className="w-6 h-6 rounded-full bg-secondary grid place-items-center text-xs font-semibold shrink-0">
             {initials}
           </span>
           <span className="truncate">{userEmail}</span>
@@ -248,10 +248,10 @@ export default function ProShell({
 
         {agent?.verification_status && agent.verification_status !== 'verified' && (
           <div className={`px-5 sm:px-8 py-2.5 text-xs font-medium border-b ${
-            agent.verification_status === 'rejected'
-              ? 'bg-destructive/10 text-destructive border-destructive/20'
-              : 'bg-signal/15 text-foreground border-signal/30'
-          }`}>
+ agent.verification_status === 'rejected'
+ ? 'bg-destructive/10 text-destructive border-destructive/20'
+ : 'bg-signal/15 text-foreground border-signal/30'
+ }`}>
             {agent.verification_status === 'rejected'
               ? 'Verification was not approved — reach out to Karije to sort out what’s missing.'
               : 'Verification pending — your trips are buildable and shareable by link, but won’t show in the public Karije catalog until an admin verifies your agency.'}

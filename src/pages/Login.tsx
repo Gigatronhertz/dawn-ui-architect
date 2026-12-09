@@ -134,7 +134,6 @@ export default function Login() {
         <div aria-hidden="true" className="h-[109px]" />
         <div className="mx-auto max-w-sm w-full px-6 pb-24 mt-8 flex-1 lg:flex lg:flex-col lg:justify-center lg:mt-0">
           <div className="border border-border p-8 text-center">
-            <div className="text-4xl mb-4">{isSignup ? "📬" : "✉️"}</div>
             <div className="font-marcellus text-xl text-foreground mb-3">
               {isSignup ? "Verify your email" : "Check your inbox"}
             </div>
@@ -165,8 +164,6 @@ export default function Login() {
       <div className="mx-auto max-w-sm w-full px-6 pb-24 flex-1 lg:flex lg:flex-col lg:justify-center">
         {/* Eyebrow */}
         <div className="flex items-center gap-4 mb-6">
-          <span aria-hidden="true" className="kj-mark" />
-          <span className="kj-eyebrow">Your account</span>
         </div>
 
         {/* Verified banner */}
@@ -209,10 +206,10 @@ export default function Login() {
               key={mode}
               onClick={() => resetForm(mode)}
               className={`pb-2.5 text-xs font-jost font-medium mr-4 border-b-2 transition-colors ${
-                authMode === mode
-                  ? "border-line text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
+ authMode === mode
+ ? "border-line text-foreground"
+ : "border-transparent text-muted-foreground hover:text-foreground"
+ }`}
             >
               {mode === "signin" ? "Sign in" : "Create account"}
             </button>

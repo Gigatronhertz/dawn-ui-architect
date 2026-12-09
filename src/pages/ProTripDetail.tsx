@@ -42,7 +42,7 @@ function Contact({ label, value, href, action }: {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-2 min-w-0">
-      <span className="text-[10px] font-jost text-muted-foreground/70 uppercase tracking-wider w-10 shrink-0">
+      <span className="text-xs font-jost text-muted-foreground/70 w-10 shrink-0">
         {label}
       </span>
       <a href={href} className="font-jost text-xs text-foreground hover:underline truncate">
@@ -56,7 +56,7 @@ function Contact({ label, value, href, action }: {
           setTimeout(() => setCopied(false), 1500);
         }}
         aria-label={`Copy ${label.toLowerCase()}`}
-        className="text-[10px] font-jost text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        className="text-xs font-jost text-muted-foreground hover:text-foreground transition-colors shrink-0"
       >
         {copied ? <Check className="w-3 h-3 inline" /> : "copy"}
       </button>
@@ -65,7 +65,7 @@ function Contact({ label, value, href, action }: {
           href={action.href}
           target="_blank"
           rel="noreferrer"
-          className="text-[10px] font-jost text-muted-foreground hover:text-foreground transition-colors shrink-0"
+          className="text-xs font-jost text-muted-foreground hover:text-foreground transition-colors shrink-0"
         >
           {action.label}
         </a>
@@ -88,7 +88,7 @@ function TravellerRow({ m, perPerson, onRemind, sending }: {
       <div className="min-w-0 space-y-1.5">
         <div className="flex items-center gap-2.5 flex-wrap">
           <span className="font-jost text-sm font-medium">{m.name || "Unnamed traveller"}</span>
-          <span className={`inline-flex items-center gap-1.5 text-[10px] font-jost font-medium tracking-wider uppercase ${m.paid || m.status === "confirmed" ? "text-foreground" : "text-muted-foreground"}`}>
+          <span className={`inline-flex items-center gap-1.5 text-xs font-jost font-medium ${m.paid || m.status === "confirmed" ? "text-foreground" : "text-muted-foreground"}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${m.paid ? "bg-primary" : m.status === "confirmed" ? "bg-signal" : "bg-muted-foreground/50"}`} />
             {m.paid
               ? "Paid in full"
@@ -98,7 +98,7 @@ function TravellerRow({ m, perPerson, onRemind, sending }: {
               : "Pending"}
           </span>
           {m.paymentPlan === "installment" && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-jost font-medium border border-primary/30 bg-primary/10 text-foreground px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 text-xs font-jost font-medium border border-primary/30 bg-primary/10 text-foreground px-2 py-0.5">
               Installment{m.installmentMonths ? ` · ${m.installmentMonths}mo` : ""}
             </span>
           )}
@@ -128,7 +128,7 @@ function TravellerRow({ m, perPerson, onRemind, sending }: {
             <div className="text-sm font-medium tabular-nums">{fmtNGN(m.amount ?? perPerson)}</div>
             <div className="text-muted-foreground">{fmtDateTime(m.paidAt)}</div>
             {m.reference && (
-              <div className="text-muted-foreground/70 font-mono text-[10px] truncate" title={m.reference}>
+              <div className="text-muted-foreground/70 font-mono text-xs truncate" title={m.reference}>
                 ref {m.reference}
               </div>
             )}
@@ -454,20 +454,20 @@ export default function ProTripDetail() {
             onClick={toggleCompleted}
             disabled={completedBusy}
             className={`text-xs font-medium rounded-lg px-3 py-2 border transition-colors whitespace-nowrap disabled:opacity-40 ${
-              trip.completedAt
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                : "border-border text-muted-foreground hover:border-signal hover:text-foreground"
-            }`}
+ trip.completedAt
+ ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+ : "border-border text-muted-foreground hover:border-signal hover:text-foreground"
+ }`}
           >
             {completedBusy ? "Saving…" : trip.completedAt ? (<span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Completed</span>) : "Mark completed"}
           </button>
           <button
             onClick={toggleListed}
             className={`text-xs font-medium rounded-lg px-3 py-2 border transition-colors whitespace-nowrap ${
-              trip.listed
-                ? "border-primary bg-primary/10 text-foreground"
-                : "border-border text-muted-foreground hover:border-signal hover:text-foreground"
-            }`}
+ trip.listed
+ ? "border-primary bg-primary/10 text-foreground"
+ : "border-border text-muted-foreground hover:border-signal hover:text-foreground"
+ }`}
           >
             {trip.listed ? "Listed on Karije" : "Link only"}
           </button>
@@ -491,7 +491,7 @@ export default function ProTripDetail() {
               alt={agency.name}
               className="h-7 w-auto max-w-[6rem] object-contain"
             />
-            <span className="kj-label text-[11px] tracking-[0.24em] text-muted-foreground">
+            <span className="kj-label text-xs text-muted-foreground">
               {agency.name}
             </span>
           </div>
@@ -508,10 +508,10 @@ export default function ProTripDetail() {
           >
             {trip.coverUrl
               ? <img src={imageUrl(trip.coverUrl)!} alt="" className="w-full h-full object-cover" />
-              : <span className="text-[10px] text-muted-foreground">No photo</span>}
+              : <span className="text-xs text-muted-foreground">No photo</span>}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-medium text-muted-foreground mb-1">Cover photo</div>
+            <div className="text-xs font-medium text-muted-foreground mb-1">Cover photo</div>
             <p className="text-xs text-muted-foreground mb-2">
               Shown on this trip's card in the Karije catalog.
             </p>
@@ -531,7 +531,7 @@ export default function ProTripDetail() {
 
         {/* ── Price ─────────────────────────────────────────────────────── */}
         <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
-          <div className="text-[11px] font-medium text-muted-foreground mb-3">Price</div>
+          <div className="text-xs font-medium text-muted-foreground mb-3">Price</div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="edit-price" className="text-xs text-muted-foreground block mb-1.5">Price per person (₦)</label>
@@ -541,7 +541,7 @@ export default function ProTripDetail() {
                 disabled={trip.priceLocked}
                 className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
               />
-              <p className="text-[11px] text-muted-foreground mt-1.5">
+              <p className="text-xs text-muted-foreground mt-1.5">
                 {trip.priceLocked
                   ? "Locked — someone has already paid at this price."
                   : trip.stopCosts > 0
@@ -556,7 +556,7 @@ export default function ProTripDetail() {
                 value={payByInput} onChange={(e) => setPayByInput(e.target.value)}
                 className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
-              <p className="text-[11px] text-muted-foreground mt-1.5">The last day travellers can pay. Optional.</p>
+              <p className="text-xs text-muted-foreground mt-1.5">The last day travellers can pay. Optional.</p>
             </div>
             <div>
               <label htmlFor="edit-hold" className="text-xs text-muted-foreground block mb-1.5">Hold an unpaid place for</label>
@@ -569,7 +569,7 @@ export default function ProTripDetail() {
                   <option key={v} value={v}>{l}</option>
                 ))}
               </select>
-              <p className="text-[11px] text-muted-foreground mt-1.5">
+              <p className="text-xs text-muted-foreground mt-1.5">
                 Someone who joins has this long to pay (in full or a first instalment) before their place is released.
               </p>
             </div>
@@ -581,7 +581,7 @@ export default function ProTripDetail() {
                 placeholder={"Return flights\n3 nights hotel\nCarnival tickets"}
                 className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-muted-foreground/50"
               />
-              <p className="text-[11px] text-muted-foreground mt-1">One item per line. Travellers see this on the trip page.</p>
+              <p className="text-xs text-muted-foreground mt-1">One item per line. Travellers see this on the trip page.</p>
             </div>
             <button
               onClick={savePrice}
@@ -597,7 +597,7 @@ export default function ProTripDetail() {
         <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[11px] font-medium text-muted-foreground mb-1">Monthly payments</div>
+              <div className="text-xs font-medium text-muted-foreground mb-1">Monthly payments</div>
               <p className="text-xs text-muted-foreground">
                 Let travellers subscribe and pay their share off over several months instead of all at once.
               </p>
@@ -607,10 +607,10 @@ export default function ProTripDetail() {
                 onClick={toggleInstallments}
                 disabled={instBusy}
                 className={`shrink-0 text-xs font-medium rounded-lg px-3 py-2 border transition-colors whitespace-nowrap disabled:opacity-40 ${
-                  trip.installmentsEnabled
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border text-muted-foreground hover:border-signal hover:text-foreground"
-                }`}
+ trip.installmentsEnabled
+ ? "border-primary bg-primary/10 text-foreground"
+ : "border-border text-muted-foreground hover:border-signal hover:text-foreground"
+ }`}
               >
                 {trip.installmentsEnabled ? "On" : "Off"}
               </button>
@@ -619,7 +619,7 @@ export default function ProTripDetail() {
           {trip.installmentsEnabled && (
             <div className="mt-4 pt-4 border-t border-border grid grid-cols-3 gap-3 items-end">
               <div>
-                <label htmlFor="edit-inst-min" className="text-[11px] text-muted-foreground block mb-1">Min. months</label>
+                <label htmlFor="edit-inst-min" className="text-xs text-muted-foreground block mb-1">Min. months</label>
                 <input
                   id="edit-inst-min" type="number" min={2} max={24}
                   value={instMinMonths} onChange={(e) => setInstMinMonths(e.target.value)}
@@ -627,7 +627,7 @@ export default function ProTripDetail() {
                 />
               </div>
               <div>
-                <label htmlFor="edit-inst-max" className="text-[11px] text-muted-foreground block mb-1">Max. months</label>
+                <label htmlFor="edit-inst-max" className="text-xs text-muted-foreground block mb-1">Max. months</label>
                 <input
                   id="edit-inst-max" type="number" min={2} max={24}
                   value={instMaxMonths} onChange={(e) => setInstMaxMonths(e.target.value)}
@@ -635,7 +635,7 @@ export default function ProTripDetail() {
                 />
               </div>
               <div>
-                <label htmlFor="edit-inst-amount" className="text-[11px] text-muted-foreground block mb-1">Min. ₦/month</label>
+                <label htmlFor="edit-inst-amount" className="text-xs text-muted-foreground block mb-1">Min. ₦/month</label>
                 <input
                   id="edit-inst-amount" type="number" min={0} placeholder="No minimum"
                   value={instMinAmount} onChange={(e) => setInstMinAmount(e.target.value)}
@@ -656,7 +656,7 @@ export default function ProTripDetail() {
         {/* ── Share link ────────────────────────────────────────────────── */}
         <div className="rounded-2xl bg-card ring-hairline p-5 mb-6 flex flex-wrap items-center gap-3 justify-between">
           <div className="min-w-0">
-            <div className="text-[11px] font-medium text-muted-foreground mb-1">
+            <div className="text-xs font-medium text-muted-foreground mb-1">
               Share this link
             </div>
             <div className="text-sm truncate">{shareUrl}</div>
@@ -684,7 +684,7 @@ export default function ProTripDetail() {
             { label: "Due to you",  value: fmtNGN(money?.dueToOrganiser ?? summary.collected) },
           ].map(s => (
             <div key={s.label} className="rounded-2xl bg-card ring-hairline p-5">
-              <div className="text-[11px] font-medium text-muted-foreground mb-1">
+              <div className="text-xs font-medium text-muted-foreground mb-1">
                 {s.label}
               </div>
               <div className="font-display text-2xl font-semibold tabular-nums truncate">{s.value}</div>
@@ -708,10 +708,10 @@ export default function ProTripDetail() {
                   onClick={() => setTab(t.key)}
                   aria-pressed={tab === t.key}
                   className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
-                    tab === t.key
-                      ? "bg-background text-foreground font-medium shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+ tab === t.key
+ ? "bg-background text-foreground font-medium shadow-sm"
+ : "text-muted-foreground hover:text-foreground"
+ }`}
                 >
                   {t.label} <span className="tabular-nums opacity-60">{t.n}</span>
                 </button>
@@ -759,7 +759,7 @@ export default function ProTripDetail() {
           )}
         </div>
 
-        <p className="text-[11px] text-muted-foreground mt-4">
+        <p className="text-xs text-muted-foreground mt-4">
           Reminders go out by email. WhatsApp check-ins switch on automatically once
           the WhatsApp provider is configured — no change needed here.
         </p>

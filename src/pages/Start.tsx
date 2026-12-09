@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { MapPin, Check, Mail } from "lucide-react";
+import { MapPin, Check, Mail, X } from "lucide-react";
 import { api, ApiError, session, imageUrl, type AiCreditStatus, type TripPlan, type IntakeData, type PlanDay, type ScrapedData, type GIGMTrip, type GTHotel, type Attraction } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { KarijeLogo } from "@/components/Nav";
@@ -12,12 +12,12 @@ const VIBES = ["Chill & scenic", "Nightlife", "Foodie tour", "Adventure", "Cultu
 
 /** Venue-picker filter chips — `value` matches the tag from attractionCategory(). */
 const VIBE_FILTERS = [
-  { value: "All",       label: "🌍 All" },
-  { value: "Cultural",  label: "🏛️ Cultural" },
-  { value: "Adventure", label: "⛰️ Adventure" },
-  { value: "Chill",     label: "🌿 Chill" },
-  { value: "Foodie",    label: "🍲 Foodie" },
-  { value: "Nightlife", label: "🌙 Nightlife" },
+  { value: "All",       label: "All" },
+  { value: "Cultural",  label: "Cultural" },
+  { value: "Adventure", label: "Adventure" },
+  { value: "Chill",     label: "Chill" },
+  { value: "Foodie",    label: "Foodie" },
+  { value: "Nightlife", label: "Nightlife" },
 ];
 const ACCOMMODATION_TYPES = ["Hotel", "Shortlet", "Budget guesthouse", "Surprise me"];
 const DATE_OPTIONS = ["Flexible", "I have specific dates"];
@@ -101,7 +101,7 @@ const Card = ({ children, className = "" }: { children: React.ReactNode; classNa
 );
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <div className="kj-label tracking-[0.24em] text-signal mb-2">{children}</div>
+  <div className="kj-label text-signal mb-2">{children}</div>
 );
 
 const chipCls = (active: boolean) =>
@@ -121,11 +121,10 @@ const Field = ({ n, label, value, children }: { n: number; label: string; value?
   <div className="block">
     <div className="flex items-end justify-between gap-4 mb-4">
       <div className="flex items-baseline gap-3">
-        <span className="font-display text-2xl leading-none text-signal tabular-nums">{String(n).padStart(2, "0")}</span>
-        <span className="text-lg font-bold">{label}</span>
+        <span className="text-lg font-bold" data-step={n}>{label}</span>
       </div>
       {value !== undefined && (
-        <span className="font-semibold rounded-[0.65rem] text-xl md:text-[26px] leading-none bg-signal text-ink px-3.5 py-2   whitespace-nowrap">
+        <span className="font-semibold rounded-[0.65rem] text-xl md:text-[26px] leading-none bg-signal text-ink px-3.5 py-2 whitespace-nowrap">
           {value}
         </span>
       )}
@@ -252,10 +251,10 @@ function IntakeStep({
         onClick={() => switchMode(mode)}
         aria-pressed={on}
         className={`flex-1 flex items-center justify-between gap-4 px-6 md:px-7 py-6 font-semibold rounded-[0.65rem] text-2xl md:text-[28px] transition-colors ${
-          on
-            ? "bg-signal text-ink   kj-cut-5"
-            : "border-2 border-signal text-signal hover:bg-signal/10"
-        }`}
+ on
+ ? "bg-signal text-ink kj-cut-5"
+ : "border-2 border-signal text-signal hover:bg-signal/10"
+ }`}
       >
         {label}
         <Ico d={icon} className="w-8 h-8 md:w-9 md:h-9" />
@@ -268,11 +267,7 @@ function IntakeStep({
   return (
     <div className="animate-rise pb-32">
       {/* Header */}
-      <p className="kj-eyebrow mb-4">Plan your trip</p>
-      <h1 className="text-[clamp(2.6rem,8vw,5rem)] leading-[0.98]">
-        Tell us about<br />
-        <span className="kj-hl">the trip.</span>
-      </h1>
+      <h1 className="text-[clamp(2.6rem,8vw,5rem)] leading-[0.98]">Tell us about the trip</h1>
       <p className="mt-5 text-base md:text-lg text-muted-foreground leading-relaxed max-w-xl">
         10 quick questions. AI builds the full itinerary with live prices. You edit before it goes to the squad.
       </p>
@@ -287,7 +282,7 @@ function IntakeStep({
 
       {/* Transport */}
       <div className="mt-12">
-        <div className="kj-label tracking-[0.24em] text-muted-foreground mb-4">How are you getting there?</div>
+        <div className="kj-label text-muted-foreground mb-4">How are you getting there?</div>
         <div className="flex flex-col sm:flex-row gap-4">
           {transportCard("bus", "Bus", ICON.bus)}
           {transportCard("flight", "Flight", ICON.plane)}
@@ -303,8 +298,8 @@ function IntakeStep({
             onClick={() => set("roundTrip", !form.roundTrip)}
             aria-pressed={!!form.roundTrip}
             className={`kj-label text-xs px-4 py-2.5 border-2 flex items-center gap-2 transition-colors ${
-              form.roundTrip ? "bg-signal text-ink border-signal" : "border-line-strong text-paper hover:border-signal"
-            }`}
+ form.roundTrip ? "bg-signal text-ink border-signal" : "border-line-strong text-paper hover:border-signal"
+ }`}
           >
             <Ico d={ICON.swap} className="w-4 h-4" /> Round trip
           </button>
@@ -384,8 +379,8 @@ function IntakeStep({
                   onClick={() => set("accommodationType", t)}
                   aria-pressed={on}
                   className={`flex flex-col items-start gap-4 p-5 min-h-[110px] border-2 text-left kj-label text-[13px] transition-colors ${
-                    on ? "bg-signal text-ink border-signal" : "border-line-strong text-paper hover:border-signal"
-                  }`}
+ on ? "bg-signal text-ink border-signal" : "border-line-strong text-paper hover:border-signal"
+ }`}
                 >
                   <Ico d={STAY_ICON[t]} className="w-6 h-6" />
                   {t}
@@ -473,7 +468,7 @@ function IntakeStep({
             onClick={() => onSubmit(form, email, waNumber)}
             disabled={!canSubmit}
             title={canSubmit ? undefined : "Add your email (question 10) first"}
-            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2.5 bg-ink text-signal font-display text-base md:text-lg px-4 md:px-6 py-3 md:py-3.5  hover:-translate-y-0.5 transition-transform disabled:opacity-50 disabled:translate-y-0"
+            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2.5 bg-ink text-signal font-display text-base md:text-lg px-4 md:px-6 py-3 md:py-3.5 hover:-translate-y-0.5 transition-transform disabled:opacity-50 disabled:translate-y-0"
           >
             {canSubmit ? "Build my itinerary" : "Add your email"}
             <Ico d={ICON.arrow} className="w-4 h-4 md:w-5 md:h-5" />
@@ -538,7 +533,7 @@ function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmai
           </svg>
         </div>
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-foreground/60 mb-2">
+          <div className="text-xs font-semibold text-foreground/60 mb-2">
             Step {idx + 1} of {PHASES.length}
           </div>
           <p className="font-display text-xl font-semibold">{PHASES[idx].title}</p>
@@ -548,8 +543,8 @@ function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmai
         <div className="flex items-center justify-center gap-1.5">
           {PHASES.map((_, i) => (
             <div key={i} className={`rounded-full transition-all duration-500 ${
-              i === idx ? "w-4 h-1.5 bg-primary" : i < idx ? "w-1.5 h-1.5 bg-primary/40" : "w-1.5 h-1.5 bg-border"
-            }`} />
+ i === idx ? "w-4 h-1.5 bg-primary" : i < idx ? "w-1.5 h-1.5 bg-primary/40" : "w-1.5 h-1.5 bg-border"
+ }`} />
           ))}
         </div>
         <div className="mx-auto max-w-xs h-1.5 rounded-full bg-secondary overflow-hidden">
@@ -560,7 +555,7 @@ function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmai
         {/* ── Notification opt-in — appears after 7 s ──────────────────── */}
         {showNotify && tripId && (
           <div className="text-left border-t border-border pt-5 space-y-3 animate-rise">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground text-center">
+            <div className="text-xs font-semibold text-muted-foreground text-center">
               Going somewhere? We'll email you when it's ready:
             </div>
 
@@ -582,7 +577,7 @@ function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmai
                   <button
                     onClick={handleEmailNotify}
                     disabled={emailState === 'sending' || !emailInput.includes('@')}
-                    className="shrink-0 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-foreground text-background hover:opacity-80 transition disabled:opacity-40"
+                    className="shrink-0 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-foreground text-background hover:opacity-80 transition disabled:opacity-40"
                   >
                     {emailState === 'sending' ? '…' : 'Notify'}
                   </button>
@@ -606,7 +601,7 @@ function CostBreakdown({ items, total }: { items: BreakdownItem[]; total: number
     <div className="border-t border-border">
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-full px-5 py-2.5 text-left flex items-center justify-between text-[11px] text-muted-foreground hover:bg-secondary/30 transition"
+        className="w-full px-5 py-2.5 text-left flex items-center justify-between text-xs text-muted-foreground hover:bg-secondary/30 transition"
       >
         <span className="flex items-center gap-1.5">
           <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -633,7 +628,7 @@ function CostBreakdown({ items, total }: { items: BreakdownItem[]; total: number
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <span className="text-[10px] text-muted-foreground/60 w-7 text-right shrink-0">{pct}%</span>
+                <span className="text-xs text-muted-foreground/60 w-7 text-right shrink-0">{pct}%</span>
               </div>
             );
           })}
@@ -678,7 +673,7 @@ function DayPicker({
       <button
         onClick={() => onPick(0)}
         disabled={disabled}
-        className="text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-primary/10 text-foreground hover:bg-primary hover:text-primary-foreground shrink-0 transition disabled:opacity-40"
+        className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-primary/10 text-foreground hover:bg-primary hover:text-primary-foreground shrink-0 transition disabled:opacity-40"
       >
         {label}
       </button>
@@ -690,7 +685,7 @@ function DayPicker({
       disabled={disabled}
       onChange={(e) => { if (e.target.value !== "") onPick(Number(e.target.value)); }}
       aria-label="Add to which day"
-      className="text-[10px] font-semibold px-1.5 py-1 rounded-lg bg-primary/10 text-foreground shrink-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:opacity-40"
+      className="text-xs font-semibold px-1.5 py-1 rounded-lg bg-primary/10 text-foreground shrink-0 cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary/40 disabled:opacity-40"
     >
       <option value="">{label}</option>
       {days.map((d, i) => <option key={i} value={i}>Day {d.day}</option>)}
@@ -773,7 +768,7 @@ function PlanStep({
     setDays((ds) =>
       ds.map((d, i) =>
         i === dayIdx
-          ? { ...d, activities: [...d.activities, { time: "—:—", title: `${a.emoji} ${a.title}`, cost_per_person: a.cost }] }
+          ? { ...d, activities: [...d.activities, { time: "—:—", title: a.title, cost_per_person: a.cost }] }
           : d
       )
     );
@@ -802,7 +797,7 @@ function PlanStep({
               ...d,
               activities: [...d.activities, {
                 time: custom.time.trim() || "—:—",
-                title: `📍 ${title}`,
+                title: `${title}`,
                 cost_per_person: Math.max(0, Math.round(Number(custom.cost) || 0)),
               }],
             }
@@ -946,11 +941,11 @@ function PlanStep({
             { label: "Squad total", val: fmtNGN(squadTotal), sub: `${intake.squadSize} people · all-in`, badge: null, color: "text-google-green" },
           ].map((c) => (
             <div key={c.label} className="p-4 md:p-6 text-center">
-              <div className={`text-[10px] font-semibold uppercase tracking-wider ${c.color} mb-1`}>{c.label}</div>
+              <div className={`text-xs font-semibold ${c.color} mb-1`}>{c.label}</div>
               <div className="font-display text-lg md:text-2xl font-semibold tabular-nums">{c.val}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5 truncate">{c.sub}</div>
+              <div className="text-xs text-muted-foreground mt-0.5 truncate">{c.sub}</div>
               {c.badge && (
-                <div className="mt-1 inline-flex items-center gap-1 bg-primary/10 text-foreground px-2 py-0.5 text-[10px] font-semibold">
+                <div className="mt-1 inline-flex items-center gap-1 bg-primary/10 text-foreground px-2 py-0.5 text-xs font-semibold">
                   {c.badge}
                 </div>
               )}
@@ -972,7 +967,7 @@ function PlanStep({
       {/* Transport selection — live bus or flight options */}
       {(isBusMode ? (busLoading || busOffers.length > 0) : flightOffers.length > 0) && (
         <Card>
-          <SectionLabel>{isBusMode ? '🚌 GIGM Buses — live prices' : '✈️ Flights — live prices'}</SectionLabel>
+          <SectionLabel>{isBusMode ? 'GIGM Buses — live prices' : 'Flights — live prices'}</SectionLabel>
           <h2 className="font-display text-base font-semibold mb-4">Pick your departure.</h2>
 
           {busLoading && isBusMode && (
@@ -998,11 +993,11 @@ function PlanStep({
                     loading="lazy"
                   />
                   <div className="p-2 flex flex-col flex-1 min-h-0">
-                    <div className="text-[9px] text-muted-foreground font-medium uppercase tracking-wide truncate">GIGM · {bus.class}</div>
+                    <div className="text-xs text-muted-foreground font-medium truncate">GIGM · {bus.class}</div>
                     <div className="font-display text-sm font-semibold mt-0.5 tabular-nums leading-none">
                       {bus.departureTime?.slice(0, 5) || '—'}
                     </div>
-                    <div className="text-[9px] text-muted-foreground mt-0.5">{bus.seatsAvailable} seats left</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{bus.seatsAvailable} seats left</div>
                     <div className="mt-auto pt-1 border-t border-border/50">
                       <div className="font-display text-xs font-semibold text-foreground tabular-nums">{fmtNGN(bus.price)}</div>
                     </div>
@@ -1013,9 +1008,9 @@ function PlanStep({
               <button type="button"
                 onClick={() => { setSelectedBusIdx(null); setSelectedFlightIdx(null); }}
                 className={`col-span-full text-left rounded-lg px-3 py-2 ring-hairline transition text-xs ${selectedBusIdx === null ? 'bg-primary/10 ring-1 ring-primary/30' : 'bg-secondary/40 hover:bg-secondary'}`}>
-                <span className="font-medium">🤖 Use AI pick</span>
-                <span className="text-muted-foreground ml-2 text-[11px]">{initialPlan.transport.operator} · {initialPlan.transport.type}</span>
-                {selectedBusIdx === null && <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-foreground font-medium"><Check className="w-3 h-3" /> Active</span>}
+                <span className="font-medium">Use AI pick</span>
+                <span className="text-muted-foreground ml-2 text-xs">{initialPlan.transport.operator} · {initialPlan.transport.type}</span>
+                {selectedBusIdx === null && <span className="ml-2 inline-flex items-center gap-1 text-xs text-foreground font-medium"><Check className="w-3 h-3" /> Active</span>}
               </button>
             </div>
           )}
@@ -1037,7 +1032,7 @@ function PlanStep({
                       loading="lazy"
                     />
                     <div className="p-2 flex flex-col flex-1 min-h-0">
-                      <div className="text-[9px] text-muted-foreground font-medium uppercase tracking-wide truncate">
+                      <div className="text-xs text-muted-foreground font-medium truncate">
                         {f.stops === 0 ? 'Nonstop' : f.stops ? `${f.stops} stop${f.stops > 1 ? 's' : ''}` : 'Stops unknown'}
                       </div>
                       <div className="font-display text-xs font-semibold mt-0.5 leading-snug truncate">
@@ -1054,9 +1049,9 @@ function PlanStep({
               <button type="button"
                 onClick={() => { setSelectedFlightIdx(null); setSelectedBusIdx(null); }}
                 className={`col-span-full text-left rounded-lg px-3 py-2 ring-hairline transition text-xs ${selectedFlightIdx === null ? 'bg-primary/10 ring-1 ring-primary/30' : 'bg-secondary/40 hover:bg-secondary'}`}>
-                <span className="font-medium">🤖 Use AI pick</span>
-                <span className="text-muted-foreground ml-2 text-[11px]">{initialPlan.transport.operator}</span>
-                {selectedFlightIdx === null && <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-foreground font-medium"><Check className="w-3 h-3" /> Active</span>}
+                <span className="font-medium">Use AI pick</span>
+                <span className="text-muted-foreground ml-2 text-xs">{initialPlan.transport.operator}</span>
+                {selectedFlightIdx === null && <span className="ml-2 inline-flex items-center gap-1 text-xs text-foreground font-medium"><Check className="w-3 h-3" /> Active</span>}
               </button>
             </div>
           )}
@@ -1090,7 +1085,7 @@ function PlanStep({
                 disabled={drafting}
                 className="text-sm font-medium px-5 py-2.5 rounded-lg bg-foreground text-background hover:opacity-90 disabled:opacity-50 transition"
               >
-                {drafting ? "Sketching…" : "✨ Give me a starting point"}
+                {drafting ? "Sketching…" : "Give me a starting point"}
               </button>
             </Premium>
             {draftErr && <p className="text-xs text-destructive">{draftErr}</p>}
@@ -1106,7 +1101,7 @@ function PlanStep({
                 <button onClick={() => setOpenDay(open ? -1 : di)} className="w-full text-left p-4 hover:bg-secondary/80 transition flex items-center gap-3">
                   <span className="font-display text-xs font-semibold text-muted-foreground shrink-0">DAY {d.day}</span>
                   <span className="font-display text-base font-semibold flex-1 truncate">{d.title}</span>
-                  <span className="text-[11px] tabular-nums text-muted-foreground shrink-0">{fmtNGN(dayCost)}/p</span>
+                  <span className="text-xs tabular-nums text-muted-foreground shrink-0">{fmtNGN(dayCost)}/p</span>
                   <svg viewBox="0 0 24 24" className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
                 </button>
 
@@ -1116,9 +1111,9 @@ function PlanStep({
                     <ul className="space-y-2">
                       {d.activities.map((act, ai) => (
                         <li key={ai} className="flex items-center gap-2 text-sm group">
-                          <span className="font-display text-[11px] font-semibold tabular-nums text-muted-foreground w-12 shrink-0">{act.time}</span>
+                          <span className="font-display text-xs font-semibold tabular-nums text-muted-foreground w-12 shrink-0">{act.time}</span>
                           <span className="flex-1 truncate">{act.title}</span>
-                          <span className="text-[11px] tabular-nums text-muted-foreground">{act.cost_per_person ? fmtNGN(act.cost_per_person) : "—"}</span>
+                          <span className="text-xs tabular-nums text-muted-foreground">{act.cost_per_person ? fmtNGN(act.cost_per_person) : "—"}</span>
                           <button onClick={() => removeActivity(di, ai)} className="opacity-0 group-hover:opacity-60 hover:!opacity-100 hover:text-destructive transition" aria-label="Remove">
                             <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 6l12 12M6 18L18 6" /></svg>
                           </button>
@@ -1148,10 +1143,10 @@ function PlanStep({
             to add a single place. One instance, two presentations. */}
         <div
           className={`rounded-3xl bg-card ring-hairline shadow-card p-4 space-y-3 lg:block lg:static lg:sticky lg:top-4 lg:max-h-none lg:overflow-visible lg:z-auto lg:rounded-3xl ${
-            libOpen
-              ? "fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-b-none rounded-t-3xl"
-              : "hidden"
-          }`}
+ libOpen
+ ? "fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-b-none rounded-t-3xl"
+ : "hidden"
+ }`}
         >
           {/* Sheet handle — mobile only */}
           <div className="lg:hidden flex items-center justify-between -mt-1 mb-1">
@@ -1160,12 +1155,10 @@ function PlanStep({
               onClick={() => setLibOpen(false)}
               className="w-8 h-8 grid place-items-center rounded-full bg-secondary text-muted-foreground"
               aria-label="Close"
-            >
-              ✕
-            </button>
+            ><X className="w-4 h-4" aria-hidden="true" /></button>
           </div>
 
-          <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
             <MapPin className="w-3 h-3 shrink-0" /> Places in {intake.destination}
             {placesItems.length > 0 && <span className="text-foreground"> · {placesItems.length}</span>}
           </div>
@@ -1183,11 +1176,11 @@ function PlanStep({
               <button
                 key={value}
                 onClick={() => setVibeFilter(value)}
-                className={`text-[10px] font-semibold px-2.5 py-1 rounded-lg transition ${
-                  vibeFilter === value
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-secondary text-muted-foreground hover:bg-secondary/80'
-                }`}
+                className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition ${
+ vibeFilter === value
+ ? 'bg-primary text-primary-foreground'
+ : 'bg-secondary text-muted-foreground hover:bg-secondary/80'
+ }`}
               >
                 {label}
               </button>
@@ -1200,9 +1193,9 @@ function PlanStep({
               <button
                 onClick={getIdeas}
                 disabled={thinking}
-                className="w-full text-[11px] font-semibold py-2 rounded-lg bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground transition disabled:opacity-50"
+                className="w-full text-xs font-semibold py-2 rounded-lg bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground transition disabled:opacity-50"
               >
-                {thinking ? "Thinking…" : totalActivities === 0 ? "✨ What should we do?" : "✨ What else goes with this?"}
+                {thinking ? "Thinking…" : totalActivities === 0 ? "What should we do?" : "What else goes with this?"}
               </button>
             </Premium>
 
@@ -1210,10 +1203,9 @@ function PlanStep({
               <ul className="mt-2 space-y-1.5">
                 {ideas.map((v) => (
                   <li key={v.id} className="flex items-center gap-2 bg-secondary/50 rounded-lg p-2">
-                    <span className="text-base shrink-0 leading-none">{v.emoji}</span>
                     <div className="flex-1 min-w-0">
                       <div className="text-[12px] font-medium truncate">{v.title}</div>
-                      <div className="text-[10px] text-muted-foreground truncate">{v.reason || v.feeNote}</div>
+                      <div className="text-xs text-muted-foreground truncate">{v.reason || v.feeNote}</div>
                     </div>
                     <DayPicker
                       days={days}
@@ -1232,10 +1224,9 @@ function PlanStep({
           <ul className="space-y-0.5 max-h-[24rem] overflow-y-auto -mx-1 px-1">
             {filteredPlaces.map((p) => (
               <li key={p.id} className="flex items-center gap-2 text-[12px] rounded-lg px-2 py-1.5 hover:bg-secondary/70 transition">
-                <span className="text-base shrink-0 leading-none">{p.emoji}</span>
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate leading-tight">{p.title}</div>
-                  <div className="text-[10px] text-muted-foreground leading-tight truncate">
+                  <div className="text-xs text-muted-foreground leading-tight truncate">
                     <span className="text-foreground/60 font-medium">{p.tag}</span> · {p.feeNote}
                   </div>
                 </div>
@@ -1254,8 +1245,8 @@ function PlanStep({
 
           {/* Somewhere we don't have on file */}
           <div className="border-t border-border pt-3 space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              ✍️ Add your own
+            <div className="text-xs font-semibold text-muted-foreground">
+              Add your own
             </div>
             <input
               type="text"
@@ -1298,7 +1289,7 @@ function PlanStep({
         <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 bg-background/95 backdrop-blur border-t border-border">
           <div className="flex items-center gap-3">
             <div className="min-w-0">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Per person</div>
+              <div className="text-xs text-muted-foreground">Per person</div>
               <div className="font-display text-base font-semibold tabular-nums truncate">{fmtNGN(perPerson)}</div>
             </div>
             <button
@@ -1325,7 +1316,7 @@ function PlanStep({
                 <span className="absolute top-1.5 right-1.5 z-10 w-4 h-4 rounded-full bg-primary text-primary-foreground grid place-items-center"><Check className="w-2.5 h-2.5" strokeWidth={3} /></span>
               )}
               {opt.badge && (
-                <span className="absolute top-1.5 left-1.5 z-10 text-[9px] font-semibold px-1 py-0.5 bg-primary text-primary-foreground">{opt.badge}</span>
+                <span className="absolute top-1.5 left-1.5 z-10 text-xs font-semibold px-1 py-0.5 bg-primary text-primary-foreground">{opt.badge}</span>
               )}
 
               {/* Real photo when we have one (Google Places); a generic,
@@ -1346,7 +1337,7 @@ function PlanStep({
                 </div>
 
                 {/* Area + rating, one line */}
-                <div className="text-[9px] text-muted-foreground mt-0.5 truncate">
+                <div className="text-xs text-muted-foreground mt-0.5 truncate">
                   {opt.area || '—'}{opt.rating ? ` · ⭐ ${opt.rating}` : ''}
                 </div>
 
@@ -1377,7 +1368,6 @@ function PlanStep({
       {/* Trip date picker */}
       <Card className="p-5">
         <div className="flex items-start gap-4">
-          <div className="text-2xl shrink-0 mt-0.5">📅</div>
           <div className="flex-1 min-w-0">
             <div className="font-display font-semibold mb-1">When is the trip?</div>
             <p className="text-sm text-muted-foreground mb-3">
@@ -1386,7 +1376,7 @@ function PlanStep({
             {/* AI-suggested date chips */}
             {initialPlan.date_options && initialPlan.date_options.length > 0 && (
               <div className="mb-3 flex flex-wrap gap-2">
-                <span className="self-center kj-label text-[11px] tracking-[0.24em] text-muted-foreground shrink-0">AI picks:</span>
+                <span className="self-center kj-label text-xs text-muted-foreground shrink-0">AI picks:</span>
                 {initialPlan.date_options.map(opt => {
                   const isoDate = parseDateOptionLabel(opt.label);
                   const isActive = isoDate && selectedDate === isoDate;
@@ -1396,13 +1386,13 @@ function PlanStep({
                       type="button"
                       onClick={() => { if (isoDate) setSelectedDate(isoDate); }}
                       className={`rounded-lg px-3 py-1.5 text-xs transition-all border ${
-                        isActive
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-secondary/60 text-foreground hover:border-primary/50"
-                      }`}
+ isActive
+ ? "border-primary bg-primary text-primary-foreground"
+ : "border-border bg-secondary/60 text-foreground hover:border-primary/50"
+ }`}
                     >
                       <span className="font-medium">{opt.label}</span>
-                      <span className={`ml-1 text-[10px] ${isActive ? "opacity-75" : "opacity-50"}`}>· {opt.sub}</span>
+                      <span className={`ml-1 text-xs ${isActive ? "opacity-75" : "opacity-50"}`}>· {opt.sub}</span>
                     </button>
                   );
                 })}
@@ -1454,7 +1444,7 @@ function ConfirmStep({ destination, tripId, squadSize, finalPlan, selectedDate, 
     ? new Date(selectedDate + "T12:00:00").toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })
     : null;
   const waShareText = encodeURIComponent(
-    `🛫 I've planned our squad trip to ${destination}! Check it out and say you're in:\n${planUrl}`
+    `I've planned our squad trip to ${destination}! Check it out and say you're in:\n${planUrl}`
   );
 
   const copyLink = () => {
@@ -1466,7 +1456,6 @@ function ConfirmStep({ destination, tripId, squadSize, finalPlan, selectedDate, 
   return (
     <Card>
       <div className="text-center mb-8">
-        <div className="w-16 h-16 rounded-2xl bg-google-green/15 text-google-green grid place-items-center mx-auto mb-4 text-3xl">✅</div>
         <div className="font-display text-2xl md:text-3xl font-semibold tracking-tight">Plan confirmed.</div>
         <p className="text-muted-foreground mt-2">
           Share the plan with your {destination} squad and we will collect everyone's share.
@@ -1476,7 +1465,7 @@ function ConfirmStep({ destination, tripId, squadSize, finalPlan, selectedDate, 
       {/* Plan recap */}
       {finalPlan && (
         <div className="rounded-2xl bg-secondary/40 ring-hairline p-5 mb-6">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3">What you confirmed</div>
+          <div className="text-xs font-semibold text-muted-foreground mb-3">What you confirmed</div>
           <div className="space-y-2 text-sm">
             {/* A trip can be confirmed without a hotel — day trips have none,
                 and the scrape can come back empty. Don't crash the summary. */}
@@ -1497,7 +1486,7 @@ function ConfirmStep({ destination, tripId, squadSize, finalPlan, selectedDate, 
             {tripDateLabel && (
               <div className="flex items-center justify-between gap-3">
                 <span className="text-muted-foreground">Trip date</span>
-                <span className="font-medium">📅 {tripDateLabel}</span>
+                <span className="font-medium">{tripDateLabel}</span>
               </div>
             )}
             <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
@@ -1510,7 +1499,7 @@ function ConfirmStep({ destination, tripId, squadSize, finalPlan, selectedDate, 
 
       {/* Share with squad — primary CTA */}
       <div className="rounded-2xl bg-primary/10 ring-1 ring-primary/20 p-5 mb-6">
-        <div className="text-xs font-semibold uppercase tracking-wider text-foreground mb-1">Share with your squad</div>
+        <div className="text-xs font-semibold text-foreground mb-1">Share with your squad</div>
         <p className="text-sm text-muted-foreground mb-4">
           Send this link to your group — they can view the full plan and say "I'm in!"
         </p>
@@ -1521,8 +1510,8 @@ function ConfirmStep({ destination, tripId, squadSize, finalPlan, selectedDate, 
           <button
             onClick={copyLink}
             className={`flex-1 rounded-lg py-2.5 text-sm font-medium ring-hairline transition ${
-              linkCopied ? "bg-google-green/10 text-google-green ring-google-green/20" : "bg-card text-foreground hover:bg-secondary"
-            }`}
+ linkCopied ? "bg-google-green/10 text-google-green ring-google-green/20" : "bg-card text-foreground hover:bg-secondary"
+ }`}
           >
             {linkCopied ? (<span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Copied!</span>) : "Copy link"}
           </button>
@@ -1539,7 +1528,7 @@ function ConfirmStep({ destination, tripId, squadSize, finalPlan, selectedDate, 
 
       {/* Step-by-step */}
       <div className="mb-6">
-        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">How to share</div>
+        <div className="text-xs font-semibold text-muted-foreground mb-3">How to share</div>
         <ol className="space-y-3">
           {[
             { step: "Share the plan link above with your squad — everyone taps it to view the itinerary and say they're in.", tag: "Works now" },
@@ -1550,7 +1539,7 @@ function ConfirmStep({ destination, tripId, squadSize, finalPlan, selectedDate, 
               <span className="w-6 h-6 rounded-full bg-primary/15 text-foreground grid place-items-center text-xs font-semibold shrink-0 mt-0.5">{i + 1}</span>
               <span className="text-foreground/90 leading-relaxed">
                 {step}
-                {tag && <span className={`ml-2 text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${tag === "Works now" ? "bg-google-green/15 text-google-green" : "bg-secondary text-muted-foreground"}`}>{tag}</span>}
+                {tag && <span className={`ml-2 text-xs font-semibold px-1.5 py-0.5 ${tag === "Works now" ? "bg-google-green/15 text-google-green" : "bg-secondary text-muted-foreground"}`}>{tag}</span>}
               </span>
             </li>
           ))}
@@ -1705,7 +1694,7 @@ function LockBanner({ tripId }: { tripId: string }) {
         >
           {state === 'sending'
             ? <><span className="w-3.5 h-3.5 rounded-full border-2 border-background/40 border-t-background animate-spin" />Sending…</>
-            : 'Send link ✉️'}
+            : 'Send link'}
         </button>
       </form>
     </Card>
@@ -1837,7 +1826,7 @@ export default function Start() {
             Notification.permission === "granted"
           ) {
             const dest = eff?.destination || result.plan.hotel?.area || "your destination";
-            new Notification("Your squad plan is ready! 🎉", {
+            new Notification("Your squad plan is ready!", {
               body: `Trip to ${dest} is all mapped out. Tap to view.`,
               icon: "/favicon.ico",
               tag:  "plan-ready",
@@ -2004,7 +1993,7 @@ export default function Start() {
                   {user.picture ? (
                     <img src={user.picture} alt="" className="w-6 h-6 rounded-full ring-hairline" referrerPolicy="no-referrer" />
                   ) : (
-                    <span className="w-6 h-6 rounded-full bg-primary/15 grid place-items-center text-foreground text-[10px] font-semibold">
+                    <span className="w-6 h-6 rounded-full bg-primary/15 grid place-items-center text-foreground text-xs font-semibold">
                       {(user.name || user.email || "U")[0].toUpperCase()}
                     </span>
                   )}
@@ -2056,10 +2045,10 @@ export default function Start() {
             {(["intake", "generating", "plan"] as const).map((s, i) => (
               <div key={s} className="flex items-center gap-2">
                 <div className={`h-1.5 rounded-full transition-all duration-500 ${
-                  s === step ? "w-8 bg-primary" :
-                  (["intake", "generating"].includes(step) && i > ["intake", "generating", "plan"].indexOf(step)) ? "w-4 bg-border" :
-                  "w-4 bg-primary/30"
-                }`} />
+ s === step ? "w-8 bg-primary" :
+ (["intake", "generating"].includes(step) && i > ["intake", "generating", "plan"].indexOf(step)) ? "w-4 bg-border" :
+ "w-4 bg-primary/30"
+ }`} />
               </div>
             ))}
             <span className="ml-1 text-xs text-muted-foreground">
@@ -2083,7 +2072,7 @@ export default function Start() {
                 <Link
                   to={`/login?next=${encodeURIComponent("/start/trip?resume=1")}`}
                   onClick={() => { if (intake) savePending({ intake, email, waNumber }); }}
-                  className="mt-5 inline-block bg-signal text-ink px-6 py-3 text-sm font-bold  hover:-translate-y-0.5 transition-transform"
+                  className="mt-5 inline-block bg-signal text-ink px-6 py-3 text-sm font-bold hover:-translate-y-0.5 transition-transform"
                 >
                   Sign in to continue
                 </Link>
@@ -2096,7 +2085,7 @@ export default function Start() {
                   <button
                     onClick={buyPlans}
                     disabled={buying}
-                    className="mt-5 bg-signal text-ink px-6 py-3 text-sm font-bold  hover:-translate-y-0.5 transition-transform disabled:opacity-60"
+                    className="mt-5 bg-signal text-ink px-6 py-3 text-sm font-bold hover:-translate-y-0.5 transition-transform disabled:opacity-60"
                   >
                     {buying ? "Opening Paystack…" : `Get ${credits?.packCredits ?? 3} plans for ₦${(credits?.packPrice ?? 500).toLocaleString()}`}
                   </button>

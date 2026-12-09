@@ -74,7 +74,7 @@ export function TripCollectionPanel({ tripId }: { tripId: string }) {
   return (
     <div className="kj-card p-5 space-y-4 print:hidden">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Your trip · organiser only</div>
+        <div className="text-xs font-semibold text-muted-foreground">Your trip · organiser only</div>
         <h2 className="text-2xl mt-1">How should this trip work?</h2>
         {state.feesWaived && <p className="text-sm text-muted-foreground mt-1">Every option is free while Karije is in beta.</p>}
       </div>

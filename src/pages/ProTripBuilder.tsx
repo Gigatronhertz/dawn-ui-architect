@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -180,7 +181,7 @@ export default function ProTripBuilder() {
         {/* ── Start from a template ─────────────────────────────────────── */}
         {templates.length > 0 && (
           <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
-            <div className="text-[11px] font-medium text-muted-foreground mb-3">
+            <div className="text-xs font-medium text-muted-foreground mb-3">
               Start from a saved template
             </div>
             <div className="flex flex-wrap gap-2">
@@ -188,10 +189,10 @@ export default function ProTripBuilder() {
                 <div
                   key={t.id}
                   className={`flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors ${
-                    usedTemplate === t.id
-                      ? "border-primary bg-primary/10"
-                      : "border-border hover:border-signal"
-                  }`}
+ usedTemplate === t.id
+ ? "border-primary bg-primary/10"
+ : "border-border hover:border-signal"
+ }`}
                 >
                   <button
                     type="button"
@@ -199,7 +200,7 @@ export default function ProTripBuilder() {
                     className="text-left"
                   >
                     <div className="text-sm font-medium">{t.name}</div>
-                    <div className="text-[10px] text-muted-foreground tabular-nums">
+                    <div className="text-xs text-muted-foreground tabular-nums">
                       {t.city ? `${t.city} · ` : ""}{t.dayCount}{t.dayCount === 1 ? " day" : " days"}
                       {t.perPerson > 0 ? ` · ₦${t.perPerson.toLocaleString()}` : ""}
                     </div>
@@ -209,14 +210,12 @@ export default function ProTripBuilder() {
                     onClick={() => removeTemplate(t)}
                     aria-label={`Delete the ${t.name} template`}
                     className="text-muted-foreground hover:text-destructive text-xs px-1 shrink-0"
-                  >
-                    ✕
-                  </button>
+                  ><X className="w-4 h-4" aria-hidden="true" /></button>
                 </div>
               ))}
             </div>
             {usedTemplate && (
-              <p className="text-[11px] text-muted-foreground mt-3">
+              <p className="text-xs text-muted-foreground mt-3">
                 Loaded. Edit anything below — the template stays as it is.
               </p>
             )}
@@ -225,7 +224,7 @@ export default function ProTripBuilder() {
 
         {/* ── Trip identity ─────────────────────────────────────────────── */}
         <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
-          <div className="text-[11px] font-medium text-muted-foreground mb-4">
+          <div className="text-xs font-medium text-muted-foreground mb-4">
             What travellers see
           </div>
           <div className="grid md:grid-cols-2 gap-4">
@@ -288,7 +287,7 @@ export default function ProTripBuilder() {
 
         {/* ── Price ─────────────────────────────────────────────────────── */}
         <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
-          <div className="text-[11px] font-medium text-muted-foreground mb-4">
+          <div className="text-xs font-medium text-muted-foreground mb-4">
             Price
           </div>
           <div className="grid md:grid-cols-2 gap-4">
@@ -306,7 +305,7 @@ export default function ProTripBuilder() {
                 placeholder="650000"
                 className={inputCls}
               />
-              <p className="text-[11px] text-muted-foreground mt-1.5">
+              <p className="text-xs text-muted-foreground mt-1.5">
                 What each traveller pays. It's fixed once anyone has paid.
               </p>
             </div>
@@ -321,7 +320,7 @@ export default function ProTripBuilder() {
                 onChange={(e) => { setPayBy(e.target.value); setErr(""); }}
                 className={inputCls}
               />
-              <p className="text-[11px] text-muted-foreground mt-1.5">
+              <p className="text-xs text-muted-foreground mt-1.5">
                 The last day travellers can pay. Optional.
               </p>
             </div>
@@ -337,7 +336,7 @@ export default function ProTripBuilder() {
                 placeholder={"Return flights Lagos – Calabar\n3 nights hotel\nCarnival tickets"}
                 className={inputCls}
               />
-              <p className="text-[11px] text-muted-foreground mt-1.5">
+              <p className="text-xs text-muted-foreground mt-1.5">
                 One item per line. Travellers see this list; they don't see your stop costs.
               </p>
             </div>
@@ -419,7 +418,7 @@ export default function ProTripBuilder() {
             {installmentsEnabled && (
               <div className="grid grid-cols-3 gap-3 pl-7 -mt-1 pb-1">
                 <div>
-                  <label htmlFor="inst-min-months" className="text-[11px] text-muted-foreground block mb-1">
+                  <label htmlFor="inst-min-months" className="text-xs text-muted-foreground block mb-1">
                     Min. months
                   </label>
                   <input
@@ -430,7 +429,7 @@ export default function ProTripBuilder() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="inst-max-months" className="text-[11px] text-muted-foreground block mb-1">
+                  <label htmlFor="inst-max-months" className="text-xs text-muted-foreground block mb-1">
                     Max. months
                   </label>
                   <input
@@ -441,7 +440,7 @@ export default function ProTripBuilder() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="inst-min-amount" className="text-[11px] text-muted-foreground block mb-1">
+                  <label htmlFor="inst-min-amount" className="text-xs text-muted-foreground block mb-1">
                     Min. ₦/month
                   </label>
                   <input
@@ -451,7 +450,7 @@ export default function ProTripBuilder() {
                     className="w-full border border-border bg-background px-3 py-2 text-xs font-jost focus:outline-none focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground/50"
                   />
                 </div>
-                <p className="col-span-3 text-[10px] text-muted-foreground -mt-1">
+                <p className="col-span-3 text-xs text-muted-foreground -mt-1">
                   One month can't be split monthly, so the minimum is always at least 2 — and
                   a plan is never offered for longer than the time left before the trip.
                 </p>

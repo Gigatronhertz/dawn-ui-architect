@@ -9,10 +9,6 @@ export default function Privacy() {
       <div aria-hidden="true" className="h-[109px]" />
 
       <div className="mx-auto max-w-2xl px-6 py-16 pb-24">
-        <div className="flex items-center gap-4 mb-6">
-          <span aria-hidden="true" className="kj-mark" />
-          <span className="kj-eyebrow">Legal</span>
-        </div>
 
         <h1 className="font-marcellus text-4xl text-foreground mb-3">Privacy Policy</h1>
         <p className="font-jost font-light text-sm text-muted-foreground mb-12">Last updated: August 2026</p>

@@ -65,16 +65,15 @@ function Countdown({ selectedDate }: { selectedDate: string }) {
   if (diffDays > 1) {
     return (
       <Card className="text-center bg-gradient-to-br from-primary/10 via-accent/5 to-primary/5">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Days until the trip</div>
+        <div className="text-xs font-semibold text-muted-foreground mb-2">Days until the trip</div>
         <div className="font-display text-6xl font-semibold text-foreground tabular-nums mb-1">{diffDays}</div>
-        <div className="text-sm text-muted-foreground">🚀 {fmtDate(selectedDate)}</div>
+        <div className="text-sm text-muted-foreground">{fmtDate(selectedDate)}</div>
       </Card>
     );
   }
   if (diffDays === 1) {
     return (
       <Card className="text-center">
-        <div className="text-4xl mb-2">🎒</div>
         <div className="font-display text-xl font-semibold">Tomorrow! Get packed.</div>
         <div className="text-sm text-muted-foreground mt-1">{fmtDate(selectedDate)}</div>
       </Card>
@@ -83,7 +82,6 @@ function Countdown({ selectedDate }: { selectedDate: string }) {
   if (diffDays === 0) {
     return (
       <Card className="text-center bg-gradient-to-br from-google-green/10 to-primary/10">
-        <div className="text-4xl mb-2">🎉</div>
         <div className="font-display text-xl font-semibold text-google-green">Trip day is HERE!</div>
         <div className="text-sm text-muted-foreground mt-1">Have an amazing time.</div>
       </Card>
@@ -91,7 +89,6 @@ function Countdown({ selectedDate }: { selectedDate: string }) {
   }
   return (
     <Card className="text-center">
-      <div className="text-4xl mb-2">✨</div>
       <div className="font-display text-xl font-semibold">Memories were made.</div>
       <div className="text-sm text-muted-foreground mt-1">{Math.abs(diffDays)} days ago · {fmtDate(selectedDate)}</div>
     </Card>
@@ -110,7 +107,7 @@ function DayAccordion({ day }: { day: PlanDay }) {
         className="w-full flex items-center justify-between gap-3 py-3 text-left print:hidden"
       >
         <div>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground">Day {day.day}</span>
+          <span className="text-xs font-semibold text-foreground">Day {day.day}</span>
           <div className="font-display text-sm font-semibold mt-0.5">{day.title}</div>
         </div>
         <svg
@@ -125,19 +122,19 @@ function DayAccordion({ day }: { day: PlanDay }) {
       <div className={`pb-3 space-y-1.5 ${open ? "" : "hidden print:block"}`}>
         {/* Day heading — shown only in print */}
         <div className="hidden print:block pt-2 pb-1">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground">Day {day.day}</span>
+          <span className="text-xs font-semibold text-foreground">Day {day.day}</span>
           <div className="font-semibold text-sm">{day.title}</div>
         </div>
         {day.activities.map((a, i) => (
           <div key={i} className="flex items-start justify-between gap-3 text-sm">
             <div className="flex gap-2">
               {a.time && (
-                <span className="text-[10px] text-muted-foreground tabular-nums shrink-0 mt-0.5 w-12">{a.time}</span>
+                <span className="text-xs text-muted-foreground tabular-nums shrink-0 mt-0.5 w-12">{a.time}</span>
               )}
               <span className="text-foreground/90">{a.title}</span>
             </div>
             {a.cost_per_person > 0 && (
-              <span className="text-[11px] text-muted-foreground shrink-0 tabular-nums">{fmtNGN(a.cost_per_person)}</span>
+              <span className="text-xs text-muted-foreground shrink-0 tabular-nums">{fmtNGN(a.cost_per_person)}</span>
             )}
           </div>
         ))}
@@ -271,7 +268,7 @@ function PaymentSection({
         <div className="w-10 h-10 rounded-2xl bg-google-green/15 grid place-items-center shrink-0"><CheckCircle2 className="w-5 h-5 text-google-green" /></div>
         <div>
           <div className="font-display font-semibold text-google-green">Payment confirmed!</div>
-          <p className="text-sm text-muted-foreground mt-0.5">You're all set. See you on the trip! 🎉</p>
+          <p className="text-sm text-muted-foreground mt-0.5">You're all set. See you on the trip!</p>
         </div>
       </div>
     );
@@ -443,7 +440,7 @@ function PaymentSection({
           <div className="font-display text-2xl font-semibold text-foreground">
             {fmtNGN(paymentPlan === "installment" && nextInstallmentAmount != null ? nextInstallmentAmount : perPerson)}
           </div>
-          <div className="text-[10px] text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             {paymentPlan === "installment" ? "next payment" : "per person"}
           </div>
         </div>
@@ -760,9 +757,8 @@ function JoinSection({
       {/* All-paid celebration */}
       {allPaid && (
         <div className="rounded-2xl bg-gradient-to-br from-google-green/15 to-primary/10 ring-1 ring-google-green/25 p-5 text-center mb-5">
-          <div className="text-4xl mb-2">🎉</div>
           <div className="font-display text-xl font-semibold text-google-green">The whole squad paid!</div>
-          <p className="text-sm text-muted-foreground mt-1">Trip is officially on. Pack your bags 🚀</p>
+          <p className="text-sm text-muted-foreground mt-1">Trip is officially on. Pack your bags</p>
         </div>
       )}
 
@@ -779,14 +775,13 @@ function JoinSection({
             <div className="h-full rounded-full bg-gradient-primary transition-all duration-500" style={{ width: `${progressPct}%` }} />
           </div>
           {target > 0 && (
-            <div className="text-[11px] text-muted-foreground mt-1.5">Target: {fmtNGN(target)}</div>
+            <div className="text-xs text-muted-foreground mt-1.5">Target: {fmtNGN(target)}</div>
           )}
         </div>
       )}
 
       {/* Squad count */}
       <div className="text-center mb-4">
-        <div className="text-5xl mb-2">🙌</div>
         <div className="font-display text-2xl font-semibold">
           {count === 0
             ? "Be the first in!"
@@ -860,7 +855,6 @@ function JoinSection({
         </div>
       ) : joinState === "reminding" ? (
         <div className="rounded-2xl bg-secondary/60 ring-hairline px-4 py-4 text-center space-y-1">
-          <div className="text-2xl">👍</div>
           <div className="font-semibold text-sm">You're on the list</div>
           <p className="text-sm text-muted-foreground">
             {reservesPlaces && mine?.reservedUntil
@@ -908,7 +902,7 @@ function JoinSection({
             placeholder="Phone number — optional"
             className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm outline-none focus:ring-1 focus:ring-primary/40 transition placeholder:text-muted-foreground/60"
           />
-          <p className="text-[11px] text-muted-foreground leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             We use this to send your receipt and let you know if anything about the trip changes. We'll remember it for next time.
           </p>
           </>)}
@@ -917,7 +911,7 @@ function JoinSection({
             <button onClick={() => handleJoin(false)}
               className="flex-1 rounded-lg bg-gradient-primary text-primary-foreground py-3 text-sm shadow-glow hover:opacity-90 active:scale-[0.98] transition font-semibold"
             >
-              I'm in! 🎉
+              I'm in!
             </button>
             <button onClick={() => setJoinState("idle")}
               className="rounded-lg bg-secondary text-foreground px-4 py-3 text-sm font-medium hover:bg-secondary/60 transition"
@@ -959,7 +953,7 @@ function JoinSection({
         <button onClick={() => setJoinState("name-input")}
           className="w-full rounded-lg bg-gradient-primary text-primary-foreground py-4 text-base shadow-glow hover:opacity-90 active:scale-[0.98] transition font-semibold"
         >
-          I'm in! 🎉
+          I'm in!
         </button>
       )}
     </Card>
@@ -1020,7 +1014,7 @@ function ShareSection({ tripId, destination }: { tripId: string; destination: st
   const [copied, setCopied] = useState(false);
   const url = `${window.location.origin}/plan/${tripId}`;
   const waText = encodeURIComponent(
-    `🛫 Check out our squad trip to ${destination || "the destination"}! Say you're in:\n${url}`
+    `Check out our squad trip to ${destination || "the destination"}! Say you're in:\n${url}`
   );
 
   return (
@@ -1028,8 +1022,8 @@ function ShareSection({ tripId, destination }: { tripId: string; destination: st
       <button
         onClick={() => { navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
         className={`flex-1 rounded-lg py-3 text-sm font-medium ring-hairline transition ${
-          copied ? "bg-google-green/10 text-google-green ring-google-green/20" : "bg-card text-foreground hover:bg-secondary"
-        }`}
+ copied ? "bg-google-green/10 text-google-green ring-google-green/20" : "bg-card text-foreground hover:bg-secondary"
+ }`}
       >
         {copied ? (<span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Link copied</span>) : "Copy link"}
       </button>
@@ -1151,7 +1145,7 @@ export default function PlanView() {
                     />
                   )}
                   <div className="text-left">
-                    <div className="text-[10px] uppercase tracking-[0.18em] text-white/70">Presented by</div>
+                    <div className="text-xs text-white/70">Presented by</div>
                     <div className="font-semibold text-sm leading-tight text-white">{data.agency.name}</div>
                   </div>
                   {data.agency.waNumber && (
@@ -1169,7 +1163,7 @@ export default function PlanView() {
                     )}
                 </div>
               )}
-              <span className="self-start kj-label text-[10px] rounded-full bg-signal text-ink px-2.5 py-1">
+              <span className="self-start kj-label text-xs rounded-full bg-signal text-ink px-2.5 py-1">
                 {data.curated ? "Featured" : data.agency ? "Group trip" : "Squad trip"}
               </span>
               <h1 className="text-[clamp(2.4rem,7vw,4.5rem)] leading-[1] text-white">
@@ -1196,7 +1190,6 @@ export default function PlanView() {
         {/* Adopted on arrival from sign-up — say so, or it looks like nothing happened */}
         {claimed && (
           <div className="rounded-lg bg-primary/10 ring-1 ring-primary/20 px-5 py-4 flex items-center gap-3 print:hidden">
-            <span className="text-2xl">📌</span>
             <div>
               <div className="font-display font-semibold">Saved to your plans</div>
               <p className="text-sm text-muted-foreground">
@@ -1223,7 +1216,6 @@ export default function PlanView() {
         {/* Payment success banner */}
         {justPaid && (
           <div className="rounded-2xl bg-google-green/10 ring-1 ring-google-green/20 px-5 py-4 flex items-center gap-3 print:hidden">
-            <span className="text-2xl">🎉</span>
             <div>
               <div className="font-display font-semibold text-google-green">Payment confirmed!</div>
               <p className="text-sm text-muted-foreground">You're all set. See you on the trip!</p>
@@ -1235,7 +1227,6 @@ export default function PlanView() {
 
         {error && !loading && (
           <div className="py-16 text-center">
-            <div className="text-4xl mb-4">🔒</div>
             <div className="font-display text-xl font-semibold mb-2">Plan not available</div>
             <p className="text-sm text-muted-foreground max-w-xs mx-auto">{error}</p>
             <Link to="/"
@@ -1260,7 +1251,7 @@ export default function PlanView() {
             {/* Cost at a glance */}
             {cb && (
               <Card>
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 print:hidden">Your share</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-2 print:hidden">Your share</div>
                 <div className="font-display text-4xl font-semibold text-foreground mb-1 print:text-2xl print:text-center">{fmtNGN(cb.per_person)}</div>
                 <div className="text-sm text-muted-foreground print:hidden">per person</div>
                 {data.payBy && (
@@ -1268,10 +1259,10 @@ export default function PlanView() {
                 )}
                 {data.included?.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-border">
-                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">What's included</div>
+                    <div className="text-xs text-muted-foreground mb-1.5">What's included</div>
                     <ul className="space-y-1 text-sm">
                       {data.included.map((item, i) => (
-                        <li key={i} className="flex items-start gap-2"><span aria-hidden="true">✓</span><span>{item}</span></li>
+                        <li key={i} className="flex items-start gap-2"><Check className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" /><span>{item}</span></li>
                       ))}
                     </ul>
                   </div>
@@ -1281,11 +1272,11 @@ export default function PlanView() {
                 {!data.agency && (cb.transport_total > 0 || cb.lodging_total > 0) && (<>
                 <div className="mt-3 pt-3 border-t border-border grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <div className="text-muted-foreground text-[11px] uppercase tracking-wider mb-0.5">Transport</div>
+                    <div className="text-muted-foreground text-xs mb-0.5">Transport</div>
                     <div className="font-medium tabular-nums">{fmtNGN(cb.transport_total / Math.max(1, data.squadSize || 1))}/p</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground text-[11px] uppercase tracking-wider mb-0.5">Lodging</div>
+                    <div className="text-muted-foreground text-xs mb-0.5">Lodging</div>
                     <div className="font-medium tabular-nums">{fmtNGN(cb.lodging_total / Math.max(1, data.squadSize || 1))}/p</div>
                   </div>
                 </div>
@@ -1309,10 +1300,10 @@ export default function PlanView() {
                   onError={(e) => { (e.target as HTMLImageElement).src = data.transport!.type?.toLowerCase().includes("flight") ? FLIGHT_FALLBACK_IMAGE : BUS_FALLBACK_IMAGE; }}
                 />
                 <div className="p-2.5 flex flex-col flex-1 min-h-0">
-                  <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Transport</div>
+                  <div className="text-xs font-semibold text-muted-foreground">Transport</div>
                   <div className="font-display text-sm font-semibold truncate mt-0.5">{data.transport.operator}</div>
                   {(data.transport.depart_time || data.transport.arrive_time) && (
-                    <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                    <div className="text-xs text-muted-foreground mt-0.5 truncate">
                       {data.transport.depart_time && `Departs ${data.transport.depart_time}`}
                       {data.transport.depart_time && data.transport.arrive_time && " · "}
                       {data.transport.arrive_time && `Arrives ${data.transport.arrive_time}`}
@@ -1334,10 +1325,10 @@ export default function PlanView() {
                   onError={(e) => { (e.target as HTMLImageElement).src = HOTEL_FALLBACK_IMAGE; }}
                 />
                 <div className="p-2.5 flex flex-col flex-1 min-h-0">
-                  <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Accommodation</div>
+                  <div className="text-xs font-semibold text-muted-foreground">Accommodation</div>
                   <div className="font-display text-sm font-semibold truncate mt-0.5">{data.hotel.name}</div>
-                  <div className="text-[10px] text-muted-foreground truncate">
-                    {data.hotel.area}{data.hotel.rating ? ` · ⭐ ${data.hotel.rating.toFixed(1)}` : ''}
+                  <div className="text-xs text-muted-foreground truncate">
+                    {data.hotel.area}{data.hotel.rating ? ` · rated ${data.hotel.rating.toFixed(1)}` : ''}
                   </div>
                   <div className="mt-auto pt-1.5 border-t border-border/50">
                     <div className="font-display text-sm font-semibold tabular-nums">{fmtNGN(data.hotel.price_per_night)}</div>
@@ -1350,11 +1341,11 @@ export default function PlanView() {
             {/* Highlights */}
             {data.highlights?.length > 0 && (
               <Card>
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Trip highlights</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-3">Trip highlights</div>
                 <ul className="space-y-1.5">
                   {data.highlights.map((h, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm">
-                      <span className="text-foreground shrink-0 mt-0.5">✦</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-signal shrink-0 mt-2" aria-hidden="true" />
                       <span>{h}</span>
                     </li>
                   ))}
@@ -1365,7 +1356,7 @@ export default function PlanView() {
             {/* Day-by-day */}
             {data.days_plan?.length > 0 && (
               <Card>
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">The plan</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-1">The plan</div>
                 {data.days_plan.map(day => (
                   <DayAccordion key={day.day} day={day} />
                 ))}
@@ -1383,7 +1374,7 @@ export default function PlanView() {
             {/* A friend trip Karije is booking: friends buy their places from Karije. */}
             {data.managed && (
               <div className="kj-card p-5 print:hidden">
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Booked and run by Karije</div>
+                <div className="text-xs font-semibold text-muted-foreground">Booked and run by Karije</div>
                 <p className="text-sm mt-1.5">
                   Karije is booking this trip. Your place is <strong>{fmtNGN(data.managed.price)}</strong>, paid to Karije
                   {data.managed.payBy ? <> by <strong>{fmtDate(data.managed.payBy)}</strong></> : null}.
@@ -1420,7 +1411,7 @@ export default function PlanView() {
             {/* Actions row — share + print */}
             <div className="space-y-3 print:hidden">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3 text-center">
+                <div className="text-xs font-semibold text-muted-foreground mb-3 text-center">
                   Share with the squad
                 </div>
                 <ShareSection tripId={tripId!} destination={data.destination} />

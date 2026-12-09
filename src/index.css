@@ -175,23 +175,15 @@
   .kj-title    { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; line-height: 1.04; letter-spacing: -0.015em; font-size: clamp(2.2rem, 5vw, 3.9rem); }
   .kj-title-sm { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; line-height: 1.06; letter-spacing: -0.01em;  font-size: clamp(1.75rem, 3.4vw, 2.75rem); }
 
-  /* Eyebrow — small spaced capitals above a headline. Ink on cream,
-     yellow on the dark ground. */
-  .kj-eyebrow { font-family: 'Nunito', system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: hsl(var(--eyebrow)); }
+  /* A quiet note in sentence case (formerly spaced capitals above a headline). */
+  .kj-eyebrow { font-family: 'Nunito', system-ui, sans-serif; font-size: 15px; font-weight: 700; color: hsl(var(--muted-foreground)); }
   .kj-mark { display: none; }
 
-  /* Small caps label used on chips, badges and table heads. */
-  .kj-label { font-family: 'Nunito', system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+  /* The label on chips, badges and table heads: sentence case, bold. */
+  .kj-label { font-family: 'Nunito', system-ui, sans-serif; font-size: 13px; font-weight: 700; }
 
-  /* The one marked word in a headline — a yellow underline. */
-  .kj-hl, .kj-hl-r, .kj-hl-ink {
-    color: inherit;
-    text-decoration-line: underline;
-    text-decoration-color: hsl(var(--signal));
-    text-decoration-thickness: 0.09em;
-    text-underline-offset: 0.12em;
-    text-decoration-skip-ink: none;
-  }
+  /* Formerly one underlined word in a headline; headlines are one colour now. */
+  .kj-hl, .kj-hl-r, .kj-hl-ink { color: inherit; }
 
   /* Former cut edges — now soft corners. */
   .kj-cut, .kj-cut-2, .kj-cut-3, .kj-cut-4, .kj-cut-5, .kj-cut-6, .kj-cut-panel { border-radius: 1rem; }

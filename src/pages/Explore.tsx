@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { MapPin, Check, ArrowLeft, ArrowRight, CalendarDays, Users } from "lucide-react";
+import { MapPin, Check, ArrowLeft, ArrowRight, CalendarDays, Users, X } from "lucide-react";
 import { Nav } from "@/components/Nav";
 import { BrandIcon, CATEGORY_ICON_PATHS } from "@/lib/brandIcons";
 import { LAGOS_EXPERIENCES, type Experience, type DaySchedule } from "@/data/experiences";
@@ -10,6 +10,7 @@ import { lazy, Suspense } from "react";
 import type { Layer } from "@/components/city/ExploreMapView";
 import { NewPlanSheet, ProfileSetup, StatusSheet, useCommunityMe } from "@/components/city/forms";
 import { PeopleWall, PlansFeed } from "@/components/city/sections";
+import { Img } from "@/components/city/photos";
 import { community, type CityInfo, type MapPin as CityPin } from "@/lib/community";
 // The 3D map is a large library: load it only when a map is on screen.
 const BuildMap = lazy(() => import("@/components/city/BuildMap").then((m) => ({ default: m.BuildMap })));
@@ -109,77 +110,48 @@ function PageHeader({ onBack }: { onBack?: () => void }) {
  * the same page its share link points at — one destination, one behaviour.
  */
 function AgencyTripCard({ trip, mine }: { trip: AgencyListing; mine?: MyTrip }) {
+  const navigate = useNavigate();
+  const when = trip.date ? new Date(`${trip.date}T12:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short" }) : null;
   return (
-    <Link
-      to={trip.href}
-      className="group relative aspect-square overflow-hidden text-left flex flex-col justify-end p-4 kj-card kj-card-hover"
-    >
-      <span className="absolute top-3 left-3 kj-label text-[10px] rounded-full bg-signal text-ink px-2.5 py-1">
-        {trip.agency}
-      </span>
-      {mine && (
-        <span className={`absolute top-3 right-3 kj-label text-[10px] rounded-full px-2.5 py-1 ${mine.status === "paid" ? "bg-google-green text-white" : "bg-ink text-white"}`}>
-          {placeLabel(mine)}
-        </span>
-      )}
-      <div className="font-marcellus text-lg text-foreground leading-tight">{trip.name}</div>
-      {trip.tagline && (
-        <div className="font-jost font-light text-xs text-muted-foreground mt-1 line-clamp-2">{trip.tagline}</div>
-      )}
-      <div className="font-jost text-xs text-muted-foreground mt-2 tabular-nums">
-        {trip.date ? `${new Date(`${trip.date}T12:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short" })} · ` : ""}
-        {trip.location} · {trip.days}{trip.days === 1 ? " day" : " days"}
-        {trip.perPerson > 0 ? ` · ${formatNGN(trip.perPerson)}` : ""}
-      </div>
-    </Link>
+    <TileCard
+      image={trip.imageId ? cdnImg(trip.imageId, 600, 800) : null}
+      fallbackColor={trip.colorFallback}
+      tag={trip.agency}
+      corner={mine ? placeLabel(mine) : [when, trip.days === 1 ? "1 day" : `${trip.days} days`].filter(Boolean).join(" · ")}
+      title={trip.name}
+      sub={trip.location}
+      price={trip.perPerson > 0 ? `${formatNGN(trip.perPerson)} each` : null}
+      onSelect={() => navigate(trip.href)}
+    />
   );
 }
 
 /**
- * The one card shape Explore uses for trips, nightlife and events: photo on
- * top, text underneath — so a long name or price range can never run over
- * the picture, even two-up on a phone.
+ * The one card Explore uses for trips, nightlife and events: a tall photo
+ * tile, like a reel. The name and price sit on a dark fade at the foot of the
+ * picture; what kind of thing it is and how long sit in small chips on top.
  */
 function TileCard({ image, fallbackColor, tag, corner, title, sub, price, onSelect }: {
   image?: string | null; fallbackColor?: string; tag?: React.ReactNode; corner?: React.ReactNode;
   title: string; sub?: string | null; price?: string | null; onSelect: () => void;
 }) {
   return (
-    <button onClick={onSelect} className="group kj-card kj-card-hover overflow-hidden flex flex-col text-left min-w-0">
-      <div className="relative h-[120px] sm:h-[170px] md:h-[210px] shrink-0 overflow-hidden" style={{ backgroundColor: fallbackColor || "#1B1A17" }}>
-        {image && (
-          <img
-            src={image}
-            alt=""
-            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-            loading="lazy"
-            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-          />
-        )}
-        {tag && (
-          <span className="absolute top-2 left-2 md:top-3 md:left-3 kj-label text-[9px] md:text-[10px] rounded-full bg-signal text-ink px-2 py-0.5 md:px-2.5 md:py-1 max-w-[calc(100%-1rem)] truncate">
-            {tag}
-          </span>
-        )}
-        {corner && (
-          <span className="absolute bottom-2 left-2 md:bottom-3 md:left-3 text-[10px] md:text-xs font-semibold rounded-full bg-white text-ink max-w-[calc(100%-1rem)] truncate px-2 py-0.5 md:px-2.5 md:py-1">
-            {corner}
-          </span>
-        )}
-      </div>
-      <div className="p-3 md:p-4 flex flex-col gap-1 md:gap-1.5 flex-1 min-w-0">
-        <h3 className="text-base sm:text-lg md:text-xl leading-[1.15] line-clamp-2">{title}</h3>
-        {sub && (
-          <p className="flex items-center gap-1 text-[11px] md:text-sm text-muted-foreground min-w-0">
-            <MapPin className="w-3 h-3 md:w-3.5 md:h-3.5 shrink-0" />
-            <span className="truncate">{sub}</span>
-          </p>
-        )}
-        <div className="mt-auto pt-2 flex items-center justify-between gap-2">
-          {price ? <p className="text-xs md:text-base font-semibold text-foreground line-clamp-2">{price}</p> : <span />}
-          <span className="kj-arrow w-7 h-7 md:w-8 md:h-8 text-sm" aria-hidden="true">→</span>
-        </div>
-      </div>
+    <button type="button" onClick={onSelect} className="group relative block w-full aspect-[3/4] overflow-hidden rounded-3xl text-left text-white min-w-0 focus-visible:ring-4 focus-visible:ring-signal"
+      style={{ backgroundColor: fallbackColor || "#1B1A17" }}>
+      <span className="absolute inset-0 grid place-items-center font-display text-7xl text-white/25" aria-hidden="true">{title.trim()[0]}</span>
+      {image && (
+        <Img src={image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+      )}
+      <span className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/85 via-black/45 to-transparent" aria-hidden="true" />
+      <span className="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap gap-1.5">
+        {tag && <span className="rounded-full bg-signal text-ink text-xs font-bold px-2.5 py-1 max-w-full truncate">{tag}</span>}
+        {corner && <span className="rounded-full bg-black/60 text-white text-xs font-bold px-2.5 py-1 max-w-full truncate">{corner}</span>}
+      </span>
+      <span className="absolute inset-x-0 bottom-0 p-3 md:p-4 flex flex-col gap-0.5">
+        <span className="font-display text-lg md:text-2xl leading-[1.1] line-clamp-2">{title}</span>
+        {sub && <span className="text-xs md:text-sm text-white/80 truncate">{sub}</span>}
+        {price && <span className="text-sm md:text-base font-extrabold mt-1">{price}</span>}
+      </span>
     </button>
   );
 }
@@ -187,7 +159,7 @@ function TileCard({ image, fallbackColor, tag, corner, title, sub, price, onSele
 function CuratedNightlifeCard({ v, onSelect }: { v: NightlifeVenue; onSelect: () => void }) {
   return (
     <TileCard
-      image={v.imageId ? cdnImg(v.imageId, 600, 450) : null}
+      image={v.imageId ? cdnImg(v.imageId, 600, 800) : null}
       fallbackColor={v.colorFallback}
       tag={v.vibe}
       title={v.name}
@@ -205,7 +177,7 @@ function CuratedNightlifeCard({ v, onSelect }: { v: NightlifeVenue; onSelect: ()
  *  a bare colour block. */
 function FallbackNightlifeCard({ v, index, onSelect }: { v: VenueItem; index: number; onSelect: () => void }) {
   const realPhoto = imageUrl(v.imageUrl);
-  const image = realPhoto || cdnImg(FALLBACK_NIGHTLIFE_IMAGES[index % FALLBACK_NIGHTLIFE_IMAGES.length], 600, 450);
+  const image = realPhoto || cdnImg(FALLBACK_NIGHTLIFE_IMAGES[index % FALLBACK_NIGHTLIFE_IMAGES.length], 600, 800);
   return (
     <TileCard image={image} tag="Nightlife" title={v.name} sub={v.address ?? null} price={v.feeNote} onSelect={onSelect} />
   );
@@ -226,9 +198,9 @@ function NightlifeSection({
 }) {
   if (loading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-5">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="aspect-square bg-secondary animate-pulse" />
+          <div key={i} className="aspect-[3/4] rounded-3xl bg-secondary animate-pulse" />
         ))}
       </div>
     );
@@ -236,10 +208,9 @@ function NightlifeSection({
 
   if (curated.length === 0 && fallback.length === 0) {
     return (
-      <div className="border border-border p-10 text-center">
-        <div className="text-4xl mb-4">🌙</div>
+      <div className="rounded-3xl bg-card p-10 text-center">
         <h2 className="font-marcellus text-2xl text-foreground mb-3">
-          Nightlife in {city} — coming soon
+          Nightlife in {city} is coming soon
         </h2>
         <p className="font-jost font-light text-sm text-muted-foreground leading-relaxed max-w-md mx-auto">
           We're still picking out the best bars, clubs and lounges here.
@@ -249,7 +220,7 @@ function NightlifeSection({
   }
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
+    <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-5">
       {curated.length > 0
         ? curated.map(v => <CuratedNightlifeCard key={v.id} v={v} onSelect={() => onSelectVenue(v)} />)
         : fallback.map((v, i) => <FallbackNightlifeCard key={v.id} v={v} index={i} onSelect={() => onSelectFallback(v)} />)}
@@ -263,9 +234,9 @@ function EventCard({ ev, onSelect }: { ev: EventItem; onSelect: () => void }) {
     : "Date TBA";
   return (
     <TileCard
-      image={ev.imageId ? cdnImg(ev.imageId, 600, 450) : null}
+      image={ev.imageId ? cdnImg(ev.imageId, 600, 800) : null}
       fallbackColor={ev.colorFallback}
-      tag={ev.category}
+      tag={ev.category ? ev.category[0].toUpperCase() + ev.category.slice(1) : null}
       corner={dateLabel}
       title={ev.name}
       sub={ev.location}
@@ -287,9 +258,9 @@ function EventsSection({
 }) {
   if (loading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-5">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="aspect-square bg-secondary animate-pulse" />
+          <div key={i} className="aspect-[3/4] rounded-3xl bg-secondary animate-pulse" />
         ))}
       </div>
     );
@@ -297,10 +268,9 @@ function EventsSection({
 
   if (events.length === 0) {
     return (
-      <div className="border border-border p-10 text-center">
-        <div className="text-4xl mb-4">🎟️</div>
+      <div className="rounded-3xl bg-card p-10 text-center">
         <h2 className="font-marcellus text-2xl text-foreground mb-3">
-          Events in {city} — coming soon
+          Events in {city} are coming soon
         </h2>
         <p className="font-jost font-light text-sm text-muted-foreground leading-relaxed max-w-md mx-auto">
           We're building out concerts, festivals and pop-ups your squad can plan a trip around.
@@ -310,7 +280,7 @@ function EventsSection({
   }
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
+    <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-5">
       {events.map(ev => <EventCard key={ev.id} ev={ev} onSelect={() => onSelectEvent(ev)} />)}
     </div>
   );
@@ -329,7 +299,7 @@ function MapsActions({ location }: { location: string }) {
         href={mapsSearchUrl(location)}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-[11px] font-jost font-medium text-signal hover:underline"
+        className="text-xs font-jost font-medium text-signal hover:underline"
       >
         Open in Maps →
       </a>
@@ -340,11 +310,11 @@ function MapsActions({ location }: { location: string }) {
             .then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); })
             .catch(() => {});
         }}
-        className={`inline-flex items-center gap-1 border px-3 py-1.5 text-[11px] font-jost font-medium tracking-[0.04em] transition-colors ${
-          copied
-            ? "border-line text-foreground"
-            : "border-border text-foreground hover:border-signal hover:text-signal"
-        }`}
+        className={`inline-flex items-center gap-1 border px-3 py-1.5 text-xs font-jost font-medium transition-colors ${
+ copied
+ ? "border-line text-foreground"
+ : "border-border text-foreground hover:border-signal hover:text-signal"
+ }`}
       >
         {copied ? (<><Check className="w-3 h-3" /> Copied</>) : "Copy location"}
       </button>
@@ -388,12 +358,10 @@ function NightlifeVenueDetail({ venue, onClose }: { venue: NightlifeVenue; onClo
           onClick={onClose}
           aria-label="Close"
           className="absolute top-3 right-3 w-8 h-8 grid place-items-center bg-black/50 text-white hover:bg-black/70 transition"
-        >
-          ✕
-        </button>
+        ><X className="w-4 h-4" aria-hidden="true" /></button>
         <div className="absolute bottom-4 left-5 right-5 text-white">
-          <span className="text-[10px] font-jost font-medium tracking-wide px-2 py-1 bg-white/20 backdrop-blur-sm mb-2 inline-block">
-            🌙 {venue.vibe}
+          <span className="text-xs font-jost font-medium px-2 py-1 bg-white/20 backdrop-blur-sm mb-2 inline-block">
+            {venue.vibe}
           </span>
           <h2 className="font-marcellus text-2xl leading-snug">{venue.name}</h2>
         </div>
@@ -406,12 +374,12 @@ function NightlifeVenueDetail({ venue, onClose }: { venue: NightlifeVenue; onClo
 
         <div className="flex items-start justify-between gap-4 border-y border-border py-4">
           <div>
-            <div className="kj-label text-[11px] tracking-[0.24em] text-muted-foreground mb-1">Location</div>
+            <div className="kj-label text-xs text-muted-foreground mb-1">Location</div>
             <div className="flex items-center gap-1.5 font-jost text-sm text-foreground"><MapPin className="w-4 h-4 shrink-0" /> {venue.location}</div>
             <MapsActions location={venue.location} />
           </div>
           <div className="text-right shrink-0">
-            <div className="kj-label text-[11px] tracking-[0.24em] text-muted-foreground mb-1">Entry</div>
+            <div className="kj-label text-xs text-muted-foreground mb-1">Entry</div>
             <div className="font-marcellus text-base text-foreground">
               {venue.feeNote || (venue.feeMax > 0 ? `₦${venue.feeMin.toLocaleString()}–₦${venue.feeMax.toLocaleString()}` : "Free entry")}
             </div>
@@ -461,24 +429,18 @@ function FallbackVenueDetail({ venue, onClose }: { venue: VenueItem; onClose: ()
             onClick={onClose}
             aria-label="Close"
             className="absolute top-3 right-3 w-8 h-8 grid place-items-center bg-black/50 text-white hover:bg-black/70 transition"
-          >
-            ✕
-          </button>
+          ><X className="w-4 h-4" aria-hidden="true" /></button>
           <div className="absolute bottom-3 left-5 right-5 text-white">
-            <span className="text-2xl leading-none">{venue.emoji}</span>
             <h2 className="font-marcellus text-xl leading-snug">{venue.name}</h2>
           </div>
         </div>
       ) : (
         <div className="p-6 pb-0 flex items-start justify-between">
-          <span className="text-4xl leading-none">{venue.emoji}</span>
           <button
             onClick={onClose}
             aria-label="Close"
             className="w-8 h-8 grid place-items-center bg-secondary text-muted-foreground hover:text-foreground transition"
-          >
-            ✕
-          </button>
+          ><X className="w-4 h-4" aria-hidden="true" /></button>
         </div>
       )}
       <div className="p-6 space-y-5">
@@ -495,13 +457,13 @@ function FallbackVenueDetail({ venue, onClose }: { venue: VenueItem; onClose: ()
               href={`tel:${venue.phone.replace(/[^\d+]/g, "")}`}
               className="block text-sm font-jost font-light text-foreground mt-1 hover:text-signal"
             >
-              📞 {venue.phone}
+              {venue.phone}
             </a>
           )}
           <MapsActions location={venue.address || venue.name} />
         </div>
         <div className="border-t border-border pt-4">
-          <div className="kj-label text-[11px] tracking-[0.24em] text-muted-foreground mb-1">Entry</div>
+          <div className="kj-label text-xs text-muted-foreground mb-1">Entry</div>
           <div className="font-marcellus text-base text-foreground">{venue.feeNote}</div>
         </div>
         {!venue.address && (
@@ -536,11 +498,9 @@ function EventDetail({ event, onClose }: { event: EventItem; onClose: () => void
           onClick={onClose}
           aria-label="Close"
           className="absolute top-3 right-3 w-8 h-8 grid place-items-center bg-black/50 text-white hover:bg-black/70 transition"
-        >
-          ✕
-        </button>
+        ><X className="w-4 h-4" aria-hidden="true" /></button>
         <div className="absolute bottom-4 left-5 right-5 text-white">
-          <span className="text-[10px] font-jost font-medium tracking-wide px-2 py-1 bg-signal text-ink capitalize mb-2 inline-block">
+          <span className="text-xs font-jost font-medium px-2 py-1 bg-signal text-ink capitalize mb-2 inline-block">
             {event.category}
           </span>
           <h2 className="font-marcellus text-2xl leading-snug">{event.name}</h2>
@@ -554,18 +514,18 @@ function EventDetail({ event, onClose }: { event: EventItem; onClose: () => void
 
         <div className="grid grid-cols-2 gap-4 border-y border-border py-4">
           <div>
-            <div className="kj-label text-[11px] tracking-[0.24em] text-muted-foreground mb-1">Date</div>
+            <div className="kj-label text-xs text-muted-foreground mb-1">Date</div>
             <div className="font-jost text-sm text-foreground">{dateLabel}</div>
           </div>
           <div>
-            <div className="kj-label text-[11px] tracking-[0.24em] text-muted-foreground mb-1">Location</div>
+            <div className="kj-label text-xs text-muted-foreground mb-1">Location</div>
             <div className="flex items-center gap-1.5 font-jost text-sm text-foreground"><MapPin className="w-4 h-4 shrink-0" /> {event.location}</div>
           </div>
         </div>
 
         <div className="flex items-center justify-between">
           <div>
-            <div className="kj-label text-[11px] tracking-[0.24em] text-muted-foreground mb-1">Price</div>
+            <div className="kj-label text-xs text-muted-foreground mb-1">Price</div>
             <div className="font-marcellus text-lg text-foreground">
               {event.priceNote || (event.priceMax > 0 ? `₦${event.priceMin.toLocaleString()}–₦${event.priceMax.toLocaleString()}` : "Free")}
             </div>
@@ -575,7 +535,7 @@ function EventDetail({ event, onClose }: { event: EventItem; onClose: () => void
               href={event.ticketUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-signal text-ink px-6 py-3 text-sm font-jost font-medium tracking-[0.06em] hover:opacity-90 transition-opacity"
+              className="inline-flex items-center gap-2 bg-signal text-ink px-6 py-3 text-sm font-jost font-medium hover:opacity-90 transition-opacity"
             >
               Get tickets →
             </a>
@@ -592,18 +552,18 @@ function EventDetail({ event, onClose }: { event: EventItem; onClose: () => void
 }
 
 /** What a card says about a trip you're on. */
-const placeLabel = (t: MyTrip) => t.status === "paid" ? "Paid ✓" : t.paidAmount > 0 ? "Paying ✓" : "You're in ✓";
+const placeLabel = (t: MyTrip) => t.status === "paid" ? "Paid" : t.paidAmount > 0 ? "Paying" : "You're in";
 
 function ExperienceCard({ exp, onSelect, mine }: { exp: Experience; onSelect: () => void; mine?: MyTrip }) {
   return (
     <TileCard
-      image={cdnImg(exp.imageId, 600, 450)}
+      image={cdnImg(exp.imageId, 600, 800)}
       fallbackColor={exp.colorFallback}
       tag={CAT_LABEL[exp.category]}
       corner={mine ? placeLabel(mine) : exp.maxDays === 1 ? "1 day" : `Up to ${exp.maxDays} days`}
       title={exp.name}
       sub={exp.location}
-      price={`${formatNGN(exp.pricePerPersonPerDay)} /person a day`}
+      price={`${formatNGN(exp.pricePerPersonPerDay)} a day each`}
       onSelect={onSelect}
     />
   );
@@ -628,7 +588,7 @@ function RangeSlider({
     <div>
       <div className="flex items-end justify-between gap-4 mb-3">
         <span className="text-lg font-bold">{label}</span>
-        <span className="font-semibold rounded-[0.65rem] text-xl leading-none bg-signal text-ink px-3 py-1.5  ">{format(value)}</span>
+        <span className="font-semibold rounded-[0.65rem] text-xl leading-none bg-signal text-ink px-3 py-1.5 ">{format(value)}</span>
       </div>
       <input
         type="range"
@@ -880,7 +840,7 @@ export function BuildYourOwn({
           className="w-full accent-signal"
           aria-label={`Spend at ${v.name}`}
         />
-        <div className="flex items-center justify-between text-[10px] font-jost text-muted-foreground/70 tabular-nums">
+        <div className="flex items-center justify-between text-xs font-jost text-muted-foreground/70 tabular-nums">
           <span>{formatNGN(v.feeMin)}</span>
           <span>{formatNGN(v.feeMax)}</span>
         </div>
@@ -889,14 +849,14 @@ export function BuildYourOwn({
             value={day}
             onChange={e => setPendingAdd(p => p && { ...p, day: Number(e.target.value) })}
             aria-label="Which day"
-            className="border border-border bg-background px-1.5 py-1.5 text-[11px] font-jost shrink-0"
+            className="border border-border bg-background px-1.5 py-1.5 text-xs font-jost shrink-0"
           >
             {days.map(d => <option key={d} value={d}>Day {d + 1}</option>)}
           </select>
           <button
             type="button"
             onClick={confirmSpendPicker}
-            className="flex-1 bg-signal text-ink py-1.5 text-[11px] font-jost font-medium tracking-[0.04em] hover:bg-ink hover:text-signal transition-colors"
+            className="flex-1 bg-signal text-ink py-1.5 text-xs font-jost font-medium hover:bg-ink hover:text-signal transition-colors"
           >
             Add to Day {day + 1}
           </button>
@@ -905,9 +865,7 @@ export function BuildYourOwn({
             onClick={() => setPendingAdd(null)}
             aria-label="Cancel"
             className="text-muted-foreground hover:text-red-500 text-xs px-1.5 shrink-0"
-          >
-            ✕
-          </button>
+          ><X className="w-4 h-4" aria-hidden="true" /></button>
         </div>
       </div>
     );
@@ -956,7 +914,7 @@ export function BuildYourOwn({
       days: days.map(d => ({
         activities: (stops[d] ?? []).map(s => ({
           time: s.time || "—:—",
-          title: `${s.emoji} ${s.title}`,
+          title: s.title,
           cost_per_person: s.cost,
         })),
       })),
@@ -1004,10 +962,10 @@ export function BuildYourOwn({
                 onClick={() => setDayCount(n)}
                 aria-pressed={dayCount === n}
                 className={`w-10 h-10 !rounded-full text-sm font-semibold border transition-colors ${
-                  dayCount === n
-                    ? "bg-ink text-white border-ink"
-                    : "border-line-strong text-foreground hover:border-foreground/50"
-                }`}
+ dayCount === n
+ ? "bg-ink text-white border-ink"
+ : "border-line-strong text-foreground hover:border-foreground/50"
+ }`}
               >
                 {n}
               </button>
@@ -1073,7 +1031,6 @@ export function BuildYourOwn({
                       placeholder="09:00"
                       className="w-16 shrink-0 border border-border bg-background px-2 py-1 text-xs font-jost text-center tabular-nums focus:outline-none focus:ring-1 focus:ring-primary/30 placeholder:text-muted-foreground/50"
                     />
-                    <span className="text-lg shrink-0 leading-none">{s.emoji}</span>
                     <span className="flex-1 min-w-0 text-base font-semibold truncate">{s.title}</span>
                     <span className="text-xs font-jost tabular-nums text-muted-foreground shrink-0">
                       {s.cost > 0 ? formatNGN(s.cost) : "Free"}
@@ -1082,9 +1039,7 @@ export function BuildYourOwn({
                       onClick={() => removeStop(d, s.id)}
                       aria-label={`Remove ${s.title}`}
                       className="text-muted-foreground hover:text-red-500 text-xs shrink-0"
-                    >
-                      ✕
-                    </button>
+                    ><X className="w-4 h-4" aria-hidden="true" /></button>
                   </li>
                 ))}
               </ul>
@@ -1099,11 +1054,11 @@ export function BuildYourOwn({
           {agencyPrice !== undefined ? (
             <div className="flex items-end justify-between gap-4">
               <div>
-                <div className="text-xs font-bold tracking-[0.24em] uppercase">Price per person</div>
+                <div className="text-xs font-bold ">Price per person</div>
                 <div className="font-display text-4xl md:text-[52px] leading-none">{agencyPrice > 0 ? formatNGN(agencyPrice) : "—"}</div>
               </div>
               <div className="text-right">
-                <div className="text-xs font-bold tracking-[0.24em] uppercase">Your costs</div>
+                <div className="text-xs font-bold ">Your costs</div>
                 <div className="font-display text-2xl md:text-[30px] leading-none">{formatNGN(perPerson)}</div>
                 {agencyPrice > 0 && perPerson > 0 && (
                   <div className="text-xs font-semibold mt-1">
@@ -1115,11 +1070,11 @@ export function BuildYourOwn({
           ) : (
             <div className="flex items-end justify-between">
               <div>
-                <div className="text-xs font-bold tracking-[0.24em] uppercase">Per person</div>
+                <div className="text-xs font-bold ">Per person</div>
                 <div className="font-display text-4xl md:text-[52px] leading-none">{formatNGN(perPerson)}</div>
               </div>
               <div className="text-right">
-                <div className="text-xs font-bold tracking-[0.24em] uppercase">Squad total</div>
+                <div className="text-xs font-bold ">Squad total</div>
                 <div className="font-display text-2xl md:text-[30px] leading-none">{formatNGN(perPerson * squadSize)}</div>
               </div>
             </div>
@@ -1169,10 +1124,10 @@ export function BuildYourOwn({
           place, which is the thing people do most. */}
       <div
         className={`kj-card p-5 space-y-3 lg:block lg:sticky lg:top-24 lg:max-h-none lg:overflow-visible lg:z-auto ${
-          libOpen
-            ? "fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl"
-            : "hidden"
-        }`}
+ libOpen
+ ? "fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl"
+ : "hidden"
+ }`}
       >
         <div className="lg:hidden flex items-center justify-between mb-1">
           <span className="font-jost font-medium text-sm">Add a place</span>
@@ -1180,12 +1135,10 @@ export function BuildYourOwn({
             onClick={() => setLibOpen(false)}
             aria-label="Close"
             className="w-8 h-8 grid place-items-center bg-secondary text-muted-foreground"
-          >
-            ✕
-          </button>
+          ><X className="w-4 h-4" aria-hidden="true" /></button>
         </div>
 
-        <div className="kj-label tracking-[0.24em] text-signal">
+        <div className="kj-label text-signal">
           Places in {city}
           {venues.length > 0 && <span> · {venues.length}</span>}
         </div>
@@ -1235,11 +1188,11 @@ export function BuildYourOwn({
               type="button"
               onClick={addOwnPlace}
               disabled={!ownName.trim()}
-              className="w-full bg-signal text-ink py-2 text-xs font-jost font-medium tracking-[0.06em] hover:bg-ink hover:text-signal transition-colors disabled:opacity-40"
+              className="w-full bg-signal text-ink py-2 text-xs font-jost font-medium hover:bg-ink hover:text-signal transition-colors disabled:opacity-40"
             >
               + Add to Day {Math.min(ownDay, dayCount - 1) + 1}
             </button>
-            <p className="text-[10px] font-jost font-light text-muted-foreground leading-relaxed">
+            <p className="text-xs font-jost font-light text-muted-foreground leading-relaxed">
               Anywhere you run trips — it doesn't have to be a place we already list.
             </p>
           </div>
@@ -1250,13 +1203,13 @@ export function BuildYourOwn({
             <button
               key={v}
               onClick={() => setVibe(v)}
-              className={`kj-label text-[11px] tracking-[0.1em] px-2.5 py-1.5 border-2 transition-colors ${
-                vibe === v
-                  ? "border-signal bg-signal text-ink"
-                  : "border-line-strong text-paper hover:border-signal"
-              }`}
+              className={`kj-label text-xs px-2.5 py-1.5 border-2 transition-colors ${
+ vibe === v
+ ? "border-signal bg-signal text-ink"
+ : "border-line-strong text-paper hover:border-signal"
+ }`}
             >
-              {VIBE_EMOJI[v]} {v}
+              {v}
             </button>
           ))}
         </div>
@@ -1270,7 +1223,7 @@ export function BuildYourOwn({
                 disabled={thinking}
                 className="w-full kj-btn-outline py-2.5 disabled:opacity-50"
               >
-                {thinking ? "Thinking…" : totalStops === 0 ? "✨ What should we do?" : "✨ What else goes with this?"}
+                {thinking ? "Thinking…" : totalStops === 0 ? "What should we do?" : "What else goes with this?"}
               </button>
             </Premium>
 
@@ -1282,10 +1235,9 @@ export function BuildYourOwn({
                   return (
                     <li key={v.id} className="bg-secondary/40 p-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-base shrink-0 leading-none">{v.emoji}</span>
                         <div className="flex-1 min-w-0">
                           <div className="text-xs font-jost font-medium truncate">{v.name}</div>
-                          <div className="text-[10px] font-jost font-light text-muted-foreground truncate">
+                          <div className="text-xs font-jost font-light text-muted-foreground truncate">
                             {v.reason || `${v.vibe} · ${v.feeNote}`}
                           </div>
                         </div>
@@ -1294,11 +1246,11 @@ export function BuildYourOwn({
                             type="button"
                             onClick={() => isPending ? setPendingAdd(null) : openSpendPicker(rowKey, v, "ideas")}
                             aria-expanded={isPending}
-                            className={`text-[10px] font-jost border px-1.5 py-1 shrink-0 transition-colors ${
-                              isPending ? "border-signal bg-signal/10 text-signal font-medium" : "border-border hover:border-signal"
-                            }`}
+                            className={`text-xs font-jost border px-1.5 py-1 shrink-0 transition-colors ${
+ isPending ? "border-signal bg-signal/10 text-signal font-medium" : "border-border hover:border-signal"
+ }`}
                           >
-                            {isPending ? "✕ Close" : "+ Add"}
+                            {isPending ? "Close" : "+ Add"}
                           </button>
                         ) : (
                           <select
@@ -1310,7 +1262,7 @@ export function BuildYourOwn({
                               }
                             }}
                             aria-label={`Add ${v.name} to a day`}
-                            className="text-[10px] font-jost border border-border bg-background px-1.5 py-1 shrink-0 cursor-pointer hover:border-signal focus:outline-none focus:ring-1 focus:ring-primary/30"
+                            className="text-xs font-jost border border-border bg-background px-1.5 py-1 shrink-0 cursor-pointer hover:border-signal focus:outline-none focus:ring-1 focus:ring-primary/30"
                           >
                             <option value="">+ Add</option>
                             {days.map(d => <option key={d} value={d}>Day {d + 1}</option>)}
@@ -1353,7 +1305,7 @@ export function BuildYourOwn({
                         onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
                       />
                     ) : (
-                      <span className="w-12 h-12 grid place-items-center text-xl bg-[#1A1A1A] shrink-0 leading-none">{v.emoji}</span>
+                      <span className="w-12 h-12 grid place-items-center rounded-xl text-lg font-display bg-[#1A1A1A] text-signal shrink-0 leading-none">{v.name.trim()[0]}</span>
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="text-[15px] font-bold truncate">{v.name}</div>
@@ -1368,7 +1320,7 @@ export function BuildYourOwn({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={e => e.stopPropagation()}
-                              className="text-[10px] font-jost font-medium text-signal hover:underline shrink-0"
+                              className="text-xs font-jost font-medium text-signal hover:underline shrink-0"
                             >
                               <MapPin className="w-3 h-3 inline -mt-0.5 mr-0.5" /> Maps
                             </a>
@@ -1377,9 +1329,9 @@ export function BuildYourOwn({
                             <a
                               href={`tel:${v.phone.replace(/[^\d+]/g, "")}`}
                               onClick={e => e.stopPropagation()}
-                              className="text-[10px] font-jost font-light text-muted-foreground hover:text-foreground truncate"
+                              className="text-xs font-jost font-light text-muted-foreground hover:text-foreground truncate"
                             >
-                              📞 {v.phone}
+                              {v.phone}
                             </a>
                           )}
                         </div>
@@ -1391,10 +1343,10 @@ export function BuildYourOwn({
                         onClick={() => isPending ? setPendingAdd(null) : openSpendPicker(rowKey, v, "matches")}
                         aria-expanded={isPending}
                         className={`kj-label text-xs border-2 border-signal px-3 py-2 shrink-0 transition-colors ${
-                          isPending ? "bg-signal text-ink" : "text-signal hover:bg-signal/10"
-                        }`}
+ isPending ? "bg-signal text-ink" : "text-signal hover:bg-signal/10"
+ }`}
                       >
-                        {isPending ? "✕ Close" : "+ Add"}
+                        {isPending ? "Close" : "+ Add"}
                       </button>
                     ) : (
                       <select
@@ -1819,8 +1771,8 @@ export default function Explore() {
                   onClick={() => setTab(id)}
                   aria-selected={tab === id}
                   className={`whitespace-nowrap rounded-full px-4 py-2 text-[15px] font-semibold transition-colors ${
-                    tab === id ? "bg-ink text-white" : "bg-secondary text-foreground hover:bg-secondary/70"
-                  }`}
+ tab === id ? "bg-ink text-white" : "bg-secondary text-foreground hover:bg-secondary/70"
+ }`}
                 >
                   {label}
                 </button>
@@ -1902,7 +1854,7 @@ export default function Explore() {
           )}
 
           {tab === "ours" && loading && (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-5">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="border border-border animate-pulse">
                   <div className="h-40 bg-secondary" />
@@ -1916,7 +1868,7 @@ export default function Explore() {
           )}
 
           {tab === "ours" && !loading && (shown.length > 0 || shownAgencyTrips.length > 0) && (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-5">
               {shown.map((exp) => (
                 <ExperienceCard
                   key={exp.id}
@@ -1936,8 +1888,7 @@ export default function Explore() {
 
           {/* Nothing for this city yet, or nothing under the chosen vibe */}
           {tab === "ours" && !loading && shown.length === 0 && shownAgencyTrips.length === 0 && (
-            <div className="border border-border p-10 text-center">
-              <div className="text-4xl mb-4">🗺️</div>
+            <div className="rounded-3xl bg-card p-10 text-center">
               <h2 className="font-marcellus text-2xl text-foreground mb-3">
                 {experiences.length === 0
                   ? `Curated trips for ${city} coming soon`
@@ -2001,7 +1952,7 @@ export default function Explore() {
               <ArrowLeft className="w-4 h-4" /> Back
             </button>
             <div className="flex flex-col gap-3 mt-10 md:mt-20">
-              <span className="self-start kj-label text-[10px] rounded-full bg-signal text-ink px-2.5 py-1">
+              <span className="self-start kj-label text-xs rounded-full bg-signal text-ink px-2.5 py-1">
                 {CAT_LABEL[selected.category]}
               </span>
               <h1 className="text-[clamp(2.5rem,7vw,4.5rem)] leading-[1] text-white max-w-[14ch]">{selected.name}</h1>
@@ -2111,7 +2062,7 @@ export default function Explore() {
                           className="flex gap-5 py-3 border-b border-border last:border-0"
                         >
                           <div className="w-14 shrink-0 pt-0.5">
-                            <span className="text-[11px] font-jost font-light text-muted-foreground tabular-nums">
+                            <span className="text-xs font-jost font-light text-muted-foreground tabular-nums">
                               {slot.time}
                             </span>
                           </div>
@@ -2157,7 +2108,7 @@ export default function Explore() {
                     format={(v) => (v === 1 ? "1 day" : `${v} days`)}
                   />
                   {selected.maxDays === 1 && (
-                    <p className="text-[11px] font-jost font-light text-muted-foreground mt-2 leading-relaxed">
+                    <p className="text-xs font-jost font-light text-muted-foreground mt-2 leading-relaxed">
                       1-day experience. Book back-to-back for a repeat with the same squad.
                     </p>
                   )}
@@ -2228,10 +2179,10 @@ export default function Explore() {
                 )}
 
                 {saveErr && (
-                  <p className="text-[11px] font-jost font-light text-red-500 text-center">{saveErr}</p>
+                  <p className="text-xs font-jost font-light text-red-500 text-center">{saveErr}</p>
                 )}
 
-                <p className="text-[10px] font-jost font-light text-muted-foreground text-center leading-relaxed">
+                <p className="text-xs font-jost font-light text-muted-foreground text-center leading-relaxed">
                   No payment collected here — you share the plan first, squad confirms, then payment comes next.
                 </p>
               </div>
@@ -2244,7 +2195,7 @@ export default function Explore() {
 
   // ── Step: Share ───────────────────────────────────────────────────────────
   if (step === "share" && selected) {
-    const includedLines = selected.included.map((i) => `✅ ${i}`).join("\n");
+    const includedLines = selected.included.map((i) => `${i}`).join("\n");
     // The whole point of sharing. Without it the message said "drop your name
     // below" with nothing to tap — no way to join, and no way to pay.
     const planUrl = shareId ? `${window.location.origin}/plan/${shareId}` : null;
@@ -2252,16 +2203,16 @@ export default function Explore() {
     const waText = encodeURIComponent(
       `Hey squad! 🎉\n\nWe're doing this:\n\n` +
       `*${selected.name}*\n` +
-      `📍 ${selected.location}\n` +
-      `📅 ${days} ${days === 1 ? "day" : "days"}\n` +
-      `👥 ${squadSize} people\n` +
-      `💰 ${formatNGN(perPersonTotal)} per person\n` +
-      `💰 ${formatNGN(totalCost)} total for the squad\n\n` +
+      `${selected.location}\n` +
+      `${days} ${days === 1 ? "day" : "days"}\n` +
+      `${squadSize} people\n` +
+      `${formatNGN(perPersonTotal)} per person\n` +
+      `${formatNGN(totalCost)} total for the squad\n\n` +
       `What's included:\n${includedLines}\n\n` +
       (planUrl
         ? `Say you're in and pay your share here 👇\n${planUrl}\n\n`
         : `Drop your name below if you're in 👇\n\n`) +
-      `— Planned with Karije 🌍`
+      `— Planned with Karije`
     );
 
     const clipboardText =
@@ -2311,7 +2262,7 @@ export default function Explore() {
               {/* Details */}
               <div className="flex-1 min-w-0">
                 <h2 className="font-marcellus text-xl text-foreground">{selected.name}</h2>
-                <p className="text-[11px] font-jost font-light text-muted-foreground mt-0.5">
+                <p className="text-xs font-jost font-light text-muted-foreground mt-0.5">
                   {selected.location}
                 </p>
                 <div className="mt-4 grid grid-cols-2 gap-y-3 gap-x-4">
@@ -2322,7 +2273,7 @@ export default function Explore() {
                     { label: "Total",      value: formatNGN(totalCost), accent: true },
                   ].map(({ label, value, accent }) => (
                     <div key={label}>
-                      <div className="text-[10px] font-jost font-light text-muted-foreground uppercase tracking-wide mb-0.5">
+                      <div className="text-xs font-jost font-light text-muted-foreground mb-0.5">
                         {label}
                       </div>
                       <div className={`font-marcellus text-lg ${accent ? "text-foreground" : "text-foreground"}`}>
@@ -2345,9 +2296,9 @@ export default function Explore() {
               onClick={(e) => { if (sharePrep) e.preventDefault(); }}
               target="_blank"
               rel="noopener noreferrer"
-              className={`w-full flex items-center justify-center gap-3 bg-[#25D366] text-white py-4 font-jost font-medium text-sm tracking-[0.06em] transition-opacity ${
-                sharePrep ? "opacity-60 cursor-wait" : "hover:opacity-90"
-              }`}
+              className={`w-full flex items-center justify-center gap-3 bg-[#25D366] text-white py-4 font-jost font-medium text-sm transition-opacity ${
+ sharePrep ? "opacity-60 cursor-wait" : "hover:opacity-90"
+ }`}
             >
               <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="currentColor">
                 <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
@@ -2359,7 +2310,7 @@ export default function Explore() {
               onClick={() => {
                 navigator.clipboard?.writeText(clipboardText).catch(() => {});
               }}
-              className="w-full flex items-center justify-center gap-2 border border-border text-foreground py-3.5 font-jost font-light text-sm tracking-[0.06em] hover:border-primary hover:text-foreground/60 transition-colors"
+              className="w-full flex items-center justify-center gap-2 border border-border text-foreground py-3.5 font-jost font-light text-sm hover:border-primary hover:text-foreground/60 transition-colors"
             >
               Copy trip summary
             </button>
@@ -2367,7 +2318,7 @@ export default function Explore() {
             {savedId ? (
               <Link
                 to="/my-plans"
-                className="w-full flex items-center justify-center gap-2 border border-signal text-signal py-3.5 font-jost font-medium text-sm tracking-[0.06em] hover:bg-signal/10 transition-colors"
+                className="w-full flex items-center justify-center gap-2 border border-signal text-signal py-3.5 font-jost font-medium text-sm hover:bg-signal/10 transition-colors"
               >
                 <Check className="w-4 h-4" /> Saved — view in My Plans
               </Link>
@@ -2375,7 +2326,7 @@ export default function Explore() {
               <button
                 onClick={handleAddToPlan}
                 disabled={saving}
-                className="w-full border border-border text-foreground py-3.5 font-jost font-light text-sm tracking-[0.06em] hover:border-signal hover:text-signal transition-colors disabled:opacity-50"
+                className="w-full border border-border text-foreground py-3.5 font-jost font-light text-sm hover:border-signal hover:text-signal transition-colors disabled:opacity-50"
               >
                 {saving ? "Saving…" : "+ Save to my plans"}
               </button>
@@ -2383,14 +2334,14 @@ export default function Explore() {
               <button
                 onClick={signInToSave}
                 disabled={sharePrep}
-                className="w-full flex items-center justify-center border border-border text-foreground py-3.5 font-jost font-light text-sm tracking-[0.06em] hover:border-signal hover:text-signal transition-colors disabled:opacity-60"
+                className="w-full flex items-center justify-center border border-border text-foreground py-3.5 font-jost font-light text-sm hover:border-signal hover:text-signal transition-colors disabled:opacity-60"
               >
                 {sharePrep ? "Holding your trip…" : "Sign in to save this trip"}
               </button>
             )}
 
             {saveErr && (
-              <p className="text-[11px] font-jost font-light text-red-500 text-center">{saveErr}</p>
+              <p className="text-xs font-jost font-light text-red-500 text-center">{saveErr}</p>
             )}
           </div>
 
@@ -2421,7 +2372,6 @@ export default function Explore() {
                 },
               ].map((opt) => (
                 <div key={opt.title} className="border border-border p-4 flex gap-4">
-                  <span className="text-2xl shrink-0 leading-none">{opt.emoji}</span>
                   <div>
                     <div className="font-jost font-medium text-sm text-foreground mb-1">{opt.title}</div>
                     <p className="font-jost font-light text-[13px] text-muted-foreground leading-relaxed">
@@ -2431,7 +2381,7 @@ export default function Explore() {
                 </div>
               ))}
             </div>
-            <p className="text-[10px] font-jost font-light text-muted-foreground mt-4 leading-relaxed">
+            <p className="text-xs font-jost font-light text-muted-foreground mt-4 leading-relaxed">
               Payment links go live once you've confirmed your headcount with us — nothing is charged today.
             </p>
           </div>
@@ -2451,9 +2401,7 @@ export default function Explore() {
                 "Pick one of the three payment routes above and we take it from there",
               ].map((item, i) => (
                 <li key={i} className="flex gap-4 items-start">
-                  <span className="font-marcellus text-3xl text-border shrink-0 leading-none">
-                    0{i + 1}
-                  </span>
+                  <span className="w-2 h-2 mt-3 rounded-full bg-signal shrink-0" aria-hidden="true" />
                   <span className="font-jost font-light text-sm text-muted-foreground leading-relaxed mt-2">
                     {item}
                   </span>

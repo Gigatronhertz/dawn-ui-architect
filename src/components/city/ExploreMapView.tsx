@@ -223,10 +223,10 @@ function PinCard({ pin: p, on, onOpen }: { pin: MapPin; on: boolean; onOpen: () 
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-semibold leading-tight truncate">{p.title}</span>
-        <span className="block text-[11px] text-white/70 truncate mt-0.5">
+        <span className="block text-xs text-white/70 truncate mt-0.5">
           {p.kind === "plan" ? `${p.host ? p.host.split(" ")[0] : "Open plan"} · ${line}` : line}
         </span>
-        {p.kind === "plan" && <span className="block text-[11px] font-semibold text-signal truncate">{p.going ? `${p.going} going · ` : ""}{p.sub}</span>}
+        {p.kind === "plan" && <span className="block text-xs font-semibold text-signal truncate">{p.going ? `${p.going} going · ` : ""}{p.sub}</span>}
       </span>
     </button>
   );

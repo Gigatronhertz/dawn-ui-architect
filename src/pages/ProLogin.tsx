@@ -16,7 +16,7 @@ const ProMark = () => (
     </span>
     <span className="font-display text-xl font-semibold tracking-tight">
       Karije{" "}
-      <span className="ml-1 text-[10px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-foreground text-background align-middle">
+      <span className="ml-1 text-xs font-bold px-1.5 py-0.5 rounded bg-foreground text-background align-middle">
         Pro
       </span>
     </span>
@@ -159,12 +159,12 @@ export default function ProLogin() {
                 type="button"
                 onClick={() => { setMode(m); setSt("idle"); setErr(""); setSentTo(""); }}
                 className={`flex-1 text-[12px] font-medium py-1.5 rounded-[10px] transition-all ${
-                  mode === m
-                    ? "bg-card shadow-sm text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+ mode === m
+ ? "bg-card shadow-sm text-foreground"
+ : "text-muted-foreground hover:text-foreground"
+ }`}
               >
-                {m === "password" ? "🔑 Password" : "✉️ Email link"}
+                {m === "password" ? "Password" : "Email link"}
               </button>
             ))}
           </div>
@@ -173,7 +173,6 @@ export default function ProLogin() {
           {/* ── Sent state ──────────────────────────────────────────────────── */}
           {st === "sent" ? (
             <div className="rounded-2xl bg-primary/[0.08] ring-1 ring-primary/20 px-5 py-5 text-center space-y-2">
-              <div className="text-2xl">📬</div>
               <div className="font-semibold text-sm">Check your inbox</div>
               <p className="text-muted-foreground text-[13px] leading-relaxed">
                 {sentKind === "verify" ? "We emailed a verification link to" : "We emailed a sign-in link to"}{" "}
@@ -185,7 +184,7 @@ export default function ProLogin() {
               {preview && (
                 <a
                   href={preview}
-                  className="block text-[11px] text-foreground underline break-all pt-1"
+                  className="block text-xs text-foreground underline break-all pt-1"
                 >
                   Email is not configured on this server — verify directly →
                 </a>
@@ -225,7 +224,7 @@ export default function ProLogin() {
                 <button
                   type="button"
                   onClick={() => setShowPass((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-muted-foreground hover:text-foreground transition px-1"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground hover:text-foreground transition px-1"
                 >
                   {showPass ? "Hide" : "Show"}
                 </button>
@@ -281,7 +280,7 @@ export default function ProLogin() {
                 <button
                   type="button"
                   onClick={() => setShowPass((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-muted-foreground hover:text-foreground transition px-1"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground hover:text-foreground transition px-1"
                 >
                   {showPass ? "Hide" : "Show"}
                 </button>

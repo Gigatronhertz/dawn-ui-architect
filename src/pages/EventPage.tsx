@@ -81,14 +81,14 @@ export default function EventPage() {
           </Link>
           <div className="flex flex-col gap-3 mt-12 md:mt-24">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="kj-label text-[10px] rounded-full bg-signal text-ink px-2.5 py-1">Event</span>
-              {free && <span className="kj-label text-[10px] rounded-full bg-white text-ink px-2.5 py-1">Free entry</span>}
+              <span className="kj-label text-xs rounded-full bg-signal text-ink px-2.5 py-1">Event</span>
+              {free && <span className="kj-label text-xs rounded-full bg-white text-ink px-2.5 py-1">Free entry</span>}
               {event.eventDate && /^\d{4}-\d{2}-\d{2}/.test(event.eventDate) && new Date(`${event.eventDate.slice(0, 10)}T23:59:59+01:00`).getTime() < Date.now() && (
-                <span className="kj-label text-[10px] rounded-full bg-ink text-white ring-1 ring-white/40 px-2.5 py-1">This event has passed</span>
+                <span className="kj-label text-xs rounded-full bg-ink text-white ring-1 ring-white/40 px-2.5 py-1">This event has passed</span>
               )}
             </div>
-            <p className="kj-eyebrow">{formatEventDate(event.eventDate)}</p>
             <h1 className="text-[clamp(2.4rem,6.5vw,4.25rem)] leading-[1] text-white">{event.name}</h1>
+            <p className="text-xl font-bold text-signal">{formatEventDate(event.eventDate)}</p>
             {event.tagline && <p className="text-lg text-white/85">{event.tagline}</p>}
           </div>
           <div className="flex flex-wrap gap-2 pt-1">

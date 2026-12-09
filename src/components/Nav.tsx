@@ -200,8 +200,8 @@ export const Nav = () => {
       <div
         // Closed, it is hidden for real: not just see-through, so it covers nothing and its links can't be tabbed to.
         className={`kj-dark fixed inset-0 z-40 lg:hidden flex flex-col bg-ink pt-[77px] transition-[opacity,visibility] duration-300 ${
-          open ? "opacity-100 visible pointer-events-auto" : "opacity-0 invisible pointer-events-none"
-        }`}
+ open ? "opacity-100 visible pointer-events-auto" : "opacity-0 invisible pointer-events-none"
+ }`}
         aria-hidden={!open}
       >
         <nav className="flex-1 overflow-y-auto px-5 pt-4">
@@ -249,7 +249,7 @@ export const Nav = () => {
           <Link to="/start" onClick={close} className="kj-btn w-full text-lg py-4">
             Plan a trip →
           </Link>
-          <p className="text-center kj-eyebrow text-[11px] mt-5">
+          <p className="text-center kj-eyebrow text-xs mt-5">
             We connect · We travel · We make memories
           </p>
         </div>

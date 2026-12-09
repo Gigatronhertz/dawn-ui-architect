@@ -91,7 +91,7 @@ const Chip = ({ children, tone = "default" }: { children: React.ReactNode; tone?
     brand:   "bg-primary",
   };
   return (
-    <span className={`inline-flex items-center gap-1.5 border border-line-strong px-2 py-0.5 text-[10px] font-semibold ${tones[tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 border border-line-strong px-2 py-0.5 text-xs font-semibold ${tones[tone]}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${dots[tone]}`} />
       {children}
     </span>
@@ -115,9 +115,9 @@ const KPI = ({ icon, label, value, sub, accent, solid, to }: { icon: React.React
         {icon}
       </div>
       <div className="min-w-0">
-        <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+        <div className="text-xs font-medium text-muted-foreground">{label}</div>
         <div className="font-display text-2xl font-semibold mt-0.5 tabular-nums truncate">{value}</div>
-        {sub && <div className="text-[11px] text-muted-foreground mt-0.5 truncate">{sub}</div>}
+        {sub && <div className="text-xs text-muted-foreground mt-0.5 truncate">{sub}</div>}
       </div>
     </>
   );
@@ -154,10 +154,10 @@ const CompleteToggle = ({ done, busy, onClick }: { done: boolean; busy: boolean;
     title={done ? "Move back to Trips" : "Mark as completed"}
     aria-label={done ? "Move back to Trips" : "Mark as completed"}
     className={`w-6 h-6 rounded-full grid place-items-center transition-colors shrink-0 disabled:opacity-40 ${
-      done
-        ? "bg-emerald-500 text-white hover:bg-emerald-600"
-        : "ring-1 ring-inset ring-border text-transparent hover:ring-primary hover:text-primary/60"
-    }`}
+ done
+ ? "bg-emerald-500 text-white hover:bg-emerald-600"
+ : "ring-1 ring-inset ring-border text-transparent hover:ring-primary hover:text-primary/60"
+ }`}
   >
     {busy ? (
       <span className="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
@@ -200,8 +200,8 @@ const TripRowItem = ({ trip, variant, pending, onToggleComplete }: {
   return (
     <div
       className={`grid ${ROW_GRID} gap-3 items-center py-3.5 border-t border-border hover:bg-secondary/40 transition-colors ${
-        variant === "completed" ? "opacity-80 hover:opacity-100" : ""
-      }`}
+ variant === "completed" ? "opacity-80 hover:opacity-100" : ""
+ }`}
     >
       <div className="pl-5">
         <CompleteToggle
@@ -213,14 +213,14 @@ const TripRowItem = ({ trip, variant, pending, onToggleComplete }: {
       <Link to={`/pro/trips/${trip.id}`} className="contents group">
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className="w-8 h-8 rounded-lg grid place-items-center text-[11px] font-display font-bold text-white shrink-0"
+            className="w-8 h-8 rounded-lg grid place-items-center text-xs font-display font-bold text-white shrink-0"
             style={{ backgroundColor: accent }}
           >
             {name.slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0">
             <div className="text-xs font-semibold truncate">{name}</div>
-            <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
+            <div className="text-xs text-muted-foreground mt-0.5 truncate">
               {trip.origin ? `${trip.origin} → ` : ""}{trip.destination}
               {trip.days ? ` · ${trip.days}d` : ""}
               {trip.total_collected > 0 ? ` · ${fmtNGN(trip.total_collected)}` : ""}
@@ -234,7 +234,7 @@ const TripRowItem = ({ trip, variant, pending, onToggleComplete }: {
           {joined > 0 ? (
             <>
               <span className="text-foreground font-medium">{joined}</span> joined
-              {pendingCount > 0 && <span className="block text-[10px]">{pendingCount} unpaid</span>}
+              {pendingCount > 0 && <span className="block text-xs">{pendingCount} unpaid</span>}
             </>
           ) : trip.squad_size ? (
             `${trip.squad_size} seats`
@@ -246,16 +246,16 @@ const TripRowItem = ({ trip, variant, pending, onToggleComplete }: {
               <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
                 <div className="h-full bg-gradient-primary transition-all" style={{ width: `${pct}%` }} />
               </div>
-              <span className="tabular-nums text-[10px] text-muted-foreground shrink-0">{trip.paid_count}/{denom || "—"}</span>
+              <span className="tabular-nums text-xs text-muted-foreground shrink-0">{trip.paid_count}/{denom || "—"}</span>
             </div>
           ) : (
             <span className="text-muted-foreground text-xs">—</span>
           )}
         </div>
-        <div className={`text-[11px] ${variant !== "completed" && statusInfo.tone === "warn" ? "text-yellow-700 dark:text-yellow-400" : "text-muted-foreground"}`}>
+        <div className={`text-xs ${variant !== "completed" && statusInfo.tone === "warn" ? "text-yellow-700 dark:text-yellow-400" : "text-muted-foreground"}`}>
           {actionText}
         </div>
-        <div className="pr-5 text-right text-[10px] font-medium text-muted-foreground group-hover:text-foreground transition-colors whitespace-nowrap">
+        <div className="pr-5 text-right text-xs font-medium text-muted-foreground group-hover:text-foreground transition-colors whitespace-nowrap">
           Manage →
         </div>
       </Link>
@@ -308,7 +308,7 @@ const MoneyTab = () => {
           { label: "Held — not out yet", value: totals.outstanding, accent: totals.outstanding > 0 },
         ].map(s => (
           <div key={s.label} className="rounded-2xl border border-line bg-card p-5">
-            <div className="text-[11px] font-medium text-muted-foreground">{s.label}</div>
+            <div className="text-xs font-medium text-muted-foreground">{s.label}</div>
             <div className={`font-display text-xl font-semibold mt-0.5 tabular-nums ${s.accent ? "text-amber-600 dark:text-amber-400" : ""}`}>{fmtNGN(s.value)}</div>
           </div>
         ))}
@@ -336,11 +336,11 @@ const MoneyTab = () => {
                   <div className="flex items-center gap-2">
                     <span className="font-medium truncate">{t.name}</span>
                     {t.outstanding > 0 && (
-                      <span className={`shrink-0 text-[10px] font-medium px-2 py-0.5 border ${
-                        t.readyToDisburse
-                          ? "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300"
-                          : "bg-secondary text-muted-foreground border-border"
-                      }`}>
+                      <span className={`shrink-0 text-xs font-medium px-2 py-0.5 border ${
+ t.readyToDisburse
+ ? "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300"
+ : "bg-secondary text-muted-foreground border-border"
+ }`}>
                         {t.readyToDisburse ? "Ready — awaiting payout" : `Collecting — ${t.paidCount}/${t.squadSize || "?"} paid`}
                       </span>
                     )}
@@ -353,7 +353,7 @@ const MoneyTab = () => {
                   <div className={`font-semibold tabular-nums text-sm ${t.outstanding > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>
                     {fmtNGN(t.outstanding > 0 ? t.outstanding : t.paidOut)}
                   </div>
-                  <div className="text-[10px] text-muted-foreground">{t.outstanding > 0 ? "still held" : "paid to you"}</div>
+                  <div className="text-xs text-muted-foreground">{t.outstanding > 0 ? "still held" : "paid to you"}</div>
                 </div>
                 <span className="text-muted-foreground text-xs">{open === t.tripId ? "▲" : "▼"}</span>
               </button>
@@ -394,17 +394,17 @@ const MoneyTripDetail = ({ tripId }: { tripId: string }) => {
         ))}
       </div>
       {data.payoutAccount ? (
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           Pays out to: <span className="font-medium text-foreground">{data.payoutAccount.accountName}</span> · {data.payoutAccount.accountNo}
         </div>
       ) : (
-        <div className="text-[11px] text-amber-600 dark:text-amber-400">
+        <div className="text-xs text-amber-600 dark:text-amber-400">
           No payout account on file for this trip — add one under Settings before it's ready to release.
         </div>
       )}
       {data.payouts.length > 0 && (
         <div>
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">Payout history</div>
+          <div className="text-xs text-muted-foreground mb-1.5">Payout history</div>
           <ul className="space-y-1">
             {data.payouts.map(p => (
               <li key={p.id} className="flex items-center gap-3 text-xs bg-card border border-border rounded-lg px-3 py-2">
@@ -602,7 +602,7 @@ const ProDashboard = () => {
           )}
           <Link
             to="/pro/trips/new"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm bg-signal text-ink px-3 sm:px-4 py-2  hover:-translate-y-0.5  transition-transform font-bold"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm bg-signal text-ink px-3 sm:px-4 py-2 hover:-translate-y-0.5 transition-transform font-bold"
           >
             <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
             <span className="hidden sm:inline">New trip</span>
@@ -660,7 +660,7 @@ const ProDashboard = () => {
           {/* Insights — real numbers derived from the trips above, not
               estimates: link opens, and the two steps between "someone
               looked" and "someone paid". */}
-          <div className="text-[11px] font-medium text-muted-foreground mb-2 mt-6">Insights</div>
+          <div className="text-xs font-medium text-muted-foreground mb-2 mt-6">Insights</div>
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
             <KPI
               icon={<Eye className="w-5 h-5" />}
@@ -696,7 +696,7 @@ const ProDashboard = () => {
           <div className="rounded-3xl border border-line bg-card overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
               <h2 className="font-display font-semibold text-sm">Recent trips</h2>
-              <Link to="/pro/dashboard?tab=trips" className="text-[11px] text-muted-foreground hover:text-foreground transition-colors">
+              <Link to="/pro/dashboard?tab=trips" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
                 View all →
               </Link>
             </div>
@@ -705,7 +705,7 @@ const ProDashboard = () => {
                 <p className="text-sm text-muted-foreground mb-4">Nothing built yet.</p>
                 <Link
                   to="/pro/trips/new"
-                  className="inline-flex items-center gap-2 bg-signal text-ink px-4 py-2 text-xs font-bold  hover:-translate-y-0.5  transition-transform"
+                  className="inline-flex items-center gap-2 bg-signal text-ink px-4 py-2 text-xs font-bold hover:-translate-y-0.5 transition-transform"
                 >
                   Build your first trip →
                 </Link>
@@ -721,7 +721,7 @@ const ProDashboard = () => {
                     className="flex items-center gap-3 px-5 py-3 border-t border-border last:border-b-0 hover:bg-secondary/40 transition-colors"
                   >
                     <div
-                      className="w-7 h-7 rounded-lg grid place-items-center text-[10px] font-display font-bold text-white shrink-0"
+                      className="w-7 h-7 rounded-lg grid place-items-center text-xs font-display font-bold text-white shrink-0"
                       style={{ backgroundColor: rowAccent(t.id) }}
                     >
                       {name.slice(0, 1).toUpperCase()}
@@ -730,12 +730,12 @@ const ProDashboard = () => {
                       <div className="text-xs font-semibold truncate">{name}</div>
                     </div>
                     {t.completed_at ? (
-                      <span className="text-[10px] text-muted-foreground shrink-0">Completed {timeAgo(t.completed_at)}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">Completed {timeAgo(t.completed_at)}</span>
                     ) : (
                       <Chip tone={statusInfo.tone}>{statusInfo.label}</Chip>
                     )}
                     {t.total_collected > 0 && (
-                      <span className="text-[11px] tabular-nums text-muted-foreground shrink-0 w-24 text-right">{fmtNGN(t.total_collected)}</span>
+                      <span className="text-xs tabular-nums text-muted-foreground shrink-0 w-24 text-right">{fmtNGN(t.total_collected)}</span>
                     )}
                   </Link>
                 );
@@ -756,8 +756,8 @@ const ProDashboard = () => {
                 <button
                   onClick={() => setStatusFilter("all")}
                   className={`shrink-0 text-xs px-3 py-1.5 transition-colors ${
-                    statusFilter === "all" ? "bg-foreground text-background font-medium" : "bg-secondary/60 text-muted-foreground hover:text-foreground"
-                  }`}
+ statusFilter === "all" ? "bg-foreground text-background font-medium" : "bg-secondary/60 text-muted-foreground hover:text-foreground"
+ }`}
                 >
                   All <span className="tabular-nums opacity-70">{openTrips.length}</span>
                 </button>
@@ -769,8 +769,8 @@ const ProDashboard = () => {
                       key={s}
                       onClick={() => setStatusFilter(s)}
                       className={`shrink-0 text-xs px-3 py-1.5 transition-colors ${
-                        statusFilter === s ? "bg-foreground text-background font-medium" : "bg-secondary/60 text-muted-foreground hover:text-foreground"
-                      }`}
+ statusFilter === s ? "bg-foreground text-background font-medium" : "bg-secondary/60 text-muted-foreground hover:text-foreground"
+ }`}
                     >
                       {info.label} <span className="tabular-nums opacity-70">{n}</span>
                     </button>
@@ -803,7 +803,7 @@ const ProDashboard = () => {
                 </p>
                 <Link
                   to="/pro/trips/new"
-                  className="inline-flex items-center gap-2 bg-signal text-ink px-5 py-2.5 text-sm font-bold  hover:-translate-y-0.5  transition-transform"
+                  className="inline-flex items-center gap-2 bg-signal text-ink px-5 py-2.5 text-sm font-bold hover:-translate-y-0.5 transition-transform"
                 >
                   Build your first trip →
                 </Link>
@@ -818,7 +818,7 @@ const ProDashboard = () => {
               // column into unreadable overlapping text.
               <div className="overflow-x-auto">
                 <div className="min-w-[760px]">
-                  <div className={`grid ${ROW_GRID} gap-3 px-5 py-3 text-[10px] uppercase tracking-wider text-muted-foreground bg-secondary/40`}>
+                  <div className={`grid ${ROW_GRID} gap-3 px-5 py-3 text-xs text-muted-foreground bg-secondary/40`}>
                     <div />
                     <div>Trip</div>
                     <div>Status</div>
@@ -840,7 +840,7 @@ const ProDashboard = () => {
               </div>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-4 text-center">
+          <p className="text-xs text-muted-foreground mt-4 text-center">
             Karije Pro — ₦10,000/month, unlimited trips.
           </p>
         </>
@@ -862,7 +862,7 @@ const ProDashboard = () => {
           ) : (
             <div className="overflow-x-auto">
               <div className="min-w-[760px]">
-                <div className={`grid ${ROW_GRID} gap-3 px-5 py-3 text-[10px] uppercase tracking-wider text-muted-foreground bg-secondary/40`}>
+                <div className={`grid ${ROW_GRID} gap-3 px-5 py-3 text-xs text-muted-foreground bg-secondary/40`}>
                   <div />
                   <div>Trip</div>
                   <div>Status</div>
@@ -920,7 +920,7 @@ const ProDashboard = () => {
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-semibold truncate">{t.name}</div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                    <div className="text-xs text-muted-foreground mt-0.5">
                       {t.city ? `${t.city} · ` : ""}
                       {t.dayCount} day{t.dayCount === 1 ? "" : "s"}
                       {" · "}{fmtNGN(t.perPerson)}/person
@@ -933,14 +933,14 @@ const ProDashboard = () => {
                       starts here rather than three clicks into the builder. */}
                   <Link
                     to={`/pro/trips/new?template=${t.id}`}
-                    className="text-[11px] bg-signal text-ink px-3 py-1.5 font-bold  hover:-translate-y-0.5  transition-transform"
+                    className="text-xs bg-signal text-ink px-3 py-1.5 font-bold hover:-translate-y-0.5 transition-transform"
                   >
                     Start a trip from this →
                   </Link>
                   <button
                     onClick={() => removeTemplate(t)}
                     aria-label={`Delete the ${t.name} template`}
-                    className="text-[11px] text-muted-foreground hover:text-destructive px-2 py-1.5 transition-colors"
+                    className="text-xs text-muted-foreground hover:text-destructive px-2 py-1.5 transition-colors"
                   >
                     Delete
                   </button>

@@ -51,10 +51,10 @@ export const WaitlistForm = ({
           placeholder="Your WhatsApp number"
           disabled={status === "loading"}
           className={`flex-1 rounded-lg px-5 py-3.5 text-sm focus:outline-none transition-all ${
-            dark
-              ? "bg-white/10 ring-1 ring-white/20 placeholder:text-white/50 text-white focus:ring-2 focus:ring-white/40"
-              : "bg-secondary/60 ring-hairline placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/40"
-          }`}
+ dark
+ ? "bg-white/10 ring-1 ring-white/20 placeholder:text-white/50 text-white focus:ring-2 focus:ring-white/40"
+ : "bg-secondary/60 ring-hairline placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/40"
+ }`}
         />
         <button
           type="submit"

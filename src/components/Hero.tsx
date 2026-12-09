@@ -67,10 +67,10 @@ export const Hero = () => {
               key={c.value}
               to={c.value === "all" ? "/start/explore" : `/start/explore?category=${c.value}`}
               className={`shrink-0 w-[84px] md:w-[104px] h-[72px] md:h-[80px] rounded-[1.4rem] border flex flex-col items-center justify-center gap-1.5 text-[12px] md:text-[13px] font-medium transition-colors ${
-                c.value === "all"
-                  ? "border-signal text-white"
-                  : "border-white/30 text-white/90 hover:border-signal"
-              }`}
+ c.value === "all"
+ ? "border-signal text-white"
+ : "border-white/30 text-white/90 hover:border-signal"
+ }`}
             >
               <BrandIcon d={CATEGORY_ICON_PATHS[c.value]} className="w-5 h-5 md:w-6 md:h-6 text-signal" strokeWidth={2} />
               {c.value === "all" ? "All" : c.label}

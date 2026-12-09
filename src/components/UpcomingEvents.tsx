@@ -72,9 +72,9 @@ export const UpcomingEvents = () => {
                   <div className="absolute top-3 left-3 rounded-xl bg-signal text-ink w-14 py-1.5 flex flex-col items-center leading-none">
                     {d ? (
                       <>
-                        <span className="text-[10px] font-bold tracking-[0.14em]">{d.dow}</span>
+                        <span className="text-xs font-bold ">{d.dow}</span>
                         <span className="font-display text-[28px] leading-[1.05]">{d.day}</span>
-                        <span className="text-[10px] font-bold tracking-[0.14em]">{d.mon}</span>
+                        <span className="text-xs font-bold ">{d.mon}</span>
                       </>
                     ) : (
                       <span className="font-display text-lg py-2">TBA</span>

@@ -159,8 +159,8 @@ export default function MyPlans() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 mb-1 flex-wrap">
-                            <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 ${s.color}`}>{s.label}</span>
-                            <span className="text-[11px] text-muted-foreground">{date}</span>
+                            <span className={`text-xs font-semibold px-2 py-0.5 ${s.color}`}>{s.label}</span>
+                            <span className="text-xs text-muted-foreground">{date}</span>
                           </div>
                           <div className="font-marcellus truncate">{p.origin || "—"} → {p.destination || "—"}</div>
                           <div className="text-xs text-muted-foreground mt-0.5">
@@ -170,7 +170,7 @@ export default function MyPlans() {
                         {perPerson && (
                           <div className="text-right shrink-0">
                             <div className="font-marcellus text-foreground">{fmtNGN(perPerson)}</div>
-                            <div className="text-[10px] text-muted-foreground">/person</div>
+                            <div className="text-xs text-muted-foreground">/person</div>
                           </div>
                         )}
                       </div>
@@ -327,7 +327,7 @@ function TripPlace({ t }: { t: MyTrip }) {
             {t.date ? fmtDay(t.date) : "Date to be confirmed"}{t.days ? ` · ${t.days} day${t.days === 1 ? "" : "s"}` : ""}
           </div>
         </div>
-        <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 shrink-0 ${badge.cls}`}>{t.past && t.status !== "paid" ? "Ended" : badge.label}</span>
+        <span className={`text-xs font-semibold px-2 py-0.5 shrink-0 ${badge.cls}`}>{t.past && t.status !== "paid" ? "Ended" : badge.label}</span>
       </div>
       {t.price > 0 && t.status !== "joined" && (
         <div>
@@ -512,30 +512,30 @@ function SquadPanel({ tripId, count }: { tripId: string; count: number }) {
                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${m.paid ? "bg-google-green" : "bg-muted-foreground/40"}`} />
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{m.name || "Someone"}</div>
-                  {m.email && <div className="text-[10px] text-muted-foreground truncate">{m.email}</div>}
+                  {m.email && <div className="text-xs text-muted-foreground truncate">{m.email}</div>}
                 </div>
                 {m.paid ? (
-                  <span className="text-[10px] font-semibold text-google-green shrink-0">Paid</span>
+                  <span className="text-xs font-semibold text-google-green shrink-0">Paid</span>
                 ) : (
                   <>
                     {m.remindersSent > 0 ? (
-                      <span className="text-[10px] text-muted-foreground shrink-0 hidden sm:inline">
+                      <span className="text-xs text-muted-foreground shrink-0 hidden sm:inline">
                         nudged {m.remindersSent}×
                       </span>
                     ) : m.wantsReminders && (
-                      <span className="text-[10px] text-muted-foreground shrink-0 hidden sm:inline">wants a reminder</span>
+                      <span className="text-xs text-muted-foreground shrink-0 hidden sm:inline">wants a reminder</span>
                     )}
                     {wa ? (
                       <a
                         href={wa}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[10px] font-semibold text-foreground hover:underline shrink-0"
+                        className="text-xs font-semibold text-foreground hover:underline shrink-0"
                       >
                         Chase →
                       </a>
                     ) : (
-                      <span className="text-[10px] text-muted-foreground shrink-0">No number</span>
+                      <span className="text-xs text-muted-foreground shrink-0">No number</span>
                     )}
                   </>
                 )}
@@ -544,13 +544,13 @@ function SquadPanel({ tripId, count }: { tripId: string; count: number }) {
           })}
 
           {squad && unpaid.length > 0 && (
-            <p className="text-[10px] text-muted-foreground pt-1">
+            <p className="text-xs text-muted-foreground pt-1">
               {unpaid.length} still to pay. Automated reminders are coming — for now, tap Chase to
               message them yourself.
             </p>
           )}
           {squad && unpaid.length === 0 && (
-            <p className="text-[10px] text-google-green font-medium pt-1">Everyone has paid 🎉</p>
+            <p className="text-xs text-google-green font-medium pt-1">Everyone has paid</p>
           )}
         </div>
       )}
@@ -573,9 +573,9 @@ function PlanCardSquare({ p, s, date, perPerson }: {
         {image && <img src={image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
         <div className="absolute top-2.5 left-2.5 rounded-lg bg-signal text-ink w-11 py-1 flex flex-col items-center leading-none">
           <span className="font-display text-xl leading-[1.05]">{day}</span>
-          <span className="text-[9px] font-bold tracking-[0.12em] uppercase">{mon}</span>
+          <span className="text-xs font-bold ">{mon}</span>
         </div>
-        <span className={`absolute top-2.5 right-2.5 text-[10px] font-semibold rounded-full bg-white text-ink px-2 py-0.5 ${p.status === 'generating' ? 'animate-pulse' : ''}`}>
+        <span className={`absolute top-2.5 right-2.5 text-xs font-semibold rounded-full bg-white text-ink px-2 py-0.5 ${p.status === 'generating' ? 'animate-pulse' : ''}`}>
           {s.label}
         </span>
       </div>
@@ -597,7 +597,7 @@ function PlanCardSquare({ p, s, date, perPerson }: {
           )}
         </div>
 
-        <div className="text-[11px] md:text-xs text-muted-foreground">
+        <div className="text-xs md:text-xs text-muted-foreground">
           {p.days ? `${p.days} ${p.days === 1 ? "day" : "days"}` : "—"}{p.squadSize ? ` · ${p.squadSize} going` : ""}
         </div>
 
@@ -605,7 +605,7 @@ function PlanCardSquare({ p, s, date, perPerson }: {
           {perPerson ? (
             <div>
               <div className="font-semibold text-sm md:text-base tabular-nums leading-none">{fmtNGN(perPerson)}</div>
-              <div className="text-[10px] text-muted-foreground mt-0.5">/person</div>
+              <div className="text-xs text-muted-foreground mt-0.5">/person</div>
             </div>
           ) : <span />}
           {p.status !== 'generating' && p.status !== 'error' && (

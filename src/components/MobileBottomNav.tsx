@@ -63,11 +63,11 @@ export const MobileBottomNav = () => {
               key={to}
               to={to}
               className={`flex flex-col items-center gap-1 py-1.5 transition-colors ${
-                active ? "text-signal" : "text-muted-foreground hover:text-paper"
-              }`}
+ active ? "text-signal" : "text-muted-foreground hover:text-paper"
+ }`}
             >
               <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
-              <span className={`text-[11px] font-jost ${active ? "font-semibold" : "font-medium"}`}>{label}</span>
+              <span className={`text-xs font-jost ${active ? "font-semibold" : "font-medium"}`}>{label}</span>
               <span aria-hidden="true" className={`h-1 w-1 rounded-full ${active ? "bg-signal" : "bg-transparent"}`} />
             </Link>
           );

@@ -192,7 +192,7 @@ function PersonSheet({ status, onClose, needProfile, onBlocked }: { status: Wall
         <textarea value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={500} rows={2} className="w-full rounded-xl bg-secondary px-4 py-3 text-sm outline-none" />
         {err && <p className="text-sm text-destructive">{err}</p>}
         <button type="button" disabled={state === "sent" || msg.trim().length < 2} onClick={() => needProfile(send)} className="kj-btn w-full">
-          {state === "sent" ? "Request sent ✓" : "Send a message request"}
+          {state === "sent" ? "Request sent" : "Send a message request"}
         </button>
         <p className="text-xs text-muted-foreground">They'll see your first message and can accept, ignore or block. Meet in public, and never send money.</p>
       </div>
@@ -277,7 +277,7 @@ export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me
                 className="kj-note shrink-0 w-[72px]">
                 <span className={`relative w-16 h-16 rounded-full grid place-items-center font-display text-2xl ${a.joined ? "bg-signal text-ink" : "bg-ink text-white"}`}>
                   {(a.area || city)[0]}
-                  {a.recentMessages > 0 && <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-signal text-ink text-[11px] font-bold grid place-items-center ring-2 ring-background">{a.recentMessages}</span>}
+                  {a.recentMessages > 0 && <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-signal text-ink text-xs font-bold grid place-items-center ring-2 ring-background">{a.recentMessages}</span>}
                 </span>
                 <span className="text-xs truncate max-w-full">{a.area || `All of ${city}`}</span>
               </button>

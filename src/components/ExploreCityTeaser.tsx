@@ -57,10 +57,10 @@ export const ExploreCityTeaser = () => {
                 />
               )}
               <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-transparent" />
-              <span className="absolute top-4 left-4 kj-label text-[10px] rounded-md bg-signal text-ink px-2.5 py-1">
+              <span className="absolute top-4 left-4 kj-label text-xs rounded-md bg-signal text-ink px-2.5 py-1">
                 {t.maxDays > 1 ? `Up to ${t.maxDays} days` : "1 day"}
               </span>
-              <span className="absolute top-4 right-4 kj-label text-[10px] rounded-full bg-white/90 text-ink px-2.5 py-1">
+              <span className="absolute top-4 right-4 kj-label text-xs rounded-full bg-white/90 text-ink px-2.5 py-1">
                 {label(t.category)}
               </span>
               <div className="absolute inset-x-0 bottom-0 p-5 flex flex-col gap-2 text-white">

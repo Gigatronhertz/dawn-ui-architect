@@ -59,12 +59,12 @@ export function BuildMap({ city, venues, days, addedIds, onAdd }: {
       {pick && (
         <div className="absolute inset-x-3 bottom-3 z-10 mx-auto max-w-md rounded-2xl bg-card text-foreground ring-1 ring-white/10 p-4 space-y-3">
           <div className="flex items-start gap-3">
-            {pick.imageUrl ? <img src={pic(pick.imageUrl) || ""} alt="" className="w-14 h-14 rounded-xl object-cover" /> : <span className="text-3xl">{pick.emoji}</span>}
+            {pick.imageUrl ? <img src={pic(pick.imageUrl) || ""} alt="" className="w-14 h-14 rounded-xl object-cover" /> : <span className="w-14 h-14 rounded-xl bg-secondary grid place-items-center font-display text-2xl">{pick.name.trim()[0]}</span>}
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{pick.name}</div>
               <div className="text-sm text-muted-foreground">{pick.feeNote}{pick.vibe ? ` · ${pick.vibe}` : ""}</div>
               {pick.address && <div className="text-xs text-muted-foreground truncate">{pick.address}</div>}
-              {addedIds.has(pick.id) && <div className="text-xs text-signal font-semibold mt-0.5">✓ Already in your plan — add it to another day?</div>}
+              {addedIds.has(pick.id) && <div className="text-xs text-signal font-semibold mt-0.5">Already in your plan — add it to another day?</div>}
             </div>
             <button type="button" onClick={() => setPick(null)} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-full bg-secondary"><X className="w-4 h-4" /></button>
           </div>

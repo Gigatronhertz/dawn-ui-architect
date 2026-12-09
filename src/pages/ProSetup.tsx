@@ -238,13 +238,13 @@ const ProSetup = () => {
         <div className="mx-auto max-w-5xl px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <KarijeLogo size="sm" />
-            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-foreground text-background">Pro</span>
+            <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-foreground text-background">Pro</span>
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden sm:block text-xs text-muted-foreground truncate max-w-[200px]">{user.email}</span>
             <Link
               to="/pro/dashboard"
-              className="text-xs font-bold bg-signal text-ink px-3.5 py-1.5  hover:-translate-y-0.5  transition-transform"
+              className="text-xs font-bold bg-signal text-ink px-3.5 py-1.5 hover:-translate-y-0.5 transition-transform"
             >
               Dashboard →
             </Link>
@@ -332,11 +332,11 @@ const ProSetup = () => {
             <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="font-semibold text-sm">Verification</div>
-                <span className={`text-[10px] font-semibold uppercase tracking-wide px-2.5 py-1 ${
-                  verificationStatus === "verified" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
-                  : verificationStatus === "rejected" ? "bg-destructive/10 text-destructive"
-                  : "bg-signal/20 text-foreground"
-                }`}>
+                <span className={`text-xs font-semibold px-2.5 py-1 ${
+ verificationStatus === "verified" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+ : verificationStatus === "rejected" ? "bg-destructive/10 text-destructive"
+ : "bg-signal/20 text-foreground"
+ }`}>
                   {verificationStatus}
                 </span>
               </div>
@@ -372,7 +372,7 @@ const ProSetup = () => {
                 type="button"
                 onClick={saveVerificationInfo}
                 disabled={verifyBusy}
-                className="text-xs font-bold bg-signal text-ink px-4 py-2  hover:-translate-y-0.5  transition-transform disabled:opacity-40 disabled:hover:translate-y-0"
+                className="text-xs font-bold bg-signal text-ink px-4 py-2 hover:-translate-y-0.5 transition-transform disabled:opacity-40 disabled:hover:translate-y-0"
               >
                 Save NIN & Instagram
               </button>
@@ -390,7 +390,7 @@ const ProSetup = () => {
                         onChange={(e) => { uploadVerificationDoc("id", e.target.files?.[0]); e.target.value = ""; }}
                       />
                     </label>
-                    {hasIdDoc && <span className="text-xs text-emerald-700 dark:text-emerald-400">✓ on file</span>}
+                    {hasIdDoc && <span className="text-xs text-emerald-700 dark:text-emerald-400">on file</span>}
                   </div>
                 </div>
                 <div>
@@ -405,7 +405,7 @@ const ProSetup = () => {
                         onChange={(e) => { uploadVerificationDoc("business", e.target.files?.[0]); e.target.value = ""; }}
                       />
                     </label>
-                    {hasBusinessDoc && <span className="text-xs text-emerald-700 dark:text-emerald-400">✓ on file</span>}
+                    {hasBusinessDoc && <span className="text-xs text-emerald-700 dark:text-emerald-400">on file</span>}
                   </div>
                 </div>
               </div>
@@ -477,7 +477,7 @@ const ProSetup = () => {
                 type="button"
                 onClick={savePayoutAccount}
                 disabled={payoutBusy}
-                className="text-xs font-bold bg-signal text-ink px-4 py-2  hover:-translate-y-0.5  transition-transform disabled:opacity-40 disabled:hover:translate-y-0"
+                className="text-xs font-bold bg-signal text-ink px-4 py-2 hover:-translate-y-0.5 transition-transform disabled:opacity-40 disabled:hover:translate-y-0"
               >
                 {payoutBusy ? "Saving…" : "Save payout account"}
               </button>
@@ -495,12 +495,12 @@ const ProSetup = () => {
             <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="font-semibold text-sm">Billing</div>
-                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 border ${
-                    billing.status === "active"    ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300" :
-                    billing.status === "past_due"  ? "bg-signal/20 text-ink border-signal" :
-                    billing.status === "suspended" ? "bg-destructive/10 text-destructive border-destructive/30" :
-                    "bg-secondary text-muted-foreground border-border"
-                  }`}>
+                  <span className={`text-xs font-bold px-2 py-1 border ${
+ billing.status === "active" ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300" :
+ billing.status === "past_due" ? "bg-signal/20 text-ink border-signal" :
+ billing.status === "suspended" ? "bg-destructive/10 text-destructive border-destructive/30" :
+ "bg-secondary text-muted-foreground border-border"
+ }`}>
                     {billing.status === "exempt" ? "Free pilot" : billing.status.replace("_", " ")}
                   </span>
                 </div>
@@ -534,7 +534,7 @@ const ProSetup = () => {
                     type="button"
                     onClick={startBillingSetup}
                     disabled={billingBusy}
-                    className="text-xs font-bold bg-signal text-ink px-4 py-2  hover:-translate-y-0.5  transition-transform disabled:opacity-40 disabled:hover:translate-y-0"
+                    className="text-xs font-bold bg-signal text-ink px-4 py-2 hover:-translate-y-0.5 transition-transform disabled:opacity-40 disabled:hover:translate-y-0"
                   >
                     {billingBusy ? "Redirecting…" : billing.status === "active" ? "Update card" : "Add card"}
                   </button>
@@ -543,7 +543,7 @@ const ProSetup = () => {
   
                 {billing.charges.length > 0 && (
                   <div className="pt-3 border-t border-border space-y-1.5">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Charge history</div>
+                    <div className="text-xs text-muted-foreground">Charge history</div>
                     {billing.charges.slice(0, 5).map((c) => (
                       <div key={c.reference} className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">{new Date(c.createdAt * 1000).toLocaleDateString()}</span>
@@ -608,7 +608,7 @@ const ProSetup = () => {
                       // Only meaningful if one was already saved; harmless otherwise.
                       if (token) { try { await api.removeAgencyLogo(token); } catch { /* nothing saved yet */ } }
                     }}
-                    className="text-[11px] text-muted-foreground hover:text-foreground transition text-left"
+                    className="text-xs text-muted-foreground hover:text-foreground transition text-left"
                   >
                     Remove logo
                   </button>
@@ -643,7 +643,7 @@ const ProSetup = () => {
               </div>
               <div>
                 <div className="font-semibold text-sm">{form.agencyName || "Your Agency"}</div>
-                {form.tagline && <div className="text-[11px] text-muted-foreground">{form.tagline}</div>}
+                {form.tagline && <div className="text-xs text-muted-foreground">{form.tagline}</div>}
               </div>
             </div>
           </div>
@@ -653,7 +653,7 @@ const ProSetup = () => {
             <div className="flex items-baseline justify-between gap-4 flex-wrap">
               <div>
                 <div className="font-semibold text-sm">Karije Pro</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">
+                <div className="text-xs text-muted-foreground mt-0.5">
                   Unlimited trips · keep 100% of what you collect
                 </div>
               </div>
@@ -668,7 +668,7 @@ const ProSetup = () => {
           <button
             type="submit"
             disabled={status === "loading" || !form.phone.trim() || !form.agencyName.trim()}
-            className="w-full rounded-full bg-signal text-ink py-4 text-sm font-bold  hover:-translate-y-0.5  transition-transform disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+            className="w-full rounded-full bg-signal text-ink py-4 text-sm font-bold hover:-translate-y-0.5 transition-transform disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
           >
             {status === "loading" ? "Saving…" : "Launch my agency →"}
           </button>

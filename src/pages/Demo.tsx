@@ -96,7 +96,7 @@ const Section = ({ children }: { children: React.ReactNode }) => (
 
 const StepHeader = ({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) => (
   <div className="mb-5">
-    <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-foreground">{eyebrow}</span>
+    <span className="text-xs font-semibold text-foreground">{eyebrow}</span>
     <h2 className="font-display text-xl md:text-3xl font-semibold tracking-tight mt-1.5 leading-[1.1] text-gradient">{title}</h2>
     {sub && <p className="mt-1.5 text-xs md:text-sm text-muted-foreground max-w-xl">{sub}</p>}
   </div>
@@ -198,7 +198,7 @@ function WhatsAppView({ onNext, onBack }: { onNext: () => void; onBack: () => vo
                 if (m.from === "system") {
                   return (
                     <div key={i} className="flex justify-center">
-                      <div className="text-[11px] text-[#8696A0] bg-[#182229] px-3 py-1">
+                      <div className="text-xs text-[#8696A0] bg-[#182229] px-3 py-1">
                         {m.text}
                       </div>
                     </div>
@@ -208,16 +208,16 @@ function WhatsAppView({ onNext, onBack }: { onNext: () => void; onBack: () => vo
                 return (
                   <div key={i} className={`flex ${isUser ? "justify-end" : "justify-start"} animate-rise`}>
                     <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-line leading-snug ${
-                      isUser
-                        ? "bg-[#005C4B] text-white rounded-br-sm"
-                        : m.highlight
-                        ? "bg-signal text-ink rounded-bl-sm"
-                        : "bg-[#202C33] text-white rounded-bl-sm"
-                    }`}>
-                      {m.who && <div className="text-[11px] font-semibold text-[#53BDEB] mb-0.5">{m.who}</div>}
-                      {!m.who && m.from === "bot" && <div className="text-[11px] font-semibold text-signal mb-0.5 flex items-center gap-1">🤖 Karije Bot</div>}
+ isUser
+ ? "bg-[#005C4B] text-white rounded-br-sm"
+ : m.highlight
+ ? "bg-signal text-ink rounded-bl-sm"
+ : "bg-[#202C33] text-white rounded-bl-sm"
+ }`}>
+                      {m.who && <div className="text-xs font-semibold text-[#53BDEB] mb-0.5">{m.who}</div>}
+                      {!m.who && m.from === "bot" && <div className="text-xs font-semibold text-signal mb-0.5 flex items-center gap-1">🤖 Karije Bot</div>}
                       {m.text}
-                      <div className={`text-[10px] mt-1 ${isUser || m.highlight ? "opacity-70" : "text-[#8696A0]"}`}>{m.time}</div>
+                      <div className={`text-xs mt-1 ${isUser || m.highlight ? "opacity-70" : "text-[#8696A0]"}`}>{m.time}</div>
                     </div>
                   </div>
                 );
@@ -246,7 +246,7 @@ function WhatsAppView({ onNext, onBack }: { onNext: () => void; onBack: () => vo
 
         <div className="lg:max-w-xs space-y-4">
           <div className="rounded-2xl bg-secondary/60 p-4">
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-foreground mb-2">What just happened</div>
+            <div className="text-xs font-semibold text-foreground mb-2">What just happened</div>
             <ul className="space-y-2.5 text-sm text-foreground/90">
               <li className="flex gap-2"><span className="text-foreground">①</span> Tunde planned the trip privately in 2 minutes</li>
               <li className="flex gap-2"><span className="text-foreground">②</span> He added <strong>Karije Bot</strong> to the squad group</li>
@@ -322,8 +322,7 @@ function IntakeForm({ onSubmit, onBack }: { onSubmit: (i: Intake) => void; onBac
   const Field = ({ label, children, n }: { label: string; children: React.ReactNode; n: number }) => (
     <label className="block">
       <div className="flex items-baseline gap-2 mb-2">
-        <span className="font-display text-xs font-semibold tabular-nums text-muted-foreground">{String(n).padStart(2, "0")}</span>
-        <span className="text-sm font-medium">{label}</span>
+        <span className="text-sm font-bold" data-step={n}>{label}</span>
       </div>
       {children}
     </label>
@@ -340,7 +339,7 @@ function IntakeForm({ onSubmit, onBack }: { onSubmit: (i: Intake) => void; onBac
 
       {/* Transport mode toggle — drives which city lists appear */}
       <div className="mb-6 p-4 rounded-2xl bg-secondary/40 ring-hairline">
-        <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground mb-3">How are you getting there?</div>
+        <div className="text-xs font-semibold text-muted-foreground mb-3">How are you getting there?</div>
         <div className="flex gap-3">
           <button type="button" onClick={() => switchMode('bus')}
             className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold ring-hairline transition ${transportMode === 'bus' ? 'bg-foreground text-background' : 'bg-card text-foreground hover:bg-secondary'}`}>
@@ -352,10 +351,10 @@ function IntakeForm({ onSubmit, onBack }: { onSubmit: (i: Intake) => void; onBac
           </button>
         </div>
         {transportMode === 'bus' && (
-          <p className="mt-2 text-[11px] text-muted-foreground">GIGM live prices · {GIGM_CITIES.length} cities covered</p>
+          <p className="mt-2 text-xs text-muted-foreground">GIGM live prices · {GIGM_CITIES.length} cities covered</p>
         )}
         {transportMode === 'flight' && (
-          <p className="mt-2 text-[11px] text-muted-foreground">Google Travel live prices · {FLIGHT_CITIES.length} airports covered</p>
+          <p className="mt-2 text-xs text-muted-foreground">Google Travel live prices · {FLIGHT_CITIES.length} airports covered</p>
         )}
       </div>
 
@@ -634,9 +633,9 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
             { tag: "Per person", val: fmtNGN(realPlan?.cost_breakdown.per_person ?? fallbackPlan.perPerson), sub: "All-in · live", color: "bg-primary-soft text-foreground" },
           ].map((c) => (
             <div key={c.tag} className="rounded-xl bg-secondary/60 p-2.5 min-w-0">
-              <span className={`inline-flex text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 ${c.color}`}>{c.tag}</span>
+              <span className={`inline-flex text-xs font-semibold px-1.5 py-0.5 ${c.color}`}>{c.tag}</span>
               <div className="mt-1.5 font-display text-sm md:text-lg font-semibold tabular-nums truncate">{c.val}</div>
-              <div className="text-[10px] text-muted-foreground mt-0.5 truncate">{c.sub}</div>
+              <div className="text-xs text-muted-foreground mt-0.5 truncate">{c.sub}</div>
             </div>
           ))}
         </div>
@@ -644,8 +643,8 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
         {/* Interactive route map */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-3">
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Route map · {intake.origin} → {intake.destination}</div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 bg-google-green/15 text-google-green">Live</span>
+            <div className="text-xs font-semibold text-muted-foreground">Route map · {intake.origin} → {intake.destination}</div>
+            <span className="text-xs font-semibold px-2 py-0.5 bg-google-green/15 text-google-green">Live</span>
           </div>
           <div className="relative rounded-2xl overflow-hidden ring-hairline shadow-card bg-card">
             {mapLoaded ? (
@@ -658,15 +657,15 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
                 />
                 <div className="pointer-events-none absolute inset-0">
                   <div className="absolute left-[18%] top-[68%] flex flex-col items-center">
-                    <div className="px-2.5 py-1 bg-foreground text-background text-[10px] font-semibold shadow-card whitespace-nowrap">🚌 {intake.origin}</div>
+                    <div className="px-2.5 py-1 bg-foreground text-background text-xs font-semibold shadow-card whitespace-nowrap">🚌 {intake.origin}</div>
                     <div className="w-2 h-2 rounded-full bg-foreground mt-1 ring-4 ring-background" />
                   </div>
                   <div className="absolute left-[66%] top-[26%] flex flex-col items-center">
-                    <div className="px-2.5 py-1 bg-gradient-primary text-primary-foreground text-[10px] shadow-glow whitespace-nowrap font-semibold">📍 {intake.destination}</div>
+                    <div className="px-2.5 py-1 bg-gradient-primary text-primary-foreground text-xs shadow-glow whitespace-nowrap font-semibold">📍 {intake.destination}</div>
                     <div className="w-2.5 h-2.5 rounded-full bg-primary mt-1 ring-4 ring-background animate-pulse" />
                   </div>
                   <div className="absolute left-[60%] top-[38%]">
-                    <div className="px-2 py-0.5 bg-card ring-hairline text-[10px] font-semibold text-foreground shadow-soft whitespace-nowrap">🏨 {(realPlan?.hotel.name ?? fallbackPlan.hotel.name).split(" ")[0]}</div>
+                    <div className="px-2 py-0.5 bg-card ring-hairline text-xs font-semibold text-foreground shadow-soft whitespace-nowrap">🏨 {(realPlan?.hotel.name ?? fallbackPlan.hotel.name).split(" ")[0]}</div>
                   </div>
                 </div>
                 <div className="absolute bottom-0 inset-x-0 flex flex-wrap items-center justify-between gap-2 bg-card/85 backdrop-blur px-4 py-2 text-xs">
@@ -693,14 +692,14 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
               </button>
             )}
           </div>
-          <div className="mt-2 text-[11px] text-muted-foreground">Drag the map to explore. Pins refresh as the squad votes on hotels.</div>
+          <div className="mt-2 text-xs text-muted-foreground">Drag the map to explore. Pins refresh as the squad votes on hotels.</div>
         </div>
 
         <div className="grid md:grid-cols-2 gap-4">
           <div>
             <div className="flex items-baseline justify-between mb-3">
-              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Itinerary <span className="text-google-blue normal-case tracking-normal ml-1">· editable</span></div>
-              <div className="text-[11px] text-muted-foreground">Tap a day to expand</div>
+              <div className="text-xs font-semibold text-muted-foreground">Itinerary <span className="text-google-blue normal-case tracking-normal ml-1">· editable</span></div>
+              <div className="text-xs text-muted-foreground">Tap a day to expand</div>
             </div>
             <ol className="space-y-3">
               {days.map((d, di) => {
@@ -723,7 +722,7 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
                         <ul className="space-y-1.5">
                           {d.items.map((it) => (
                             <li key={it.id} className="flex items-center gap-2 text-sm group">
-                              <span className="font-display text-[11px] font-semibold tabular-nums text-muted-foreground w-12 shrink-0">{it.time}</span>
+                              <span className="font-display text-xs font-semibold tabular-nums text-muted-foreground w-12 shrink-0">{it.time}</span>
                               <span className="flex-1 truncate">{it.title}</span>
                               <button onClick={() => removeItem(di, it.id)} className="opacity-40 hover:opacity-100 hover:text-destructive transition" aria-label="Remove">
                                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M6 6l12 12M6 18L18 6" /></svg>
@@ -731,32 +730,32 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
                             </li>
                           ))}
                         </ul>
-                        <button onClick={() => addCustom(di)} className="text-[11px] font-medium text-foreground hover:underline">+ Add custom stop</button>
+                        <button onClick={() => addCustom(di)} className="text-xs font-medium text-foreground hover:underline">+ Add custom stop</button>
 
                         {/* AI suggestions w/ photo tiles — show 2 by default */}
                         <div>
-                          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-google-pink mb-2 flex items-center gap-1.5">✨ Karije suggests for Day {d.day}</div>
+                          <div className="text-xs font-semibold text-google-pink mb-2 flex items-center gap-1.5">✨ Karije suggests for Day {d.day}</div>
                           <div className="grid grid-cols-2 gap-2">
                             {(seeMore[di] ? sugg : sugg.slice(0, 2)).map((s) => (
                               <div key={s.id} className="rounded-xl bg-secondary/50 ring-hairline overflow-hidden flex flex-col min-w-0">
                                 <div className="aspect-[16/9] grid place-items-center text-3xl bg-gradient-to-br from-google-pink/25 via-primary/20 to-google-blue/25">{s.emoji}</div>
                                 <div className="p-2 flex flex-col gap-1 flex-1 min-w-0">
                                   <div className="flex items-baseline justify-between gap-1.5 min-w-0">
-                                    <div className="font-display text-[11px] font-semibold truncate flex-1 min-w-0">{s.title}</div>
+                                    <div className="font-display text-xs font-semibold truncate flex-1 min-w-0">{s.title}</div>
                                   </div>
-                                  <div className="text-[10px] text-muted-foreground line-clamp-2">{s.blurb}</div>
-                                  <button onClick={() => addSuggestion(di, s)} className="mt-1 self-start text-[10px] font-medium px-2 py-0.5 rounded-lg bg-foreground text-background hover:opacity-90 transition">+ Add</button>
+                                  <div className="text-xs text-muted-foreground line-clamp-2">{s.blurb}</div>
+                                  <button onClick={() => addSuggestion(di, s)} className="mt-1 self-start text-xs font-medium px-2 py-0.5 rounded-lg bg-foreground text-background hover:opacity-90 transition">+ Add</button>
                                 </div>
                               </div>
                             ))}
                           </div>
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {sugg.length > 2 && (
-                              <button onClick={() => setSeeMore((m) => ({ ...m, [di]: !m[di] }))} className="text-[10px] font-medium px-2.5 py-1 rounded-lg bg-secondary hover:bg-secondary/70 transition">
+                              <button onClick={() => setSeeMore((m) => ({ ...m, [di]: !m[di] }))} className="text-xs font-medium px-2.5 py-1 rounded-lg bg-secondary hover:bg-secondary/70 transition">
                                 {seeMore[di] ? "Show less" : `See ${sugg.length - 2} more`}
                               </button>
                             )}
-                            <button onClick={() => setMapsOpen(mapsOpen === di ? null : di)} className="text-[10px] font-medium px-2.5 py-1 rounded-lg bg-google-blue/15 text-google-blue hover:bg-google-blue/25 transition inline-flex items-center gap-1">
+                            <button onClick={() => setMapsOpen(mapsOpen === di ? null : di)} className="text-xs font-medium px-2.5 py-1 rounded-lg bg-google-blue/15 text-google-blue hover:bg-google-blue/25 transition inline-flex items-center gap-1">
                               🗺️ Add from Maps
                             </button>
                           </div>
@@ -764,21 +763,21 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
                           {mapsOpen === di && (
                             <div className="mt-3 rounded-xl ring-hairline bg-card p-2.5 animate-rise">
                               <div className="flex items-center justify-between mb-2">
-                                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">📍 Nearby places · Google Maps</div>
-                                <button onClick={() => setMapsOpen(null)} className="text-[10px] text-muted-foreground hover:text-foreground">close</button>
+                                <div className="text-xs font-semibold text-muted-foreground">📍 Nearby places · Google Maps</div>
+                                <button onClick={() => setMapsOpen(null)} className="text-xs text-muted-foreground hover:text-foreground">close</button>
                               </div>
                               <div className="rounded-lg overflow-hidden ring-hairline mb-2">
                                 <iframe title="maps" loading="lazy" className="w-full h-28 block" src="https://www.openstreetmap.org/export/embed.html?bbox=3.85%2C7.35%2C4.05%2C7.45&layer=mapnik&marker=7.40%2C3.94" />
                               </div>
                               <ul className="space-y-1 max-h-40 overflow-y-auto">
                                 {MAPS_PLACES.map((p) => (
-                                  <li key={p.id} className="flex items-center gap-2 text-[11px] rounded-lg p-1.5 hover:bg-secondary/60 transition">
+                                  <li key={p.id} className="flex items-center gap-2 text-xs rounded-lg p-1.5 hover:bg-secondary/60 transition">
                                     <span className="text-base shrink-0">{p.emoji}</span>
                                     <div className="flex-1 min-w-0">
                                       <div className="font-medium truncate">{p.title}</div>
-                                      <div className="text-[10px] text-muted-foreground truncate">{p.tag}</div>
+                                      <div className="text-xs text-muted-foreground truncate">{p.tag}</div>
                                     </div>
-                                    <button onClick={() => addSuggestion(di, p)} className="text-[10px] font-medium px-2 py-0.5 rounded-lg bg-foreground text-background shrink-0">+ Add</button>
+                                    <button onClick={() => addSuggestion(di, p)} className="text-xs font-medium px-2 py-0.5 rounded-lg bg-foreground text-background shrink-0">+ Add</button>
                                   </li>
                                 ))}
                               </ul>
@@ -799,7 +798,7 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
             {(realPlan?.highlights?.length ?? 0) > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {realPlan!.highlights.map((hl: string) => (
-                  <span key={hl} className="text-[10px] px-2 py-0.5 bg-google-pink/10 text-google-pink">{hl}</span>
+                  <span key={hl} className="text-xs px-2 py-0.5 bg-google-pink/10 text-google-pink">{hl}</span>
                 ))}
               </div>
             )}
@@ -812,9 +811,9 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
             )}
             {!busLoading && busOffers.length > 0 && (
               <div>
-                <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground mb-2 flex items-center justify-between">
+                <div className="text-xs font-semibold text-muted-foreground mb-2 flex items-center justify-between">
                   <span>🚌 GIGM Buses — live prices</span>
-                  <span className="text-[10px] px-2 py-0.5 bg-google-green/15 text-google-green">{busOffers.length} departures</span>
+                  <span className="text-xs px-2 py-0.5 bg-google-green/15 text-google-green">{busOffers.length} departures</span>
                 </div>
                 <div className="space-y-1.5">
                   {busOffers.map((bus, i) => (
@@ -824,14 +823,14 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
                       <div className="flex items-center justify-between gap-2">
                         <div>
                           <div className="font-display text-sm font-semibold">{bus.departureTime?.slice(0, 5) || '—'} · {bus.class}</div>
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             {bus.terminal && <span>{bus.terminal} · </span>}
                             {bus.seatsAvailable > 0 ? `${bus.seatsAvailable} seats left` : 'Limited seats'}
                           </div>
                         </div>
                         <div className="text-right shrink-0">
                           <div className="font-display font-semibold text-sm">{fmtNGN(bus.price)}</div>
-                          <div className="text-[10px] text-muted-foreground">per seat</div>
+                          <div className="text-xs text-muted-foreground">per seat</div>
                         </div>
                       </div>
                     </button>
@@ -843,9 +842,9 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
             {/* Flights — selectable */}
             {(flightOffers.length > 0 || scraped?.flights) && (
               <div>
-                <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground mb-2 flex items-center justify-between">
+                <div className="text-xs font-semibold text-muted-foreground mb-2 flex items-center justify-between">
                   <span>Flights — Google Travel</span>
-                  {scraped?.flights?.directAvailable && <span className="text-[10px] px-2 py-0.5 bg-google-green/15 text-google-green">Direct available</span>}
+                  {scraped?.flights?.directAvailable && <span className="text-xs px-2 py-0.5 bg-google-green/15 text-google-green">Direct available</span>}
                 </div>
                 <div className="space-y-1.5">
                   {flightOffers.map((fl, i) => (
@@ -855,21 +854,21 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
                       <div className="flex items-center justify-between gap-2">
                         <div>
                           <div className="font-display text-sm font-semibold">{fl.airline || 'Unknown airline'}</div>
-                          <div className="text-[11px] text-muted-foreground">
+                          <div className="text-xs text-muted-foreground">
                             {fl.stops === 0 ? 'Nonstop' : `${fl.stops} stop${(fl.stops ?? 0) > 1 ? 's' : ''}`}
                             {fl.duration ? ` · ${fl.duration}` : ''}
                           </div>
                         </div>
                         <div className="text-right shrink-0">
                           <div className="font-display font-semibold text-sm">{fmtNGN(fl.price)}</div>
-                          <div className="text-[10px] text-muted-foreground">per person</div>
+                          <div className="text-xs text-muted-foreground">per person</div>
                         </div>
                       </div>
                     </button>
                   ))}
                   <button onClick={() => { setSelectedFlightIdx(null); setSelectedBusIdx(null); }} className={`w-full text-left rounded-xl p-3 ring-hairline transition text-sm ${selectedFlightIdx === null && selectedBusIdx === null ? 'bg-primary-soft ring-1 ring-primary/30' : 'bg-card hover:bg-secondary'}`}>
                     <span className="font-display font-semibold">🚌 AI transport pick</span>
-                    <span className="text-muted-foreground ml-2 text-[11px]">{realPlan?.transport?.operator || 'Bus'} · {realPlan?.transport?.type}</span>
+                    <span className="text-muted-foreground ml-2 text-xs">{realPlan?.transport?.operator || 'Bus'} · {realPlan?.transport?.type}</span>
                   </button>
                 </div>
               </div>
@@ -878,7 +877,7 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
             {/* Hotels — all options, selectable */}
             {allHotelOptions.length > 0 && (
               <div>
-                <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground mb-2">Hotels — tap to select</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-2">Hotels — tap to select</div>
                 <div className="space-y-1.5">
                   {allHotelOptions.map((h) => (
                     <button key={h.key} onClick={() => setSelectedHotelKey(h.key)} className={`w-full text-left rounded-xl p-3 ring-hairline transition ${selectedHotelKey === h.key ? 'bg-primary-soft ring-1 ring-primary/30' : 'bg-card hover:bg-secondary'}`}>
@@ -886,22 +885,22 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
                         <div className="min-w-0 flex-1">
                           <div className="font-display text-sm font-semibold truncate flex items-center gap-1.5 flex-wrap">
                             {h.name}
-                            {h.badge && <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 bg-primary text-primary-foreground shrink-0">{h.badge}</span>}
+                            {h.badge && <span className="text-xs font-semibold px-1.5 py-0.5 bg-primary text-primary-foreground shrink-0">{h.badge}</span>}
                           </div>
-                          <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
                             {h.area && <span>{h.area}</span>}
                             {h.rating && <span>⭐ {h.rating}</span>}
-                            <span className="text-[9px] px-1.5 py-0.5 bg-secondary text-muted-foreground">{h.source}</span>
+                            <span className="text-xs px-1.5 py-0.5 bg-secondary text-muted-foreground">{h.source}</span>
                           </div>
                           {h.perks.length > 0 && (
                             <div className="mt-1 flex flex-wrap gap-1">
-                              {h.perks.map(p => <span key={p} className="text-[9px] px-1.5 py-0.5 bg-secondary/70 text-muted-foreground">{p}</span>)}
+                              {h.perks.map(p => <span key={p} className="text-xs px-1.5 py-0.5 bg-secondary/70 text-muted-foreground">{p}</span>)}
                             </div>
                           )}
                         </div>
                         <div className="text-right shrink-0">
                           {h.price && <div className="font-display font-semibold text-sm">{fmtNGN(h.price)}</div>}
-                          {h.price && <div className="text-[10px] text-muted-foreground">per night</div>}
+                          {h.price && <div className="text-xs text-muted-foreground">per night</div>}
                         </div>
                       </div>
                     </button>
@@ -913,19 +912,19 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
             {/* Holiday rentals — only if shortlet selected */}
             {rentalOptions.length > 0 && (
               <div>
-                <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground mb-2">Shortlets & rentals — tap to select</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-2">Shortlets & rentals — tap to select</div>
                 <div className="space-y-1.5">
                   {rentalOptions.map((r) => (
                     <button key={r.key} onClick={() => setSelectedHotelKey(r.key)} className={`w-full text-left rounded-xl p-3 ring-hairline transition ${selectedHotelKey === r.key ? 'bg-primary-soft ring-1 ring-primary/30' : 'bg-card hover:bg-secondary'}`}>
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="font-display text-sm font-semibold truncate">{r.name}</div>
-                          <div className="text-[11px] text-muted-foreground">{r.details} · <span className="text-[9px]">{r.source}</span></div>
+                          <div className="text-xs text-muted-foreground">{r.details} · <span className="text-xs">{r.source}</span></div>
                         </div>
                         {r.price && (
                           <div className="text-right shrink-0">
                             <div className="font-display font-semibold text-sm">{fmtNGN(r.price)}</div>
-                            <div className="text-[10px] text-muted-foreground">avg/night</div>
+                            <div className="text-xs text-muted-foreground">avg/night</div>
                           </div>
                         )}
                       </div>
@@ -938,7 +937,7 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
             {/* Cost breakdown */}
             {realPlan?.cost_breakdown && (
               <div className="rounded-2xl p-4 ring-hairline bg-card text-xs space-y-1.5">
-                <div className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Estimated breakdown</div>
+                <div className="font-semibold text-xs text-muted-foreground mb-2">Estimated breakdown</div>
                 {[
                   ["Transport", realPlan.cost_breakdown.transport_total],
                   ["Lodging", realPlan.cost_breakdown.lodging_total],
@@ -963,7 +962,7 @@ function PlanView({ intake, onNext, onBack }: { intake: Intake; onNext: (plan: T
         <div className="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-4">
             <BackBtn onClick={onBack} />
-            <span className="hidden sm:block text-[11px] text-muted-foreground">
+            <span className="hidden sm:block text-xs text-muted-foreground">
               {recalcing ? "🔄 Karije recalculating…" : dirty ? "⚠️ Recalculate before sending." : "✓ Plan is up to date."}
             </span>
           </div>
@@ -1020,7 +1019,7 @@ function VoteView({ intake, plan, onNext, onBack }: { intake: Intake; plan: Trip
 
       <div className="grid md:grid-cols-2 gap-8">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground mb-3">Pick the dates</div>
+          <div className="text-xs font-semibold text-muted-foreground mb-3">Pick the dates</div>
           <div className="space-y-3">
             {dateOptions.map((d) => {
               const v = dateVotes[d.id] || 0;
@@ -1035,7 +1034,7 @@ function VoteView({ intake, plan, onNext, onBack }: { intake: Intake; plan: Trip
                     </div>
                     <div className="text-right">
                       <div className="font-display text-sm font-semibold tabular-nums">{v} {v === 1 ? "vote" : "votes"}</div>
-                      <div className="text-[10px] text-muted-foreground">{pct}%</div>
+                      <div className="text-xs text-muted-foreground">{pct}%</div>
                     </div>
                   </div>
                   <div className="mt-3"><Bar pct={pct} highlight={winning} /></div>
@@ -1046,7 +1045,7 @@ function VoteView({ intake, plan, onNext, onBack }: { intake: Intake; plan: Trip
         </div>
 
         <div>
-          <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground mb-3">Confirm the accommodation</div>
+          <div className="text-xs font-semibold text-muted-foreground mb-3">Confirm the accommodation</div>
           <div className="space-y-3">
             {(() => {
               const v = hotelVotes[hotelId] || 0;
@@ -1057,13 +1056,13 @@ function VoteView({ intake, plan, onNext, onBack }: { intake: Intake; plan: Trip
                     <div className="min-w-0">
                       <div className="font-display font-semibold truncate flex items-center gap-2 flex-wrap">
                         {hotelLabel}
-                        <span className="text-[10px] font-semibold px-2 py-0.5 bg-primary/10 text-foreground shrink-0">AI pick</span>
+                        <span className="text-xs font-semibold px-2 py-0.5 bg-primary/10 text-foreground shrink-0">AI pick</span>
                       </div>
                       <div className="text-xs text-muted-foreground mt-0.5">{fmtNGN(hotelPrice)}/night · ⭐ {hotelRating}</div>
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-display text-sm font-semibold tabular-nums">{v} {v === 1 ? "vote" : "votes"}</div>
-                      <div className="text-[10px] text-muted-foreground">{pct}%</div>
+                      <div className="text-xs text-muted-foreground">{pct}%</div>
                     </div>
                   </div>
                   <div className="mt-3"><Bar pct={pct} highlight /></div>
@@ -1124,7 +1123,7 @@ function ContributionsView({ intake, plan: realPlan, onNext, onBack }: { intake:
       <div className="rounded-2xl bg-gradient-primary text-primary-foreground p-6 md:p-8 mb-6 shadow-glow">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] opacity-80">Collected</div>
+            <div className="text-xs font-semibold opacity-80">Collected</div>
             <div className="font-display text-4xl md:text-5xl font-semibold mt-1">{fmtNGN(collected)}</div>
             <div className="text-sm opacity-80 mt-1">of {fmtNGN(goal)} goal · {paidCount}/{members.length} paid</div>
           </div>
@@ -1223,8 +1222,8 @@ function DuringTripView({ intake, onNext, onBack }: { intake: Intake; onNext: ()
         {/* live trip feed */}
         <div>
           <div className="flex items-center justify-between mb-3">
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Live trip feed</div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 bg-google-green/15 text-google-green flex items-center gap-1">
+            <div className="text-xs font-semibold text-muted-foreground">Live trip feed</div>
+            <span className="text-xs font-semibold px-2 py-0.5 bg-google-green/15 text-google-green flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-google-green animate-pulse" /> Trip live
             </span>
           </div>
@@ -1236,7 +1235,7 @@ function DuringTripView({ intake, onNext, onBack }: { intake: Intake; onNext: ()
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="font-display text-sm font-semibold truncate">{p.who}</div>
-                      <div className="text-[10px] text-muted-foreground shrink-0">{p.time}</div>
+                      <div className="text-xs text-muted-foreground shrink-0">{p.time}</div>
                     </div>
                     <div className="text-sm text-foreground/90 whitespace-pre-line mt-0.5">{p.text}</div>
 
@@ -1271,7 +1270,7 @@ function DuringTripView({ intake, onNext, onBack }: { intake: Intake; onNext: ()
               </div>
             ))}
             {shown < FEED_SEQ.length && (
-              <div className="text-[11px] text-muted-foreground italic px-2">Bot is typing the next ping…</div>
+              <div className="text-xs text-muted-foreground italic px-2">Bot is typing the next ping…</div>
             )}
           </div>
         </div>
@@ -1281,7 +1280,7 @@ function DuringTripView({ intake, onNext, onBack }: { intake: Intake; onNext: ()
           {/* in-city stops mini-map */}
           <div className="rounded-2xl bg-card ring-hairline p-5">
             <div className="font-display font-semibold mb-1 flex items-center gap-2">🗺️ Today's stops</div>
-            <div className="text-[11px] text-muted-foreground mb-3">Squad rolls together. One safety tap per stop.</div>
+            <div className="text-xs text-muted-foreground mb-3">Squad rolls together. One safety tap per stop.</div>
             <ol className="space-y-2.5">
               {[
                 { time: "11:00", stop: "Agodi Gardens" },
@@ -1291,7 +1290,7 @@ function DuringTripView({ intake, onNext, onBack }: { intake: Intake; onNext: ()
                 <li key={s.stop} className="flex items-center gap-3 text-sm">
                   <span className="font-display text-xs font-semibold tabular-nums text-muted-foreground w-12">{s.time}</span>
                   <span className="flex-1 truncate">{s.stop}</span>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 bg-google-green/15 text-google-green">🛡️ check-in</span>
+                  <span className="text-xs font-semibold px-2 py-0.5 bg-google-green/15 text-google-green">🛡️ check-in</span>
                 </li>
               ))}
             </ol>
@@ -1369,10 +1368,10 @@ function AfterTripView({ intake, onRestart }: { intake: Intake; onRestart: () =>
       <div className="rounded-2xl bg-gradient-to-br from-google-pink/15 via-primary-soft to-google-blue/15 ring-hairline p-6 md:p-8 mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-google-pink">📸 Auto collage</div>
+            <div className="text-xs font-semibold text-google-pink">📸 Auto collage</div>
             <div className="font-display text-xl md:text-2xl font-semibold mt-1">87 photos · 12 videos from the group</div>
           </div>
-          <span className={`text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 ${collageBuilding ? "bg-google-yellow/20 text-google-yellow" : "bg-google-green/20 text-google-green"}`}>
+          <span className={`text-xs font-semibold px-2.5 py-1 ${collageBuilding ? "bg-google-yellow/20 text-google-yellow" : "bg-google-green/20 text-google-green"}`}>
             {collageBuilding ? "Building…" : "✓ Ready"}
           </span>
         </div>
@@ -1400,7 +1399,7 @@ function AfterTripView({ intake, onRestart }: { intake: Intake; onRestart: () =>
           </ul>
           <div className="rounded-xl bg-primary-soft p-3 flex items-center justify-between">
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-foreground">Each pays</div>
+              <div className="text-xs font-semibold text-foreground">Each pays</div>
               <div className="font-display text-lg font-semibold">{fmtNGN(settlePerPerson)}</div>
             </div>
             <button className="rounded-lg bg-foreground text-background px-4 py-2 text-xs font-medium">Send Paystack links</button>
@@ -1419,7 +1418,7 @@ function AfterTripView({ intake, onRestart }: { intake: Intake; onRestart: () =>
                   <div className="flex items-center justify-between mb-1">
                     <div className="text-sm">
                       <div className="font-medium">{r.name}</div>
-                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{r.kind}</div>
+                      <div className="text-xs text-muted-foreground ">{r.kind}</div>
                     </div>
                     <div className="flex gap-0.5">
                       {[1, 2, 3, 4, 5].map((n) => (
@@ -1446,7 +1445,7 @@ function AfterTripView({ intake, onRestart }: { intake: Intake; onRestart: () =>
         <div className="absolute inset-0 bg-gradient-to-br from-google-pink/20 via-transparent to-google-blue/20" />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] opacity-70">🎬 Squad recap reel</div>
+            <div className="text-xs font-semibold opacity-70">🎬 Squad recap reel</div>
             <div className="font-display text-2xl md:text-3xl font-semibold mt-1">{intake.origin} → {intake.destination} · 0:47</div>
             <div className="text-sm opacity-80 mt-1">Auto-edited from your photos & clips. Shareable to WhatsApp Status & IG.</div>
           </div>
@@ -1476,7 +1475,7 @@ function AfterTripView({ intake, onRestart }: { intake: Intake; onRestart: () =>
         <div className="pointer-events-none absolute -top-16 -right-16 w-56 h-56 rounded-full bg-primary/30 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-16 -left-16 w-56 h-56 rounded-full bg-accent/20 blur-3xl" />
         <div className="relative">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.18em] opacity-50 mb-2">You've seen the full flow</div>
+          <div className="text-xs font-semibold opacity-50 mb-2">You've seen the full flow</div>
           <h3 className="font-display text-2xl md:text-3xl font-semibold leading-tight mb-2">
             Ready to do it for real?
           </h3>
@@ -1484,7 +1483,7 @@ function AfterTripView({ intake, onRestart }: { intake: Intake; onRestart: () =>
             Drop your WhatsApp number. We'll message you the moment the beta opens in your city — Lagos, Accra, Dakar, or Abidjan.
           </p>
           <WaitlistForm source="demo_end" dark />
-          <p className="mt-3 text-[11px] opacity-40">We only message once. Promise.</p>
+          <p className="mt-3 text-xs opacity-40">We only message once. Promise.</p>
         </div>
       </div>
 
@@ -1584,11 +1583,11 @@ const Demo = () => {
                     type="button"
                     onClick={() => done && !transitioning && goTo(i)}
                     disabled={!done || transitioning}
-                    className={`grid place-items-center w-7 h-7 rounded-full text-[11px] font-display font-semibold ring-hairline transition-transform ${done ? "bg-primary text-primary-foreground hover:scale-110 cursor-pointer" : active ? "bg-foreground text-background cursor-default" : "bg-card text-muted-foreground cursor-default"}`}
+                    className={`grid place-items-center w-7 h-7 rounded-full text-xs font-display font-semibold ring-hairline transition-transform ${done ? "bg-primary text-primary-foreground hover:scale-110 cursor-pointer" : active ? "bg-foreground text-background cursor-default" : "bg-card text-muted-foreground cursor-default"}`}
                   >
                     {done ? "✓" : i + 1}
                   </button>
-                  <span className={`hidden sm:block text-[10px] font-medium tracking-wide text-center leading-tight ${active ? "text-foreground" : done ? "text-foreground" : "text-muted-foreground"}`}>{label}</span>
+                  <span className={`hidden sm:block text-xs font-medium text-center leading-tight ${active ? "text-foreground" : done ? "text-foreground" : "text-muted-foreground"}`}>{label}</span>
                 </div>
                 {i < STEPS.length - 1 && (
                   <div className={`flex-1 h-px mt-3.5 ${done ? "bg-primary" : "bg-border"}`} />
