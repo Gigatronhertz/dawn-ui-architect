@@ -41,7 +41,7 @@ export default function HomeStage({ city, layer, label }: { city: string; layer:
   }
   return (
     <div className="absolute inset-0">
-      <CityMap center={center} pins={shown} onSelect={open} topOffset={16} />
+      <CityMap center={center} pins={shown} onSelect={open} topOffset={60} bottomOffset={40} pitch={50} />
       <p className="absolute left-4 top-4 z-10 rounded-full bg-ink text-white text-[15px] font-medium px-4 py-2" aria-live="polite">
         {label}
       </p>
