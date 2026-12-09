@@ -53,7 +53,7 @@ function pinEl(p: MapPin, onClick: () => void, added = false) {
   } else if (p.kind === "plan") {
     const face = image(pic(p.image));
     const plan = node("span", "kj-pin-plan", [face]);
-    if (!face) plan.textContent = "★";
+    if (!face) plan.textContent = (p.title.trim()[0] || "+").toUpperCase();
     const tag = node("span", "kj-pin-tag"); tag.textContent = p.sub;
     el.append(plan, tag);
   } else {

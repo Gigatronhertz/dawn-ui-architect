@@ -198,9 +198,11 @@ export const Nav = () => {
 
       {/* ── Mobile full-screen menu ──────────────────────────────────── */}
       <div
-        className={`kj-dark fixed inset-0 z-40 lg:hidden flex flex-col bg-ink pt-[77px] transition-opacity duration-300 ${
-          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        // Closed, it is hidden for real: not just see-through, so it covers nothing and its links can't be tabbed to.
+        className={`kj-dark fixed inset-0 z-40 lg:hidden flex flex-col bg-ink pt-[77px] transition-[opacity,visibility] duration-300 ${
+          open ? "opacity-100 visible pointer-events-auto" : "opacity-0 invisible pointer-events-none"
         }`}
+        aria-hidden={!open}
       >
         <nav className="flex-1 overflow-y-auto px-5 pt-4">
           {navLinks.map((l) => (
@@ -208,7 +210,7 @@ export const Nav = () => {
               key={l.href}
               to={l.href}
               onClick={close}
-              className="flex items-center justify-between py-5 border-b border-line font-display text-3xl text-paper hover:text-signal transition-colors"
+              className="flex items-center justify-between py-4 font-display text-3xl text-paper hover:text-signal transition-colors"
             >
               {l.label}
               <span className="text-signal text-xl">→</span>
@@ -219,7 +221,7 @@ export const Nav = () => {
               <Link
                 to="/my-plans"
                 onClick={close}
-                className="flex items-center justify-between py-5 border-b border-line font-display text-3xl text-paper hover:text-signal transition-colors"
+                className="flex items-center justify-between py-4 font-display text-3xl text-paper hover:text-signal transition-colors"
               >
                 My plans
                 <span className="text-signal text-xl">→</span>
@@ -235,7 +237,7 @@ export const Nav = () => {
             <Link
               to="/login"
               onClick={close}
-              className="flex items-center justify-between py-5 border-b border-line font-display text-3xl text-paper hover:text-signal transition-colors"
+              className="flex items-center justify-between py-4 font-display text-3xl text-paper hover:text-signal transition-colors"
             >
               Log in
               <span className="text-signal text-xl">→</span>

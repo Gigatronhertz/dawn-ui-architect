@@ -100,6 +100,7 @@ export const community = {
   answer: (id: string, userId: string, approve: boolean) => call<{ ok: true }>("POST", `/posts/${encodeURIComponent(id)}/answer`, { userId, approve }),
   leave: (id: string) => call<{ ok: true }>("POST", `/posts/${encodeURIComponent(id)}/leave`, {}),
 
+  myPlans: () => call<{ plans: Plan[] }>("GET", "/me/plans"),
   wall: (city: string, area?: string | null) =>
     call<{ statuses: WallStatus[]; mine: { text: string; area: string | null; expiresAt: number } | null }>("GET", `/wall${q({ city, area })}`),
   setStatus: (text: string, city: string, area?: string | null) => call<{ ok: true; expiresAt: number }>("PUT", "/status", { text, city, area }),

@@ -1421,7 +1421,7 @@ export function BuildYourOwn({
         <div className="lg:hidden fixed inset-x-0 bottom-0 kj-above-nav z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 bg-background/95 backdrop-blur border-t border-border">
           <div className="flex items-center gap-3">
             <div className="min-w-0">
-              <div className="kj-eyebrow">{agencyPrice !== undefined ? "Price per person" : "Per person"}</div>
+              <div className="text-sm font-semibold">{agencyPrice !== undefined ? "Price per person" : "Per person"}</div>
               <div className="font-marcellus text-lg text-foreground tabular-nums truncate">{formatNGN(agencyPrice !== undefined ? agencyPrice : perPerson)}</div>
             </div>
             <button
@@ -1526,6 +1526,10 @@ export default function Explore() {
       .then(d => {
         if (!live) return;
         setExperiences(d.experiences ?? []);
+        // A link straight to one trip (?trip=<id>, e.g. from the homepage): open it.
+        const want = new URLSearchParams(window.location.search).get("trip");
+        const hit = want ? (d.experiences ?? []).find((e: Experience) => e.id === want) : null;
+        if (hit) handleSelect(hit);
         setAgencyTrips(d.agencyTrips ?? []);
       })
       .catch(() => {/* keep whatever is on screen */})
@@ -1759,12 +1763,11 @@ export default function Explore() {
 
         <div className="mx-auto max-w-[1280px] px-6 md:px-8 pb-24">
           {/* Section header */}
-          <div className="pt-10 md:pt-14 pb-8 md:pb-10">
-            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 mb-6">
-              <div className="flex flex-col gap-3 max-w-[640px]">
-                <p className="kj-eyebrow">Explore · {city}</p>
-                <h1 className="kj-title">Find your next adventure</h1>
-                <p className="text-base md:text-lg leading-relaxed text-muted-foreground">
+          <div className="pt-6 md:pt-12 pb-6 md:pb-8">
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-5">
+              <div className="flex flex-col gap-2 max-w-[640px]">
+                <h1 className="font-display text-4xl md:text-5xl leading-none">Explore {city}</h1>
+                <p className="text-[15px] md:text-lg leading-relaxed text-muted-foreground">
                   {tab === "ours" &&
                     "From beach getaways to mountain climbs — trips we've picked, priced and will run for your squad."}
                   {tab === "nightlife" &&
@@ -1797,7 +1800,7 @@ export default function Explore() {
             </div>
 
             {/* Four ways into this city: our trips, nightlife, events, or build your own */}
-            <div className="inline-flex max-w-full overflow-x-auto gap-1 p-1 rounded-full bg-secondary mb-5" role="tablist">
+            <div className="flex flex-wrap items-center gap-1.5 mb-5" role="tablist">
               {([
                 { id: "ours",      label: "Trips" },
                 { id: "nightlife", label: "Nightlife" },
@@ -1811,21 +1814,21 @@ export default function Explore() {
                   role="tab"
                   onClick={() => setTab(id)}
                   aria-selected={tab === id}
-                  className={`whitespace-nowrap rounded-full px-4 md:px-5 py-2 text-sm font-semibold transition-colors ${
-                    tab === id ? "bg-ink text-white" : "text-muted-foreground hover:text-foreground"
+                  className={`whitespace-nowrap rounded-full px-4 py-2 text-[15px] font-semibold transition-colors ${
+                    tab === id ? "bg-ink text-white" : "bg-secondary text-foreground hover:bg-secondary/70"
                   }`}
                 >
                   {label}
                 </button>
               ))}
+              {tab !== "own" && (
+                <button type="button" onClick={() => { setLayer(tabToLayer(tab)); setView("map"); }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-signal text-ink px-4 py-2 text-[15px] font-semibold">
+                  <MapPin className="w-4 h-4" /> See on the map
+                </button>
+              )}
             </div>
 
-            {tab !== "own" && (
-              <button type="button" onClick={() => { setLayer(tabToLayer(tab)); setView("map"); }}
-                className="ml-2 align-top inline-flex items-center gap-2 rounded-full bg-ink text-white px-4 py-2.5 text-sm font-semibold">
-                <MapPin className="w-4 h-4" /> Map
-              </button>
-            )}
 
             {tab === "ours" && (
               <div className="relative mb-4 max-w-[640px]">

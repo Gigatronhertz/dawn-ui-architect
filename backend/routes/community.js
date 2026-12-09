@@ -388,6 +388,17 @@ router.post('/posts/:id/leave', requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
+/** Plans you're hosting, going to or have asked to join, soonest first. */
+router.get('/me/plans', requireAuth, async (req, res) => {
+  const u = await me(req);
+  if (!u) return res.json({ plans: [] });
+  const rows = await db.rawAll(
+    `SELECT DISTINCT p.* FROM posts p LEFT JOIN post_members m ON m.post_id = p.id AND m.user_id = ?
+      WHERE p.status <> 'removed' AND p.starts_at > ? AND (p.user_id = ? OR m.status IN ('approved', 'pending'))
+      ORDER BY p.starts_at`, [u.id, now() - 3 * 3600, u.id]);
+  res.json({ plans: await postViews(rows, u) });
+});
+
 // ── Feed ───────────────────────────────────────────────────────────────────
 
 /** Upcoming events, open plans and agency trips in a city, soonest first. */

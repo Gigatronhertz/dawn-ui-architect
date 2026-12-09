@@ -55,62 +55,77 @@ function FeedCard({ item, signedIn, needProfile, onChange }: { item: FeedItem; s
     else navigator.clipboard?.writeText(url);
   }
   const image = item.kind === "plan" ? null : art(item.image, 900, 700);
-  return (
-    <article className="border-b border-line pb-5">
-      <header className="flex items-center gap-3 py-2">
-        {item.kind === "plan" ? <Avatar person={item.host} size={44} /> : (
-          <span className="w-11 h-11 rounded-full bg-signal text-ink grid place-items-center font-bold text-xs">{item.kind === "event" ? "EVT" : "TRIP"}</span>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold">{item.kind === "plan" ? <Name person={item.host} /> : item.kind === "trip" ? item.agency : "Event"}</div>
-          <div className="text-sm text-muted-foreground">
-            {item.kind === "plan" ? `${ago(item.createdAt)} · plan to join` : item.kind === "event" ? `${item.plans} plan${item.plans === 1 ? "" : "s"} to join` : `${item.days} day${item.days === 1 ? "" : "s"}`}
+  const dateLabel = item.kind !== "plan" && item.date
+    ? new Date(`${item.date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" }) : null;
+  const tools = (dark: boolean) => (
+    <>
+      <button type="button" onClick={toggleSave} aria-label={saved ? "Saved" : "Save"} className={`w-9 h-9 grid place-items-center rounded-full ${dark ? "hover:bg-white/10" : "hover:bg-secondary"}`}>
+        {saved ? <BookmarkCheck className="w-5 h-5 text-signal" /> : <Bookmark className="w-5 h-5" />}
+      </button>
+      <button type="button" onClick={share} aria-label="Share" className={`w-9 h-9 grid place-items-center rounded-full ${dark ? "hover:bg-white/10" : "hover:bg-secondary"}`}><Share2 className="w-5 h-5" /></button>
+    </>
+  );
+
+  // Plans are ink cards everywhere on Karije: the host, the plan, who's going, one action.
+  if (item.kind === "plan") {
+    return (
+      <article className="kj-dark rounded-2xl bg-ink text-white p-5 space-y-3">
+        <header className="flex items-center gap-3">
+          <Avatar person={item.host} size={40} />
+          <div className="min-w-0 flex-1">
+            <Name person={item.host} className="font-semibold" />
+            <div className="text-sm text-white/75">is hosting · posted {ago(item.createdAt)} ago</div>
           </div>
-        </div>
-        <button type="button" onClick={toggleSave} aria-label={saved ? "Saved" : "Save"} className="w-9 h-9 grid place-items-center text-foreground/80">
-          {saved ? <BookmarkCheck className="w-5 h-5 text-signal" /> : <Bookmark className="w-5 h-5" />}
-        </button>
-        <button type="button" onClick={share} aria-label="Share" className="w-9 h-9 grid place-items-center text-foreground/80"><Share2 className="w-5 h-5" /></button>
-        {item.kind === "plan" && <SafetyMenu kind="post" id={item.id} person={item.host} onBlocked={onChange} />}
-      </header>
-      <Link to={href} className="block rounded-2xl overflow-hidden bg-card">
-        {image && <img src={image} alt="" className="w-full aspect-[4/3] object-cover" loading="lazy" />}
-        <div className="p-4">
-          <h3 className="text-xl font-semibold leading-snug">{item.title}</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            {item.kind === "plan" ? [when(item.startsAt), item.venue || item.area].filter(Boolean).join(" · ")
-              : [item.date && new Date(`${item.date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" }), item.venue,
-                 item.kind === "trip" && item.perPerson ? `${fmtNGN(item.perPerson)} per person` : null,
-                 item.kind === "event" && item.ticketUrl ? "tickets online" : null].filter(Boolean).join(" · ")}
-          </p>
-          {item.kind === "plan" && item.body && <p className="text-sm mt-2 line-clamp-3">{item.body}</p>}
-        </div>
+          {tools(true)}
+          <SafetyMenu kind="post" id={item.id} person={item.host} onBlocked={onChange} />
+        </header>
+        <Link to={href} className="block">
+          <h3 className="text-2xl font-display leading-tight">{item.title}</h3>
+          <p className="text-[15px] text-white/80 mt-1">{[when(item.startsAt), item.venue || item.area].filter(Boolean).join(" · ")}</p>
+          {item.body && <p className="text-[15px] mt-2 line-clamp-3 text-white/90">{item.body}</p>}
+        </Link>
+        <footer className="flex items-center justify-between gap-3 pt-1">
+          <span className="text-[15px] text-white/80">
+            {item.going > 0 ? `${item.going} going · ` : ""}{item.spotsLeft > 0 ? `${item.spotsLeft} spot${item.spotsLeft === 1 ? "" : "s"} left` : "Full"}{item.cost ? ` · ${fmtNGN(item.cost)} each` : ""}
+          </span>
+          {item.myStatus === "host" ? <Link to={href} className="font-semibold text-signal">Your plan →</Link>
+            : item.myStatus === "approved" ? <Link to={`/city/rooms/${encodeURIComponent(item.roomId)}`} className="font-semibold text-signal">You're in · chat →</Link>
+            : item.myStatus === "pending" ? <span className="text-white/75">Asked ✓</span>
+            : item.spotsLeft > 0 && (
+              <button type="button" onClick={() => needProfile(() => navigate(href))} className="inline-flex items-center gap-2 rounded-full bg-signal text-ink font-semibold px-4 py-2">
+                <Hand className="w-4 h-4" /> Ask to join
+              </button>
+            )}
+        </footer>
+      </article>
+    );
+  }
+
+  // Events and trips lead with their picture, like trip cards elsewhere.
+  return (
+    <article className="rounded-2xl bg-card overflow-hidden">
+      <Link to={href} className="block relative bg-ink">
+        {image && <img src={image} alt="" className="w-full aspect-[16/10] object-cover" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />}
+        {!image && <div className="w-full aspect-[16/10]" />}
+        {dateLabel && <span className="absolute left-3 top-3 rounded-xl bg-signal text-ink text-sm font-semibold px-3 py-1.5">{dateLabel}</span>}
       </Link>
-      <footer className="flex items-center justify-between pt-3 text-sm">
-        {item.kind === "plan" ? (
-          <>
-            <span className="text-muted-foreground">{item.spotsLeft > 0 ? `${item.spotsLeft} spot${item.spotsLeft === 1 ? "" : "s"} left` : "full"}{item.cost ? ` · ${fmtNGN(item.cost)} each` : ""}</span>
-            {item.myStatus === "host" ? <Link to={href} className="font-semibold text-signal">your plan →</Link>
-              : item.myStatus === "approved" ? <Link to={`/city/rooms/${encodeURIComponent(item.roomId)}`} className="font-semibold text-signal">you're in · chat →</Link>
-              : item.myStatus === "pending" ? <span className="text-muted-foreground">asked ✓</span>
-              : item.spotsLeft > 0 && (
-                <button type="button" onClick={() => needProfile(() => navigate(href))} className="inline-flex items-center gap-2 font-semibold text-signal">
-                  <Hand className="w-5 h-5" /> ask to join
-                </button>
-              )}
-          </>
-        ) : item.kind === "event" ? (
-          <>
-            <span className="text-muted-foreground">{item.priceMin ? `from ${fmtNGN(item.priceMin)}` : "free entry"}</span>
-            <Link to={href} className="inline-flex items-center gap-2 font-semibold text-signal"><Hand className="w-5 h-5" /> make a plan</Link>
-          </>
-        ) : (
-          <>
-            <span className="text-muted-foreground">Pay in full or monthly</span>
-            <Link to={href} className="font-semibold text-signal">see trip →</Link>
-          </>
-        )}
-      </footer>
+      <div className="p-4 space-y-2">
+        <div className="flex items-start gap-2">
+          <Link to={href} className="min-w-0 flex-1">
+            <h3 className="text-xl font-display leading-tight">{item.title}</h3>
+            <p className="text-[15px] text-muted-foreground mt-1">
+              {[item.kind === "trip" ? item.agency : null, item.venue, item.kind === "trip" && item.perPerson ? `${fmtNGN(item.perPerson)} per person` : null].filter(Boolean).join(" · ")}
+            </p>
+          </Link>
+          {tools(false)}
+        </div>
+        <footer className="flex items-center justify-between gap-3">
+          <span className="text-[15px] text-muted-foreground">
+            {item.kind === "event" ? `${item.priceMin ? `From ${fmtNGN(item.priceMin)}` : "Free entry"}${item.plans ? ` · ${item.plans} plan${item.plans === 1 ? "" : "s"} going` : ""}` : "Pay in full or monthly"}
+          </span>
+          <Link to={href} className="font-semibold underline underline-offset-4 decoration-2 decoration-signal">{item.kind === "event" ? "Make a plan" : "See the trip"}</Link>
+        </footer>
+      </div>
     </article>
   );
 }
@@ -187,6 +202,7 @@ export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me
   const navigate = useNavigate();
   const [mine, setMine] = useState<RoomSummary[] | null>(null);
   const [areaRooms, setAreaRooms] = useState<AreaRoom[]>([]);
+  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     if (!me) { setMine([]); return; }
     community.rooms(city).then((r) => { setMine(r.mine); setAreaRooms(r.areas); }).catch(() => setMine([]));
@@ -205,19 +221,21 @@ export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me
     <div className="mx-auto max-w-xl px-4 pb-48 pt-2 space-y-6">
       {requests.length > 0 && (
         <section>
-          <h2 className="text-sm uppercase tracking-wider text-signal font-semibold mb-2">Message requests</h2>
+          <h2 className="font-display text-2xl mb-3">Message requests</h2>
           <ul className="space-y-2">{requests.map((r) => <RoomRow key={r.id} r={r} />)}</ul>
         </section>
       )}
       <section>
-        <h2 className="text-sm uppercase tracking-wider text-muted-foreground font-semibold mb-2">Your chats</h2>
+        <h2 className="font-display text-2xl mb-3">Your chats</h2>
         {mine?.filter((r) => r.request !== "received").length === 0 && <p className="text-sm text-muted-foreground">Join a plan or an area room below and it shows up here.</p>}
         <ul className="space-y-2">{mine?.filter((r) => r.request !== "received").map((r) => <RoomRow key={r.id} r={r} />)}</ul>
       </section>
       <section>
-        <h2 className="text-sm uppercase tracking-wider text-muted-foreground font-semibold mb-2">Area rooms in {city}</h2>
+        <h2 className="font-display text-2xl mb-3">Rooms in {city}</h2>
         <ul className="grid grid-cols-2 gap-2">
-          {areaRooms.map((a) => (
+          {[...areaRooms].sort((a, b) => Number(!a.joined) - Number(!b.joined) || b.recentMessages - a.recentMessages)
+            .filter((a, i) => showAll || i < 4 || a.joined || a.recentMessages > 0)
+            .map((a) => (
             <li key={a.id}>
               <button type="button" onClick={() => needProfile(() => navigate(`/city/rooms/${encodeURIComponent(a.id)}`))}
                 className="w-full text-left rounded-2xl bg-card p-3">
@@ -227,6 +245,11 @@ export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me
             </li>
           ))}
         </ul>
+        {!showAll && areaRooms.length > 4 && (
+          <button type="button" onClick={() => setShowAll(true)} className="mt-3 text-sm font-semibold underline underline-offset-4">
+            All {areaRooms.length} areas in {city}
+          </button>
+        )}
       </section>
     </div>
   );

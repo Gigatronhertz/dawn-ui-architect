@@ -25,11 +25,11 @@ export default function CityPerson() {
     catch (e) { setErr(e instanceof Error ? e.message : "Couldn't send."); }
   }
   return (
-    <main className="kj-dark min-h-screen bg-ink text-foreground">
+    <main className="min-h-screen bg-background text-foreground">
       <Nav />
       <div aria-hidden="true" className="h-[70px]" />
       <div className="mx-auto max-w-xl px-4 pt-4 pb-40 space-y-5">
-        <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-sm text-white/80"><ArrowLeft className="w-4 h-4" /> Back</button>
+        <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="w-4 h-4" /> Back</button>
         {err && !person && <p className="rounded-2xl bg-card p-6 text-center">{err}</p>}
         {person && (
           <>
@@ -39,7 +39,7 @@ export default function CityPerson() {
                 <Name person={person} className="font-display text-3xl" />
                 <div className="text-muted-foreground">@{person.handle}</div>
               </div>
-              {me?.id !== person.id && <SafetyMenu kind="user" id={person.id} person={person} onBlocked={() => navigate("/start/explore")} />}
+              {me?.id !== person.id && <SafetyMenu light kind="user" id={person.id} person={person} onBlocked={() => navigate("/start/explore")} />}
             </div>
             {person.bio && <p>{person.bio}</p>}
             {person.verified && <p className="text-sm text-muted-foreground">✓ Verified — a Karije agency, or has paid for a Karije trip.</p>}
@@ -47,7 +47,7 @@ export default function CityPerson() {
               <button type="button" className="kj-btn w-full" onClick={() => (me?.ready ? setDmOpen(true) : setSetup(true))}>Send a message request</button>
             )}
             <section>
-              <h2 className="text-sm uppercase tracking-wider text-muted-foreground font-semibold mb-2">Hosting</h2>
+              <h2 className="font-display text-2xl mb-3">Hosting</h2>
               {hosting.length === 0 && <p className="text-sm text-muted-foreground">No open plans right now.</p>}
               <ul className="space-y-2">
                 {hosting.map((h) => (

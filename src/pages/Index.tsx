@@ -1,244 +1,264 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Instagram } from "lucide-react";
-import { api, imageUrl, type PublicAgency } from "@/lib/api";
-import { Nav, KarijeMark } from "@/components/Nav";
-import { CARNIVAL_PHOTO } from "@/lib/photos";
-import { Footer } from "@/components/CTA";
-import { Hero } from "@/components/Hero";
-import { TripCategories } from "@/components/TripCategories";
-import { ExploreCityTeaser } from "@/components/ExploreCityTeaser";
-import { UpcomingEvents } from "@/components/UpcomingEvents";
-import { BrandIcon } from "@/lib/brandIcons";
-import { PREMIUM_LOCKED, PremiumTag } from "@/lib/premium";
+import { Nav } from "@/components/Nav";
+import { api } from "@/lib/api";
+import { community, when, type FeedItem, type Plan, type WallStatus } from "@/lib/community";
+import type { Experience, EventItem } from "@/lib/experienceTypes";
+import {
+  LAGOS_BEACH_PHOTO, LAGOS_BRIDGE_PHOTO, LAGOS_SKYLINE_PHOTO, CARNIVAL_PHOTO, BADAGRY_CLIP, BADAGRY_POSTER, PHOTO_CREDITS,
+} from "@/lib/photos";
+import type { StageLayer } from "@/components/home/HomeStage";
 
-// ── More than just a trip — the banner ──────────────────────────────────────
-const MoreThanATrip = () => (
-  <section className="pt-14 md:pt-24 md:px-8">
-    <div className="kj-dark relative overflow-hidden bg-ink md:rounded-3xl max-w-[1216px] mx-auto">
-      <img src={CARNIVAL_PHOTO} alt="Dancers at the Calabar Carnival" className="absolute inset-0 w-full h-full object-cover object-[30%_center]" loading="lazy" />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-transparent md:bg-gradient-to-l md:from-ink/90 md:via-ink/55 md:to-ink/10" />
-      <span aria-hidden="true" className="absolute top-6 right-6 md:top-10 md:right-10 text-signal opacity-90"><KarijeMark size={48} /></span>
-      <div className="relative min-h-[520px] md:min-h-[460px] flex items-end md:items-center justify-end px-6 md:px-14 py-10 md:py-12">
-        <div className="max-w-[420px] flex flex-col gap-4">
-          <p className="kj-eyebrow">The Karije experience</p>
-          <h2 className="kj-title text-white">More than just a trip.</h2>
-          <p className="text-base md:text-lg text-white/85 leading-relaxed">
-            New cities, good food, great people and the kind of weekend the group chat talks about for years.
-          </p>
-          <a href="#how" className="kj-btn rounded-full self-start px-5 py-2.5 text-sm">How it works →</a>
-        </div>
-      </div>
-    </div>
-  </section>
-);
+/**
+ * The homepage is a split stage: on one side the live 3D map of Lagos never
+ * moves; on the other the reading column goes through what Karije is — trips
+ * we run, plans to join, who's free, building your own day, paying your own
+ * share, what's on — and the map changes to show each chapter as it arrives.
+ */
+const HomeStage = lazy(() => import("@/components/home/HomeStage"));
 
-// ── What you can count on — the features row ────────────────────────────────
-const FEATURES = [
-  { icon: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z M9 12l2 2 4-4", title: "Secure payments", desc: "Card, transfer or USSD" },
-  { icon: "M8 11a3 3 0 100-6 3 3 0 000 6z M16 11a3 3 0 100-6 3 3 0 000 6z M2 20c0-3 3-5 6-5s6 2 6 5 M14 15c3 0 8 1 8 5", title: "Verified agencies", desc: "ID- and business-checked" },
-  { icon: "M4 6h16v12H4z M4 10h16 M8 15h3", title: "Pay your own share", desc: "In full, or monthly" },
-  { icon: "M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 01-3.4 0", title: "We do the chasing", desc: "Reminders go out for you" },
-];
+const CITY = "Lagos";
+const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
+const day = (d: string | null) =>
+  d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" }) : "";
 
-const FeaturesRow = () => (
-  <section className="max-w-[1280px] mx-auto px-6 md:px-8 pt-10 md:pt-14">
-    <ul className="grid grid-cols-2 md:grid-cols-4 gap-y-8">
-      {FEATURES.map((f, i) => (
-        <li key={f.title} className={`flex flex-col items-center text-center gap-2 px-3 ${i % 2 === 1 ? "border-l border-line" : ""} ${i === 2 ? "md:border-l md:border-line" : ""}`}>
-          <BrandIcon d={f.icon} className="w-7 h-7" />
-          <span className="text-sm md:text-base font-semibold">{f.title}</span>
-          <span className="text-xs md:text-sm text-muted-foreground">{f.desc}</span>
-        </li>
-      ))}
-    </ul>
-  </section>
-);
-
-// ── How it works — the pitch, in three beats ────────────────────────────────
-const STEPS = [
-  {
-    icon: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M16.5 13v7 M13 16.5h7",
-    title: "Pick or plan a trip",
-    desc: "Join a trip we already run, or tell us where the squad's headed and build the days yourself.",
-  },
-  {
-    icon: "M4 6h16v12H4z M4 10h16 M8 15h3",
-    title: "Everyone pays their share",
-    desc: "One link with the whole plan. Each person pays for their own place — all at once or monthly.",
-  },
-  {
-    icon: "M3 13l18-8-6 16-3-7z M12 14l3-3",
-    title: "We chase. You go.",
-    desc: "Reminders go out on their own, nobody fronts the money, and the trip actually happens.",
-  },
-];
-
-const HowItWorks = () => (
-  <section id="how" className="scroll-mt-24 max-w-[1280px] mx-auto px-6 md:px-8 pt-20 md:pt-28 flex flex-col gap-10 md:gap-12">
-    <div className="flex flex-col gap-3 max-w-2xl">
-      <p className="kj-eyebrow">How Karije works</p>
-      <h2 className="kj-title">Simple steps. <span className="kj-hl">Big trips.</span></h2>
-      <p className="text-base md:text-lg text-muted-foreground">Getting the squad from group chat to the road is easy. Here's how.</p>
-    </div>
-
-    <ol className="grid md:grid-cols-3 gap-0 md:gap-8">
-      {STEPS.map((s, i) => (
-        <li key={s.title} className="relative flex md:flex-col gap-5 md:gap-5 pb-8 md:pb-0">
-          {/* The line that joins the numbers — down on a phone, across on desktop */}
-          {i < STEPS.length - 1 && (
-            <span aria-hidden="true" className="absolute left-[19px] top-11 bottom-0 w-px bg-line-strong md:left-14 md:right-[-2rem] md:top-5 md:bottom-auto md:w-auto md:h-px" />
-          )}
-          <span className="relative z-10 w-10 h-10 shrink-0 rounded-full bg-signal text-ink grid place-items-center font-semibold text-sm">
-            {String(i + 1).padStart(2, "0")}
-          </span>
-          <div className="flex gap-4 items-start flex-1 md:border-0 border-b border-line md:pb-0 pb-8">
-            <span className="w-11 h-11 shrink-0 rounded-xl border border-line-strong grid place-items-center text-foreground">
-              <BrandIcon d={s.icon} className="w-5 h-5" />
-            </span>
-            <div className="flex flex-col gap-1.5">
-              <h3 className="text-xl md:text-2xl">{s.title}</h3>
-              <p className="text-sm md:text-base text-muted-foreground leading-relaxed">{s.desc}</p>
-            </div>
-          </div>
-        </li>
-      ))}
-    </ol>
-
-    <Link to="/start" className="group flex items-center gap-4 rounded-2xl bg-signal/25 hover:bg-signal/35 transition-colors px-5 py-5 md:px-7">
-      <span className="w-12 h-12 shrink-0 rounded-xl bg-signal text-ink grid place-items-center">
-        <BrandIcon d="M8 11a3 3 0 100-6 3 3 0 000 6z M16 11a3 3 0 100-6 3 3 0 000 6z M2 20c0-3 3-5 6-5s6 2 6 5 M14 15c3 0 8 1 8 5" className="w-6 h-6" />
-      </span>
-      <span className="flex-1">
-        <span className="block font-semibold">Travelling with a group?</span>
-        <span className="block text-sm text-muted-foreground">Plan it once, send one link, and let everyone pay their own way. First plan's free.</span>
-      </span>
-      <span className="text-xl transition-transform group-hover:translate-x-1" aria-hidden="true">›</span>
-    </Link>
-  </section>
-);
-
-// ── Agencies showcase ────────────────────────────────────────────────────────
-// Real, verified agencies already running trips on Karije. Renders nothing
-// when the list is empty rather than an awkward "no agencies yet" state.
-const AgenciesShowcase = () => {
-  const [agencies, setAgencies] = useState<PublicAgency[]>([]);
-
-  useEffect(() => {
-    let live = true;
-    api.getAgencies()
-      .then((d) => { if (live) setAgencies(d.agencies); })
-      .catch(() => { /* the rest of the page works fine without this */ });
-    return () => { live = false; };
-  }, []);
-
-  if (agencies.length === 0) return null;
-
-  return (
-    <section>
-      <div className="max-w-[1280px] mx-auto px-6 md:px-8 pt-20 md:pt-28 flex flex-col gap-8">
-        <div className="flex flex-col gap-3">
-          <p className="kj-eyebrow">Agencies we work with</p>
-          <h2 className="kj-title-sm">Real agencies. <span className="kj-hl">Real trips.</span></h2>
-        </div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {agencies.map((a) => {
-            const initials = a.name.trim().split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-            const logo = imageUrl(a.logoUrl);
-            return (
-              <div key={a.id} className="kj-card p-5 flex items-start gap-4">
-                <div
-                  className="w-14 h-14 rounded-xl grid place-items-center shrink-0 overflow-hidden font-display text-ink"
-                  style={logo ? { backgroundColor: "#fff" } : { backgroundColor: a.color || "#F5C518" }}
-                >
-                  {logo ? <img src={logo} alt={a.name} className="w-full h-full object-contain" /> : initials || "?"}
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-xl truncate">{a.name}</h3>
-                  {a.tagline && <p className="text-sm text-muted-foreground mt-1 leading-relaxed line-clamp-2">{a.tagline}</p>}
-                  <div className="flex items-center gap-4 mt-2 kj-label text-[11px]">
-                    <span className="text-foreground">{a.tripCount} {a.tripCount === 1 ? "trip" : "trips"}</span>
-                    {a.instagram && (
-                      <a href={a.instagram} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-muted-foreground hover:text-paper transition-colors">
-                        <Instagram className="w-3.5 h-3.5" /> Instagram
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
+const LABEL: Record<StageLayer, string> = {
+  all: "Live in Lagos",
+  trips: "Trips we run, on the map",
+  plans: "Open plans right now",
+  people: "Who's free, by area",
+  events: "What's on",
 };
 
-// ── Agencies / Pro ────────────────────────────────────────────────────────────
-const PRO_POINTS: { text: string; premium?: boolean }[] = [
-  { text: "Your brand on every trip page" },
-  { text: "Pay-monthly plans for your travellers", premium: true },
-  { text: "Reminders and chase-ups, automatic" },
-  { text: "Bookkeeping built in — keep 100% of what you collect", premium: true },
-];
-
-const AgenciesSection = () => (
-  <section id="agencies" className="max-w-[1280px] mx-auto px-6 md:px-8 pt-20 md:pt-28 pb-20 md:pb-28 grid lg:grid-cols-[1.2fr,1fr] gap-10 lg:gap-16 items-center">
-    <div className="flex flex-col gap-5">
-      <p className="kj-eyebrow">Karije Pro · For agencies</p>
-      <h2 className="kj-title-sm">Running a <span className="kj-hl">travel business?</span></h2>
-      <ul className="flex flex-col gap-3 mt-1">
-        {PRO_POINTS.map((p) => (
-          <li key={p.text} className="flex gap-3 items-start text-base md:text-lg">
-            <span className="w-6 h-6 mt-0.5 rounded-full bg-signal text-ink grid place-items-center text-xs font-bold shrink-0">✓</span>
-            <span>{p.text}{p.premium && PREMIUM_LOCKED && <> <PremiumTag className="ml-1" /></>}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-
-    <div className="bg-signal text-ink rounded-3xl p-7 md:p-9 flex flex-col gap-5">
-      <div>
-        <div className="kj-label text-xs">Karije Pro</div>
-        <div className="font-display text-5xl leading-none mt-2">₦10,000<span className="font-sans text-base font-semibold"> /month</span></div>
-      </div>
-      <p className="text-base font-medium">
-        {PREMIUM_LOCKED ? "Free while we're in beta — no card needed. Live in 10 minutes." : "Unlimited trips. No cut of what you collect. Live in 10 minutes."}
-      </p>
-      <Link to="/pro/login?mode=signup" className="kj-btn-ink text-base py-3.5">Create your agency account →</Link>
-      <Link to="/pro" className="text-sm font-semibold underline underline-offset-4">See what Pro does</Link>
-    </div>
-  </section>
-);
-
-// ── Page ──────────────────────────────────────────────────────────────────────
-const Index = () => {
+/** Parts of each section rise in as it arrives (once), heading first. */
+function useReveal() {
   useEffect(() => {
-    document.title = "Karije — Group trips, planned in minutes";
-    const meta =
-      document.querySelector('meta[name="description"]') ||
-      Object.assign(document.createElement("meta"), { name: "description" });
-    (meta as HTMLMetaElement).content =
-      "Karije plans your West African group trip end-to-end — AI itinerary, squad payments and reminders, shared in your group chat. No app download. No spreadsheet.";
-    if (!meta.parentNode) document.head.appendChild(meta);
+    const els = document.querySelectorAll<HTMLElement>("[data-rise]");
+    if (!("IntersectionObserver" in window)) { els.forEach((e) => e.classList.add("is-in")); return; }
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+    }, { rootMargin: "0px 0px 12% 0px" });
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  });
+}
+
+export default function Index() {
+  const [layer, setLayer] = useState<StageLayer>("all");
+  const [trips, setTrips] = useState<Experience[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [free, setFree] = useState<WallStatus[]>([]);
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const sections = useRef<HTMLElement[]>([]);
+  // The clip plays only while it's on screen (and never for reduced motion).
+  const clip = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = clip.current;
+    if (!v || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.25 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+  useReveal();
+
+  useEffect(() => {
+    document.title = "Karije · Group trips and plans in Lagos";
+    api.getListings(CITY).then((d) => setTrips((d.experiences ?? []).filter((e) => !e.state || e.state === CITY))).catch(() => {});
+    community.feed(CITY).then((r) => setPlans(r.items.filter((i): i is FeedItem & Plan => i.kind === "plan"))).catch(() => {});
+    community.wall(CITY).then((r) => setFree(r.statuses)).catch(() => {});
+    api.getEvents(CITY).then((r) => setEvents(r.events ?? [])).catch(() => {});
   }, []);
 
+  // The map follows the chapter being read.
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => {
+      const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (seen) setLayer((seen.target as HTMLElement).dataset.layer as StageLayer);
+    }, { threshold: [0.3, 0.6] });
+    sections.current.forEach((s) => s && io.observe(s));
+    return () => io.disconnect();
+  }, []);
+  const chapter = (i: number) => (el: HTMLElement | null) => { if (el) sections.current[i] = el; };
+
   return (
-    <main className="min-h-screen bg-background overflow-x-hidden">
+    <main className="home bg-background text-foreground">
       <Nav />
-      <Hero />
-      <ExploreCityTeaser />
-      <MoreThanATrip />
-      <FeaturesRow />
-      <HowItWorks />
-      <UpcomingEvents />
-      <TripCategories />
-      <AgenciesShowcase />
-      <AgenciesSection />
-      <Footer />
+      <div aria-hidden="true" className="h-[70px]" />
+
+      <div className="home-split">
+        {/* The stage: the live map of the city, always in view on a wide screen */}
+        <div className="home-stage kj-dark" aria-label="Live map of Lagos" data-ui>
+          <img src={LAGOS_BRIDGE_PHOTO} alt="Third Mainland Bridge, Lagos, at night" className="absolute inset-0 w-full h-full object-cover" width={1920} height={1323} />
+          <Suspense fallback={null}>
+            <HomeStage city={CITY} layer={layer} label={LABEL[layer]} />
+          </Suspense>
+        </div>
+
+        {/* The opening, then the reading column */}
+        <section ref={chapter(0)} data-layer="all" className="home-first">
+          <h1 className="home-h1 home-load">Where we dey go?</h1>
+          <p className="home-lead home-load">
+            Karije is Lagos on one map: trips we run, plans you can join and who's free tonight. Everyone pays their own share.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-8 home-load">
+            <Link to="/start/explore" className="home-btn">Open the map</Link>
+            <Link to="/start" className="home-link">Plan a trip with AI</Link>
+          </div>
+          <p className="home-live home-load">
+            Right now in Lagos: <strong>{plans.length}</strong> open plan{plans.length === 1 ? "" : "s"},{" "}
+            <strong>{free.length}</strong> {free.length === 1 ? "person" : "people"} free and <strong>{trips.length}</strong> trips you can book.
+          </p>
+        </section>
+        <div className="home-read">
+
+
+          <section ref={chapter(1)} data-layer="trips" className="home-sec" aria-labelledby="h-trips">
+            <h2 data-rise id="h-trips" className="home-h2">Trips we run</h2>
+            <p data-rise className="home-p">Picked, priced and run by Karije. Bring your squad; each person pays for their own place, in full or monthly.</p>
+            <ul data-rise className="home-menu">
+              {trips.slice(0, 8).map((t) => (
+                <li key={t.id}>
+                  <Link to={`/start/explore?view=list&trip=${encodeURIComponent(t.id)}`} className="home-menu-row">
+                    <span className="min-w-0">
+                      <span className="home-menu-name">{t.name}</span>
+                      <span className="home-menu-note">{t.location}{t.maxDays > 1 ? ` · up to ${t.maxDays} days` : " · a day out"}</span>
+                    </span>
+                    <span className="home-menu-price">{naira(t.pricePerPersonPerDay)}<span className="home-menu-per"> a day</span></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link data-rise to="/start/explore?view=list" className="home-link mt-6 inline-block">All trips in Lagos</Link>
+          </section>
+
+          <section ref={chapter(2)} data-layer="plans" className="home-sec" aria-labelledby="h-plans">
+            <h2 data-rise id="h-plans" className="home-h2">Join a plan</h2>
+            <p data-rise className="home-p">Karaoke on Friday, brunch on Sunday, a +1 for a gig. Ask to join with a line about you; the host chooses who comes, and you get the plan's chat.</p>
+            <img data-rise src={LAGOS_BRIDGE_PHOTO} alt="Third Mainland Bridge lit up at night" className="home-pic" width={1920} height={1323} loading="lazy" />
+            <ul data-rise className="home-plans">
+              {plans.slice(0, 4).map((p) => (
+                <li key={p.id}>
+                  <Link to={`/city/plans/${p.id}`} className="home-plan">
+                    <span className="home-plan-title">{p.title}</span>
+                    <span className="home-plan-meta">{p.host.name} is hosting · {when(p.startsAt)}{p.area ? ` · ${p.area}` : ""}</span>
+                    <span className="home-plan-act">{p.spotsLeft > 0 ? `${p.spotsLeft} spot${p.spotsLeft === 1 ? "" : "s"} left · ask to join` : "Full"}</span>
+                  </Link>
+                </li>
+              ))}
+              {plans.length === 0 && <li className="home-p">No open plans this minute. Post the first one: it takes thirty seconds.</li>}
+            </ul>
+            <Link data-rise to="/start/explore?compose=plan" className="home-btn mt-6">Post a plan</Link>
+          </section>
+
+          <section ref={chapter(3)} data-layer="people" className="home-sec" aria-labelledby="h-free">
+            <h2 data-rise id="h-free" className="home-h2">See who's free</h2>
+            <p data-rise className="home-p">Put a line on the Lagos wall for 24 hours — "free now", "need a +1" — with your area, never your location. Strangers can only send a request; you choose who to answer.</p>
+            <ul data-rise className="home-wall">
+              {free.slice(0, 6).map((s) => (
+                <li key={s.person.id}><strong>{s.person.name}</strong> “{s.text}”<span>{s.area || CITY}</span></li>
+              ))}
+            </ul>
+            <img data-rise src={LAGOS_BEACH_PHOTO} alt="Elegushi Beach, Lagos, late afternoon" className="home-pic" width={1920} height={887} loading="lazy" />
+            <Link data-rise to="/start/explore?compose=status" className="home-btn mt-6">Put me on the wall</Link>
+          </section>
+        </div>
+      </div>
+
+      {/* The one full-width break: the city itself */}
+      <section className="home-band kj-dark" aria-labelledby="h-build">
+        <img src={LAGOS_SKYLINE_PHOTO} alt="Lagos Island skyline across the marina" className="home-band-pic" width={1920} height={512} loading="lazy" />
+        <div className="home-band-text">
+          <h2 id="h-build" className="home-h2 text-white">Build your own day out</h2>
+          <p className="home-p text-white">Tap places on the 3D map and add them to Day 1, Day 2, Day 3. We add up what it costs each person, then you share one link and collect everyone's share.</p>
+          <Link to="/start/explore?tab=own" className="home-btn mt-6">Build on the map</Link>
+        </div>
+
+      </section>
+
+      <div className="home-wrap">
+        <section className="home-sec home-pay" aria-labelledby="h-pay">
+          <h2 data-rise id="h-pay" className="home-h2">Everyone pays their own share</h2>
+          <div className="home-runin">
+            <p data-rise><strong>To begin,</strong> share one link in the group chat. Each person opens it, says they're in and pays for their own place by card, transfer or USSD. Nobody fronts the money.</p>
+            <p data-rise><strong>If it's a big trip,</strong> they can pay monthly instead. A ₦300,000 trip over three months is ₦100,000 a month, charged to their card if they choose auto-pay.</p>
+            <p data-rise><strong>From then on,</strong> Karije chases. Reminders go out by email before places are released, so the trip actually happens.</p>
+          </div>
+          <figure data-rise className="home-figure" data-ui>
+            <div className="home-figure-row"><span>Ada</span><span>Paid in full</span><span>₦300,000</span></div>
+            <div className="home-figure-row"><span>Bola</span><span>Paying monthly · 1 of 3</span><span>₦100,000</span></div>
+            <div className="home-figure-row"><span>Chidi</span><span>Place reserved · pay by Fri</span><span>₦0</span></div>
+            <figcaption>How a squad's page shows who's paid: ₦400,000 of ₦900,000 in, two places confirmed.</figcaption>
+          </figure>
+        </section>
+
+        {events.length > 0 && (
+          <section className="home-sec" aria-labelledby="h-events" ref={chapter(4)} data-layer="events">
+            <h2 data-rise id="h-events" className="home-h2">What's on in Lagos</h2>
+            <div className="home-events-grid">
+            <ul data-rise className="home-events">
+              {events.slice(0, 4).map((e) => (
+                <li key={e.id}>
+                  <Link to={`/events/${e.id}`} className="home-event">
+                    <span className="home-event-date">{day(e.eventDate)}</span>
+                    <span className="min-w-0"><span className="home-menu-name">{e.name}</span><span className="home-menu-note">{e.location}</span></span>
+                    <span className="home-link">Make a plan</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <figure data-rise className="home-clip">
+              <video ref={clip} src={BADAGRY_CLIP} poster={BADAGRY_POSTER} muted loop playsInline preload="none" width={1280} height={768}
+                aria-label="The First Storey Building in Badagry" />
+              <figcaption>The First Storey Building, Badagry: an hour from the city, and on the map for a day out.</figcaption>
+            </figure>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Two plans, two fields */}
+      <section className="home-plans2" aria-labelledby="h-pricing">
+        <h2 id="h-pricing" className="sr-only">What it costs</h2>
+        <div className="home-field home-field-squad">
+          <h3 data-rise className="home-field-name">For your squad</h3>
+          <p data-rise className="home-field-who">Join trips, post plans, chat and pay your share. Planning with AI is free for your first trip, then ₦500 for three.</p>
+          <p data-rise className="home-field-price">Free</p>
+          <p data-rise className="home-field-per">to join, plan and pay your share</p>
+          <Link data-rise to="/start/explore" className="home-btn">Open the map</Link>
+        </div>
+        <div className="home-field home-field-pro kj-dark">
+          <h3 data-rise className="home-field-name">For agencies</h3>
+          <p data-rise className="home-field-who">Your trips on the Lagos map, monthly payment plans for travellers, reminders and bookkeeping. We pay you after each trip.</p>
+          <p data-rise className="home-field-price">₦10,000</p>
+          <p data-rise className="home-field-per">a month, cancel any time</p>
+          <Link data-rise to="/pro" className="home-btn">See Karije Pro</Link>
+        </div>
+      </section>
+
+      <section className="home-wrap home-cta" aria-labelledby="h-cta">
+        <div>
+          <h2 data-rise id="h-cta" className="home-h2">Further than Lagos</h2>
+          <p data-rise className="home-p">Tell us where the squad wants to go — Calabar for the carnival, Obudu, Idanre — and we'll build the trip around it, hotels and buses included.</p>
+          <Link data-rise to="/start" className="home-btn mt-6">Plan a trip</Link>
+        </div>
+        <img data-rise src={CARNIVAL_PHOTO} alt="Dancers at the Calabar Carnival, Cross River" className="home-pic home-cta-pic" width={1600} height={1067} loading="lazy" />
+      </section>
+
+      <footer className="home-wrap home-foot">
+        <p>Karije, group trips and plans in Lagos.</p>
+        <nav aria-label="Footer" className="home-foot-links">
+          <Link to="/start/explore">Explore</Link><Link to="/pricing">Pricing</Link><Link to="/pro">For agencies</Link>
+          <Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>
+        </nav>
+        <p>© {new Date().getFullYear()} Karije</p>
+        <p className="home-credits">
+          Photos:{" "}
+          {PHOTO_CREDITS.map((c, i) => (
+            <span key={c.page}>{i > 0 ? "; " : ""}<a href={c.page} target="_blank" rel="noopener noreferrer">{c.title}</a> by {c.artist}, {c.license}</span>
+          ))}
+          ; all via Wikimedia Commons.
+        </p>
+      </footer>
     </main>
   );
-};
-
-export default Index;
+}

@@ -7,10 +7,10 @@ import { normalisePhone } from "@/lib/phone";
 import { Avatar } from "@/components/city/bits";
 import { ProfileSetup, useCommunityMe } from "@/components/city/forms";
 import { NotificationsSheet } from "@/components/city/sections";
+import { community, when, type Plan } from "@/lib/community";
 import { Nav } from "@/components/Nav";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { tripImageUrl } from "@/lib/tripImage";
-import { OBUDU_PHOTO } from "@/lib/photos";
 
 const fmtNGN = (n: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(n);
@@ -32,6 +32,7 @@ export default function MyPlans() {
 
   const [plans, setPlans]     = useState<UserPlan[]>([]);
   const [trips, setTrips]     = useState<MyTrip[]>([]);
+  const [cityPlans, setCityPlans] = useState<Plan[]>([]);
   const [fetching, setFetching] = useState(false);
   const [error, setError]     = useState<string | null>(null);
   const cardsReveal = useScrollReveal<HTMLOListElement>();
@@ -48,6 +49,7 @@ export default function MyPlans() {
     Promise.all([
       api.getMyPlans(token).then(data => setPlans(data.plans)),
       api.getMyTrips(token).then(data => setTrips(data.trips)).catch(() => setTrips([])),
+      community.myPlans().then(d => setCityPlans(d.plans)).catch(() => setCityPlans([])),
     ])
       .catch(err => setError(err.message))
       .finally(() => setFetching(false));
@@ -69,26 +71,19 @@ export default function MyPlans() {
     <main className="min-h-screen bg-background">
       <Nav />
 
-      {/* Hero */}
-      <section className="kj-dark relative bg-ink overflow-hidden">
-        <img src={OBUDU_PHOTO} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />
-        <div aria-hidden="true" className="absolute inset-0 kj-scrim" />
-        <div aria-hidden="true" className="absolute inset-0 kj-scrim-left" />
-        <div className="relative mx-auto max-w-5xl px-6 pt-32 md:pt-40 pb-12 md:pb-16 flex flex-col gap-4">
-          <p className="kj-eyebrow">My plans</p>
-          <h1 className="text-[clamp(2.5rem,6.5vw,4.5rem)] leading-[1] text-white max-w-[14ch]">Your next adventure awaits.</h1>
-          <p className="text-base md:text-lg text-white/85 max-w-md">
-            {user.name ? `Welcome back, ${user.name.split(" ")[0]}. ` : ""}Keep track of your trips, see who's paid, and plan the next one.
-          </p>
-          <div className="flex flex-wrap items-center gap-3 mt-2">
-            <a href="#trips" className="kj-btn rounded-full px-6">View my trips <ArrowRight className="w-4 h-4" /></a>
-            <Link to="/start" className="kj-btn-outline !text-white !border-white/40 hover:!border-signal py-3 px-5">Plan a new trip</Link>
-          </div>
+      <section className="mx-auto max-w-5xl px-6 pt-28 md:pt-32 flex flex-col gap-3">
+        <h1 className="font-display text-4xl md:text-5xl leading-[1.05]">My plans</h1>
+        <p className="text-base md:text-lg max-w-xl">
+          {user.name ? `Welcome back, ${user.name.split(" ")[0]}. ` : ""}Trips you've booked, plans you're hosting or going to, and who's paid.
+        </p>
+        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+          <Link to="/start/explore" className="kj-btn rounded-full px-5">Open the map <ArrowRight className="w-4 h-4" /></Link>
+          <Link to="/start" className="rounded-full bg-secondary px-5 py-3 text-sm font-semibold hover:bg-secondary/70 transition-colors">Plan a trip with AI</Link>
         </div>
       </section>
 
-      <div id="trips" className="mx-auto max-w-5xl px-6 pt-12 md:pt-16 pb-24 space-y-6 scroll-mt-20">
-        <JoinedTrips trips={trips} />
+      <div id="trips" className="mx-auto max-w-5xl px-6 pt-10 md:pt-12 pb-32 space-y-6 scroll-mt-20">
+        <JoinedTrips trips={trips} plans={cityPlans} />
 
         <div className="flex items-end justify-between gap-4 pt-4">
           <h2 className="kj-title-sm">Plans you've made</h2>
@@ -250,20 +245,28 @@ const PLACE: Record<MyTrip["status"], { label: string; cls: string }> = {
 const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const fmtUnix = (t: number) => new Date(t * 1000).toLocaleDateString("en-NG", { day: "numeric", month: "short" });
 
-function JoinedTrips({ trips }: { trips: MyTrip[] }) {
+/**
+ * Everything coming up, in one timeline: trips you have a place on and plans
+ * you're hosting, going to or have asked to join — soonest first.
+ */
+function JoinedTrips({ trips, plans }: { trips: MyTrip[]; plans: Plan[] }) {
   const [showPast, setShowPast] = useState(false);
-  if (trips.length === 0) return null;
-  const upcoming = trips.filter(t => !t.past).sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+  if (trips.length === 0 && plans.length === 0) return null;
+  const tripAt = (t: MyTrip) => (t.date ? new Date(`${t.date}T12:00:00+01:00`).getTime() / 1000 : Number.MAX_SAFE_INTEGER);
+  const upcoming: ({ kind: "trip"; at: number; t: MyTrip } | { kind: "plan"; at: number; p: Plan })[] = [
+    ...trips.filter(t => !t.past).map(t => ({ kind: "trip" as const, at: tripAt(t), t })),
+    ...plans.map(p => ({ kind: "plan" as const, at: p.startsAt, p })),
+  ].sort((a, b) => a.at - b.at);
   const past = trips.filter(t => t.past);
   return (
     <section className="space-y-4">
       <div className="flex items-end justify-between gap-4">
-        <h2 className="kj-title-sm">Trips you're on</h2>
-        <span className="text-sm text-muted-foreground">{upcoming.length} coming up</span>
+        <h2 className="kj-title-sm">Coming up</h2>
+        <span className="text-sm text-muted-foreground">{upcoming.length} {upcoming.length === 1 ? "thing" : "things"}</span>
       </div>
       {upcoming.length === 0 && <p className="text-sm text-muted-foreground">Nothing coming up right now.</p>}
       <ul className="grid gap-3 md:grid-cols-2">
-        {upcoming.map(t => <TripPlace key={t.tripId} t={t} />)}
+        {upcoming.map(u => u.kind === "trip" ? <TripPlace key={u.t.tripId} t={u.t} /> : <PlanPlace key={u.p.id} p={u.p} />)}
       </ul>
       {past.length > 0 && (
         <div>
@@ -274,6 +277,27 @@ function JoinedTrips({ trips }: { trips: MyTrip[] }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** A plan from the city, in the same timeline: ink, like plans everywhere on Karije. */
+function PlanPlace({ p }: { p: Plan }) {
+  const role = p.myStatus === "host" ? "You're hosting" : p.myStatus === "approved" ? "You're going" : "Asked to join";
+  const link = p.myStatus === "approved" || p.myStatus === "host" ? `/city/rooms/${encodeURIComponent(p.roomId)}` : `/city/plans/${p.id}`;
+  return (
+    <li className="rounded-2xl bg-ink text-white p-4 flex flex-col gap-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-semibold truncate">{p.title}</div>
+          <div className="text-sm text-white/75 mt-0.5">{when(p.startsAt)}{p.area ? ` · ${p.area}` : ""}</div>
+        </div>
+        <span className="text-xs font-semibold px-2 py-1 rounded-full bg-signal text-ink shrink-0">{role}</span>
+      </div>
+      <div className="text-sm text-white/75">{p.myStatus === "host" ? `${p.going} going · ${p.spotsLeft} spot${p.spotsLeft === 1 ? "" : "s"} left` : `${p.host.name} is hosting`}</div>
+      <Link to={link} className="self-start text-sm font-semibold text-signal underline underline-offset-4">
+        {p.myStatus === "host" || p.myStatus === "approved" ? "Open the plan chat →" : "See the plan →"}
+      </Link>
+    </li>
   );
 }
 
@@ -318,7 +342,7 @@ function CityProfileCard() {
   const [setup, setSetup] = useState(false);
   const [bell, setBell] = useState(false);
   return (
-    <div className="kj-card p-5 flex flex-wrap items-center gap-4">
+    <div className="kj-card p-5 grid grid-cols-[auto,1fr] md:grid-cols-[auto,1fr,auto] items-center gap-4">
       {me?.ready ? <Avatar person={me} size={52} /> : <span className="w-[52px] h-[52px] rounded-full bg-secondary grid place-items-center text-xl">👋</span>}
       <div className="min-w-0 flex-1">
         <h2 className="font-semibold">{me?.ready ? <>{me.name} <span className="text-muted-foreground font-normal">@{me.handle}</span></> : "Your public profile"}</h2>
@@ -326,7 +350,7 @@ function CityProfileCard() {
           {me?.ready ? "How people see you on plans, the wall and in chats." : "Set one up to post plans, ask to join, go on the wall and chat."}
         </p>
       </div>
-      <div className="flex gap-2">
+      <div className="col-span-2 md:col-span-1 flex flex-wrap gap-2">
         {me?.ready && (
           <button type="button" onClick={() => setBell(true)} className="kj-btn-outline">
             Notifications{unread > 0 ? ` (${unread})` : ""}

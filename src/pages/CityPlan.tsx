@@ -46,18 +46,18 @@ export default function CityPlan() {
   }
 
   return (
-    <main className="kj-dark min-h-screen bg-ink text-foreground">
+    <main className="min-h-screen bg-background text-foreground">
       <Nav />
       <div aria-hidden="true" className="h-[70px]" />
       <div className="mx-auto max-w-xl px-4 pt-4 pb-40 space-y-5">
         <div className="flex items-center justify-between">
-          <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/start/explore?tab=plans&view=list"))} className="inline-flex items-center gap-2 text-sm text-white/80">
+          <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/start/explore?tab=plans&view=list"))} className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
           {plan && (
             <div className="flex items-center gap-1">
               <button type="button" onClick={share} aria-label="Share" className="w-9 h-9 grid place-items-center"><Share2 className="w-5 h-5" /></button>
-              {plan.myStatus !== "host" && <SafetyMenu kind="post" id={plan.id} person={plan.host} onBlocked={() => navigate("/start/explore?tab=plans&view=list")} />}
+              {plan.myStatus !== "host" && <SafetyMenu light kind="post" id={plan.id} person={plan.host} onBlocked={() => navigate("/start/explore?tab=plans&view=list")} />}
             </div>
           )}
         </div>
@@ -82,11 +82,11 @@ export default function CityPlan() {
             {plan.event && (
               <Link to={`/events/${plan.event.id}`} className="flex items-center gap-3 rounded-2xl bg-card p-3">
                 {plan.event.image && <img src={art(plan.event.image, 120, 120) || ""} alt="" className="w-14 h-14 rounded-xl object-cover" />}
-                <div className="min-w-0"><div className="text-xs text-signal font-semibold uppercase tracking-wider">Event</div><div className="font-semibold truncate">{plan.event.name}</div></div>
+                <div className="min-w-0"><div className="text-sm text-muted-foreground">Part of the event</div><div className="font-semibold truncate">{plan.event.name}</div></div>
               </Link>
             )}
 
-            <ul className="rounded-2xl bg-card divide-y divide-white/10">
+            <ul className="rounded-2xl bg-card divide-y divide-line">
               <li className="flex items-center gap-3 p-4"><CalendarDays className="w-5 h-5 text-signal" /> {when(plan.startsAt)}</li>
               {(plan.venue || plan.area) && (
                 <li className="flex items-center gap-3 p-4">
@@ -103,7 +103,7 @@ export default function CityPlan() {
 
             {(plan.goingPeople?.length ?? 0) > 0 && (
               <section>
-                <h2 className="text-sm uppercase tracking-wider text-muted-foreground font-semibold mb-2">Going</h2>
+                <h2 className="font-display text-2xl mb-3">Going</h2>
                 <ul className="flex flex-wrap gap-3">
                   {plan.goingPeople!.map((p) => (
                     <li key={p.id} className="flex items-center gap-2 rounded-full bg-card pl-1 pr-3 py-1"><Avatar person={p} size={28} /><Name person={p} className="text-sm" /></li>
@@ -115,7 +115,7 @@ export default function CityPlan() {
             {/* What you can do here depends on who you are */}
             {plan.myStatus === "host" ? (
               <section className="space-y-3">
-                <h2 className="text-sm uppercase tracking-wider text-muted-foreground font-semibold">Requests</h2>
+                <h2 className="font-display text-2xl">Requests</h2>
                 {(plan.requests?.length ?? 0) === 0 && <p className="text-sm text-muted-foreground">No requests yet. Share the plan to get people in.</p>}
                 <ul className="space-y-2">
                   {plan.requests?.map((r) => (
@@ -126,7 +126,7 @@ export default function CityPlan() {
                           <Name person={r.person} className="font-semibold" />
                           {r.person.handle && <Link to={`/u/${r.person.handle}`} className="block text-xs text-muted-foreground">@{r.person.handle}</Link>}
                         </div>
-                        <SafetyMenu kind="user" id={r.person.id} person={r.person} onBlocked={load} />
+                        <SafetyMenu light kind="user" id={r.person.id} person={r.person} onBlocked={load} />
                       </div>
                       {r.message && <p className="text-sm">“{r.message}”</p>}
                       <div className="flex gap-2">
