@@ -19,7 +19,7 @@ export type PickedPlace = { lat: number; lng: number; label: string; address: st
  * there (Google when the key works, the nearest neighbourhood otherwise).
  */
 export function LocationPicker({ city, center, value, onChange }: {
-  city: string; center: [number, number]; value: PickedPlace | null; onChange: (p: PickedPlace) => void;
+  city: string; center: [number, number]; value: PickedPlace | null; onChange: (p: PickedPlace, from: "search" | "map") => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
@@ -50,9 +50,9 @@ export function LocationPicker({ city, center, value, onChange }: {
         setLooking(true);
         try {
           const { place } = await community.reverseGeo(latestCity.current, c.lat, c.lng);
-          change.current({ lat: c.lat, lng: c.lng, label: place.label, address: place.address, area: place.area, exact: true });
+          change.current({ lat: c.lat, lng: c.lng, label: place.label, address: place.address, area: place.area, exact: true }, "map");
         } catch {
-          change.current({ lat: c.lat, lng: c.lng, label: "Pinned spot", address: "", area: null, exact: true });
+          change.current({ lat: c.lat, lng: c.lng, label: "Pinned spot", address: "", area: null, exact: true }, "map");
         } finally { setLooking(false); }
       }, 350);
     });
@@ -83,7 +83,7 @@ export function LocationPicker({ city, center, value, onChange }: {
   function choose(p: GeoPlace) {
     skipNext.current = true;
     map.current?.flyTo({ center: [p.lng, p.lat], zoom: p.exact ? 16.5 : 14, duration: 700 });
-    onChange({ lat: p.lat, lng: p.lng, label: p.label, address: p.address, area: p.area, exact: p.exact });
+    onChange({ lat: p.lat, lng: p.lng, label: p.label, address: p.address, area: p.area, exact: p.exact }, "search");
     setText(""); setResults([]);
   }
 

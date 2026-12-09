@@ -112,7 +112,7 @@ export const community = {
   createPlan: (body: { title: string; body?: string; city: string; area?: string | null; venue?: string; lat?: number | null; lng?: number | null; photos?: string[]; startsAt: number; spots: number; cost?: number; eventId?: string | null }) =>
     call<{ post: Plan }>("POST", "/posts", body),
   plan: (id: string) => call<{ post: Plan }>("GET", `/posts/${encodeURIComponent(id)}`),
-  updatePlan: (id: string, body: { title?: string; body?: string; spots?: number; status?: "open" | "closed" }) =>
+  updatePlan: (id: string, body: { title?: string; body?: string; spots?: number; status?: "open" | "closed"; venue?: string; lat?: number; lng?: number; photos?: string[] }) =>
     call<{ post: Plan }>("PATCH", `/posts/${encodeURIComponent(id)}`, body),
   ask: (id: string, message?: string) => call<{ status: string }>("POST", `/posts/${encodeURIComponent(id)}/ask`, { message }),
   answer: (id: string, userId: string, approve: boolean) => call<{ ok: true }>("POST", `/posts/${encodeURIComponent(id)}/answer`, { userId, approve }),

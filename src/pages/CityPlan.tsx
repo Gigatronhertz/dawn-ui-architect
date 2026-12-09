@@ -3,8 +3,11 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, MapPin, MessageCircle, Share2, Users } from "lucide-react";
 import { Nav } from "@/components/Nav";
 import { Avatar, Name, SafetyMenu } from "@/components/city/bits";
-import { ProfileSetup, useCommunityMe } from "@/components/city/forms";
-import { art, community, pic, when, type Plan } from "@/lib/community";
+import { EditPlanSheet, ProfileSetup, useCommunityMe } from "@/components/city/forms";
+import { art, community, pic, when, type CityInfo, type Plan } from "@/lib/community";
+
+/** "Venue, Area" — without repeating the area when the venue already names it. */
+const placeLine = (p: Plan) => !p.venue ? p.area || "" : p.area && !p.venue.toLowerCase().includes(p.area.toLowerCase()) ? `${p.venue}, ${p.area}` : p.venue;
 
 const fmtNGN = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 
@@ -18,6 +21,9 @@ export default function CityPlan() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [setup, setSetup] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [cities, setCities] = useState<CityInfo[]>([]);
+  useEffect(() => { community.areas().then((r) => setCities(r.cities)).catch(() => {}); }, []);
 
   const load = useCallback(() => {
     if (!id) return;
@@ -76,6 +82,11 @@ export default function CityPlan() {
                 </div>
               </Link>
               <h1 className="font-display text-4xl leading-tight">{plan.title}</h1>
+              {plan.myStatus === "host" && (
+                <button type="button" onClick={() => setEditing(true)} className="rounded-full bg-secondary px-4 py-2 text-sm font-semibold hover:bg-secondary/70 transition-colors">
+                  Edit place, photos and details
+                </button>
+              )}
               {plan.status === "closed" && <span className="inline-flex rounded-full bg-secondary px-3 py-1 text-xs">Closed — not taking new people</span>}
             </header>
 
@@ -101,7 +112,7 @@ export default function CityPlan() {
                 <li className="flex items-center gap-3 p-4">
                   <MapPin className="w-5 h-5 text-signal" />
                   <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(plan.lat != null && plan.lng != null ? `${plan.lat},${plan.lng}` : [plan.venue, plan.area, plan.city].filter(Boolean).join(", "))}`}
-                    target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{[plan.venue, plan.area].filter(Boolean).join(", ")}</a>
+                    target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{placeLine(plan)}</a>
                 </li>
               )}
               <li className="flex items-center gap-3 p-4"><Users className="w-5 h-5 text-signal" /> {plan.going} going · {plan.spotsLeft > 0 ? `${plan.spotsLeft} spot${plan.spotsLeft === 1 ? "" : "s"} left` : "full"}</li>
@@ -173,6 +184,9 @@ export default function CityPlan() {
           </>
         )}
       </div>
+      {plan && plan.myStatus === "host" && (
+        <EditPlanSheet open={editing} onClose={() => setEditing(false)} plan={plan} cities={cities} onSaved={() => load()} />
+      )}
       <ProfileSetup open={setup} onClose={() => setSetup(false)} onReady={() => { refresh(); }} me={me} />
     </main>
   );

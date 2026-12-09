@@ -374,7 +374,7 @@ router.get('/posts/:id', optionalAuth, async (req, res) => {
   res.json({ post: view });
 });
 
-/** Host edits or closes their plan. Body: { title?, body?, spots?, status?: 'open'|'closed' } */
+/** Host edits or closes their plan. Body: { title?, body?, spots?, status?: 'open'|'closed', venue?, lat?, lng?, photos?: ids[] } */
 router.patch('/posts/:id', requireAuth, async (req, res) => {
   const u = await member(req, res); if (!u) return;
   const p = await db.raw('SELECT * FROM posts WHERE id = ?', [req.params.id]);
@@ -385,7 +385,51 @@ router.patch('/posts/:id', requireAuth, async (req, res) => {
   if (b.body !== undefined) { sets.push('body = ?'); args.push(clean(b.body, 600) || null); }
   if (b.spots !== undefined) { const s = Math.round(Number(b.spots)); if (!(s >= 1 && s <= 50)) return res.status(400).json({ error: 'Spots must be 1–50.' }); sets.push('spots = ?'); args.push(s); }
   if (b.status === 'open' || b.status === 'closed') { sets.push('status = ?'); args.push(b.status); }
+  // Where it is. A new pin must be in the plan's city; its area follows the pin.
+  let moved = false;
+  if (b.venue !== undefined) {
+    const v = clean(b.venue, 120) || null;
+    if (v !== p.venue) { sets.push('venue = ?'); args.push(v); moved = true; }
+  }
+  if (b.lat !== undefined || b.lng !== undefined) {
+    const lat = Number(b.lat), lng = Number(b.lng);
+    if (!geo.inCity(p.city, lat, lng)) return res.status(400).json({ error: `That spot isn't in ${p.city}. Move the pin into the city.` });
+    if (lat !== Number(p.lat) || lng !== Number(p.lng)) {
+      sets.push('lat = ?', 'lng = ?', 'area = ?'); args.push(lat, lng, geo.nearestArea(p.city, lat, lng)); moved = true;
+    }
+  }
+  // Photos: the full new list, in order. Each is one already on this plan or
+  // a fresh upload of the host's own; anything left out comes off the plan.
+  let photoIds = null;
+  if (b.photos !== undefined) {
+    if (!Array.isArray(b.photos)) return res.status(400).json({ error: 'Photos must be a list.' });
+    photoIds = [...new Set(b.photos.map(String))];
+    if (photoIds.length > MAX_PLAN_PHOTOS) return res.status(400).json({ error: `Up to ${MAX_PLAN_PHOTOS} photos.` });
+    if (photoIds.length) {
+      const okRows = await db.rawAll(
+        `SELECT id FROM community_uploads WHERE user_id = ? AND (post_id IS NULL OR post_id = ?) AND id IN (${photoIds.map(() => '?').join(',')})`,
+        [u.id, p.id, ...photoIds]);
+      if (okRows.length !== photoIds.length) return res.status(400).json({ error: 'One of those photos is missing. Upload it again.' });
+    }
+    sets.push('image_id = ?'); args.push(photoIds[0] || null);
+  }
   if (sets.length) await db.raw(`UPDATE posts SET ${sets.join(', ')} WHERE id = ?`, [...args, p.id]);
+  if (photoIds) {
+    await db.raw('DELETE FROM post_images WHERE post_id = ?', [p.id]);
+    // Photos taken off go back to the host's uploads, free to use again.
+    await db.raw(`UPDATE community_uploads SET post_id = NULL WHERE post_id = ?`, [p.id]);
+    for (const [i, pid] of photoIds.entries()) {
+      await db.raw('INSERT INTO post_images (post_id, image_id, position) VALUES (?, ?, ?)', [p.id, pid, i]);
+      await db.raw('UPDATE community_uploads SET post_id = ? WHERE id = ?', [p.id, pid]);
+    }
+  }
+  // Tell everyone who's going or asked when the place changes.
+  if (moved) {
+    const fresh = await db.raw('SELECT venue, area FROM posts WHERE id = ?', [p.id]);
+    const where = (fresh.venue && fresh.area && fresh.venue.toLowerCase().includes(fresh.area.toLowerCase()) ? fresh.venue : [fresh.venue, fresh.area].filter(Boolean).join(', ')) || p.city;
+    const people = await db.rawAll(`SELECT user_id FROM post_members WHERE post_id = ? AND status IN ('approved', 'pending')`, [p.id]);
+    for (const m of people) await notify(m.user_id, { kind: 'plan_moved', title: `"${p.title}" has moved`, body: `Now at ${where}.`, link: `/city/plans/${p.id}` });
+  }
   const [view] = await postViews([await db.raw('SELECT * FROM posts WHERE id = ?', [p.id])], u);
   res.json({ post: view });
 });

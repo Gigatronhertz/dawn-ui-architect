@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Camera } from "lucide-react";
 import { session } from "@/lib/api";
-import { community, pic, type CityInfo, type MyProfile } from "@/lib/community";
+import { community, pic, type CityInfo, type MyProfile, type Plan } from "@/lib/community";
 import { LocationPicker, type PickedPlace } from "@/components/city/LocationPicker";
 import { Avatar, Sheet, WhenInput } from "@/components/city/bits";
 
@@ -187,10 +187,10 @@ export function NewPlanSheet({ open, onClose, city, cities, onCreated, eventId, 
   useEffect(() => { if (open && defaultTitle) setTitle(defaultTitle); }, [open, defaultTitle]);
   const info = cities.find((c) => c.city === city);
   const center: [number, number] = info?.center || [6.5244, 3.3792];
-  function pick(p: PickedPlace) {
+  function pick(p: PickedPlace, from: "search" | "map") {
     setPlace(p);
-    // The place name follows the pin until the host types their own.
-    if (!venueTouched) setVenue(p.label.startsWith("Near ") ? "" : p.label);
+    // A searched place names the plan; a dragged pin only until the host types a name.
+    if (from === "search" || !venueTouched) { setVenue(p.label.startsWith("Near ") ? "" : p.label); if (from === "search") setVenueTouched(false); }
   }
   async function submit() {
     if (!startsAt) { setErr("Pick a date and time."); return; }
@@ -253,6 +253,74 @@ export function NewPlanSheet({ open, onClose, city, cities, onCreated, eventId, 
         <p className="text-xs text-muted-foreground">People ask to join and you choose who comes. Only people you approve see the plan chat.</p>
         {err && <p className="text-sm text-destructive">{err}</p>}
         <button type="button" disabled={busy || title.trim().length < 4} onClick={submit} className="kj-btn w-full">{busy ? "Posting…" : "Post plan"}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** The host changes where the plan is and its photos (and the basics). */
+export function EditPlanSheet({ open, onClose, plan, cities, onSaved }: {
+  open: boolean; onClose: () => void; plan: Plan; cities: CityInfo[]; onSaved: (p: Plan) => void;
+}) {
+  const start = (): PickedPlace | null => plan.lat != null && plan.lng != null
+    ? { lat: plan.lat, lng: plan.lng, label: plan.venue || (plan.area ? `Near ${plan.area}` : plan.city), address: "", area: plan.area, exact: true } : null;
+  const startPhotos = () => (plan.photos || []).map((url) => ({ id: url.split("/").pop() || url, url }));
+  const [title, setTitle] = useState(plan.title);
+  const [body, setBody] = useState(plan.body);
+  const [place, setPlace] = useState<PickedPlace | null>(start);
+  const [venue, setVenue] = useState(plan.venue || "");
+  const [venueTouched, setVenueTouched] = useState(true);
+  const [photos, setPhotos] = useState(startPhotos);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setTitle(plan.title); setBody(plan.body); setPlace(start()); setVenue(plan.venue || ""); setVenueTouched(true); setPhotos(startPhotos()); setErr("");
+    // Reset from the plan each time the sheet opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, plan.id]);
+  const center: [number, number] = cities.find((c) => c.city === plan.city)?.center || [6.5244, 3.3792];
+  function pick(p: PickedPlace, from: "search" | "map") {
+    setPlace(p);
+    if (from === "search" || !venueTouched) { setVenue(p.label.startsWith("Near ") ? "" : p.label); if (from === "search") setVenueTouched(false); }
+  }
+  async function save() {
+    setBusy(true); setErr("");
+    try {
+      const r = await community.updatePlan(plan.id, {
+        title, body, venue: venue.trim() || place?.address || place?.label || "",
+        ...(place ? { lat: place.lat, lng: place.lng } : {}),
+        photos: photos.map((p) => p.id),
+      });
+      onSaved(r.post);
+      onClose();
+    } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't save that."); }
+    finally { setBusy(false); }
+  }
+  if (!open) return null;
+  return (
+    <Sheet open={open} onClose={onClose} title="Edit plan">
+      <div className="space-y-4">
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={90} aria-label="What is it"
+          className="w-full rounded-xl bg-secondary px-4 py-3 text-sm outline-none" />
+        <section className="space-y-2">
+          <h3 className="font-semibold">Where</h3>
+          <LocationPicker city={plan.city} center={center} value={place} onChange={pick} />
+          <input value={venue} onChange={(e) => { setVenue(e.target.value); setVenueTouched(true); }} maxLength={120}
+            placeholder="Place name" aria-label="Place name" className="w-full rounded-xl bg-secondary px-4 py-3 text-sm outline-none" />
+          <p className="text-xs text-muted-foreground">If you move it, everyone going or asking gets told.</p>
+        </section>
+        <section className="space-y-2">
+          <h3 className="font-semibold">Photos</h3>
+          <PlanPhotos photos={photos} setPhotos={setPhotos} />
+        </section>
+        <section className="space-y-2">
+          <h3 className="font-semibold">Details</h3>
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={600} rows={3} aria-label="Plan details"
+            className="w-full rounded-xl bg-secondary px-4 py-3 text-sm outline-none" />
+        </section>
+        {err && <p className="text-sm text-destructive">{err}</p>}
+        <button type="button" disabled={busy || title.trim().length < 4} onClick={save} className="kj-btn w-full">{busy ? "Saving…" : "Save changes"}</button>
       </div>
     </Sheet>
   );
