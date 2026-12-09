@@ -36,6 +36,7 @@ export default function MyPlans() {
   const [fetching, setFetching] = useState(false);
   const [error, setError]     = useState<string | null>(null);
   const cardsReveal = useScrollReveal<HTMLOListElement>();
+  const [tab, setTab] = useState<"coming" | "trips" | "details">("coming");
 
   useEffect(() => {
     document.title = "My Plans · Karije";
@@ -71,21 +72,34 @@ export default function MyPlans() {
     <main className="min-h-screen bg-background">
       <Nav />
 
-      <section className="mx-auto max-w-5xl px-6 pt-28 md:pt-32 flex flex-col gap-3">
-        <h1 className="font-display text-4xl md:text-5xl leading-[1.05]">My plans</h1>
-        <p className="text-base md:text-lg max-w-xl">
-          {user.name ? `Welcome back, ${user.name.split(" ")[0]}. ` : ""}Trips you've booked, plans you're hosting or going to, and who's paid.
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5 mt-1">
-          <Link to="/start/explore" className="kj-btn rounded-full px-5">Open the map <ArrowRight className="w-4 h-4" /></Link>
-          <Link to="/start" className="rounded-full bg-secondary px-5 py-3 text-sm font-semibold hover:bg-secondary/70 transition-colors">Plan a trip with AI</Link>
+      <ProfileHeader
+        firstName={user.name ? user.name.split(" ")[0] : ""}
+        counts={{ coming: trips.filter((t) => !t.past).length + cityPlans.length, trips: plans.length, hosting: cityPlans.filter((c) => c.myStatus === "host").length }}
+      />
+
+      {/* Tabs, like a profile's grid / tagged / saved */}
+      <div className="sticky top-[70px] z-20 bg-background">
+        <div role="tablist" aria-label="My plans" className="mx-auto max-w-5xl px-6 grid grid-cols-3">
+          {([["coming", "Coming up"], ["trips", "Trips planned"], ["details", "Your details"]] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              className={`py-3 text-sm font-semibold transition-colors ${tab === id ? "text-foreground shadow-[inset_0_-2px_0_hsl(var(--foreground))]" : "text-muted-foreground"}`}>
+              {label}
+            </button>
+          ))}
         </div>
-      </section>
+      </div>
 
-      <div id="trips" className="mx-auto max-w-5xl px-6 pt-10 md:pt-12 pb-32 space-y-6 scroll-mt-20">
-        <JoinedTrips trips={trips} plans={cityPlans} />
+      <div id="trips" className="mx-auto max-w-5xl px-6 pt-6 md:pt-8 pb-32 space-y-6 scroll-mt-20">
+        {tab === "coming" && (trips.length + cityPlans.length > 0 ? <JoinedTrips trips={trips} plans={cityPlans} /> : !fetching && (
+          <div className="text-center py-10 space-y-3">
+            <p className="font-display text-2xl">Nothing coming up yet</p>
+            <p className="text-sm text-muted-foreground">Join a plan, book a trip or post your own, and it shows up here.</p>
+            <Link to="/start/explore" className="kj-post-btn">Open the map</Link>
+          </div>
+        ))}
 
-        <div className="flex items-end justify-between gap-4 pt-4">
+        {tab === "trips" && <>
+        <div className="flex items-end justify-between gap-4">
           <h2 className="kj-title-sm">Plans you've made</h2>
           {plans.length > 0 && <span className="text-sm text-muted-foreground">{plans.length} saved</span>}
         </div>
@@ -162,8 +176,7 @@ export default function MyPlans() {
                       <div className="border-t border-border pt-4 space-y-3">
                         <div className="flex items-center justify-between gap-4 flex-wrap">
                           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <span className="text-base">🙌</span>
-                            {(p.participantCount ?? 0) > 0
+                                                        {(p.participantCount ?? 0) > 0
                               ? <span><span className="font-semibold text-foreground">{p.participantCount}</span> {p.participantCount === 1 ? "person" : "people"} in</span>
                               : <span>No-one has joined yet</span>
                             }
@@ -214,9 +227,10 @@ export default function MyPlans() {
           </ol>
         )}
 
-        <YourDetails />
+        </>}
 
-        <CityProfileCard />
+        {tab === "details" && <>
+        <YourDetails />
 
         <a href="mailto:hello@karije.com?subject=Help%20with%20my%20trip" className="group kj-card kj-card-hover flex items-center gap-4 p-5 mt-4">
           <span className="w-12 h-12 shrink-0 rounded-full bg-signal text-ink grid place-items-center"><MessageCircle className="w-5 h-5" /></span>
@@ -226,6 +240,7 @@ export default function MyPlans() {
           </span>
           <span className="text-xl transition-transform group-hover:translate-x-1" aria-hidden="true">›</span>
         </a>
+        </>}
       </div>
     </main>
   );
@@ -260,10 +275,7 @@ function JoinedTrips({ trips, plans }: { trips: MyTrip[]; plans: Plan[] }) {
   const past = trips.filter(t => t.past);
   return (
     <section className="space-y-4">
-      <div className="flex items-end justify-between gap-4">
-        <h2 className="kj-title-sm">Coming up</h2>
-        <span className="text-sm text-muted-foreground">{upcoming.length} {upcoming.length === 1 ? "thing" : "things"}</span>
-      </div>
+      <p className="text-sm text-muted-foreground">{upcoming.length} {upcoming.length === 1 ? "thing" : "things"} coming up, soonest first</p>
       {upcoming.length === 0 && <p className="text-sm text-muted-foreground">Nothing coming up right now.</p>}
       <ul className="grid gap-3 md:grid-cols-2">
         {upcoming.map(u => u.kind === "trip" ? <TripPlace key={u.t.tripId} t={u.t} /> : <PlanPlace key={u.p.id} p={u.p} />)}
@@ -336,31 +348,39 @@ function TripPlace({ t }: { t: MyTrip }) {
 
 // ── Karije City profile ──────────────────────────────────────────────────────
 
-/** Your public profile for plans, the wall and chats, and your notifications. */
-function CityProfileCard() {
+/** Your profile at the top of My Plans: face, counts, name, and the buttons to edit it or see what's new. */
+function ProfileHeader({ firstName, counts }: { firstName: string; counts: { coming: number; trips: number; hosting: number } }) {
   const { me, unread, refresh } = useCommunityMe();
   const [setup, setSetup] = useState(false);
   const [bell, setBell] = useState(false);
   return (
-    <div className="kj-card p-5 grid grid-cols-[auto,1fr] md:grid-cols-[auto,1fr,auto] items-center gap-4">
-      {me?.ready ? <Avatar person={me} size={52} /> : <span className="w-[52px] h-[52px] rounded-full bg-secondary grid place-items-center text-xl">👋</span>}
-      <div className="min-w-0 flex-1">
-        <h2 className="font-semibold">{me?.ready ? <>{me.name} <span className="text-muted-foreground font-normal">@{me.handle}</span></> : "Your public profile"}</h2>
+    <section className="mx-auto max-w-5xl px-6 pt-24 md:pt-28 pb-4 space-y-4">
+      <div className="flex items-center gap-6">
+        <button type="button" onClick={() => setSetup(true)} aria-label={me?.ready ? "Edit your profile" : "Set up your public profile"} className="shrink-0 rounded-full">
+          <span className={`block rounded-full p-[3px] ${me?.ready ? "bg-signal" : "bg-secondary"}`}>
+            <span className="block rounded-full p-[3px] bg-background"><Avatar person={me?.ready ? me : { name: firstName || "You", photo: null }} size={84} /></span>
+          </span>
+        </button>
+        <dl className="flex-1 grid grid-cols-3 text-center">
+          {([[counts.coming, "coming up"], [counts.trips, "trips planned"], [counts.hosting, "hosting"]] as const).map(([n, l]) => (
+            <div key={l} className="flex flex-col-reverse"><dt className="text-xs md:text-sm text-muted-foreground">{l}</dt><dd className="text-xl font-bold">{n}</dd></div>
+          ))}
+        </dl>
+      </div>
+      <div>
+        <h1 className="font-semibold text-lg">{me?.ready ? me.name : firstName || "My plans"}{me?.ready && <span className="text-muted-foreground font-normal"> @{me.handle}</span>}</h1>
         <p className="text-sm text-muted-foreground">
-          {me?.ready ? "How people see you on plans, the wall and in chats." : "Set one up to post plans, ask to join, go on the wall and chat."}
+          {me?.ready ? "Trips you've booked, plans you're hosting or going to, and who's paid." : "Your public profile is how people see you on plans, the wall and in chats."}
         </p>
       </div>
-      <div className="col-span-2 md:col-span-1 flex flex-wrap gap-2">
-        {me?.ready && (
-          <button type="button" onClick={() => setBell(true)} className="kj-btn-outline">
-            Notifications{unread > 0 ? ` (${unread})` : ""}
-          </button>
-        )}
-        <button type="button" onClick={() => setSetup(true)} className="kj-btn rounded-full text-sm px-5 py-2">{me?.ready ? "Edit" : "Set up"}</button>
+      <div className="grid grid-cols-3 gap-2">
+        <button type="button" onClick={() => setSetup(true)} className="kj-post-btn is-quiet justify-center">{me?.ready ? "Edit profile" : "Set up profile"}</button>
+        <button type="button" onClick={() => setBell(true)} className="kj-post-btn is-quiet justify-center">Alerts{unread > 0 ? ` (${unread})` : ""}</button>
+        <Link to="/start" className="kj-post-btn justify-center">Plan a trip</Link>
       </div>
       <ProfileSetup open={setup} onClose={() => setSetup(false)} onReady={refresh} me={me} />
       <NotificationsSheet open={bell} onClose={() => { setBell(false); refresh(); }} />
-    </div>
+    </section>
   );
 }
 

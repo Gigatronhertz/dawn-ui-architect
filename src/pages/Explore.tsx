@@ -1876,7 +1876,7 @@ export default function Explore() {
           )}
           {tab === "people" && (
             <div className="-mx-6 md:mx-0">
-              <PeopleWall city={city} area="" reload={cityReload} meReady={!!cityMe?.ready} needProfile={needProfile}
+              <PeopleWall city={city} area="" reload={cityReload} meReady={!!cityMe?.ready} me={cityMe} needProfile={needProfile}
                 onSetStatus={() => needProfile(() => setComposing("status"))} onMine={setMyStatus} />
             </div>
           )}

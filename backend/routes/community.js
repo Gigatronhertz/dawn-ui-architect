@@ -200,8 +200,14 @@ router.get('/people/:handle', optionalAuth, async (req, res) => {
   const u = await db.raw('SELECT * FROM users WHERE lower(handle) = lower(?) AND public_profile = 1 AND banned_at IS NULL', [req.params.handle]);
   const viewer = await me(req);
   if (!u || (viewer && (await blockedSet(viewer.id)).has(u.id))) return res.status(404).json({ error: 'No one here by that name.' });
-  const hosting = await db.rawAll(`SELECT id, title, city, area, starts_at, spots FROM posts WHERE user_id = ? AND status = 'open' AND starts_at > ? ORDER BY starts_at LIMIT 10`, [u.id, now() - 3 * 3600]);
-  res.json({ person: { ...card(u, await verifiedSet([u.id])), bio: u.bio || '' }, hosting });
+  const hosting = (await db.rawAll(`SELECT id, title, city, area, starts_at, spots, image_id FROM posts WHERE user_id = ? AND status = 'open' AND starts_at > ? ORDER BY starts_at LIMIT 12`, [u.id, now() - 3 * 3600]))
+    .map(({ image_id, ...h }) => ({ ...h, image: imgUrl(image_id) }));
+  // Counts for the profile header: plans hosted and plans gone to (only ones that weren't removed).
+  const hosted = await db.raw(`SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND status <> 'removed'`, [u.id]);
+  const went = await db.raw(`SELECT COUNT(*) AS n FROM post_members m JOIN posts p ON p.id = m.post_id WHERE m.user_id = ? AND m.status = 'approved' AND p.status <> 'removed'`, [u.id]);
+  const st = await db.raw('SELECT text, area FROM statuses WHERE user_id = ? AND expires_at > ?', [u.id, now()]);
+  res.json({ person: { ...card(u, await verifiedSet([u.id])), bio: u.bio || '' }, hosting,
+    stats: { hosted: Number(hosted?.n || 0), went: Number(went?.n || 0) }, status: st ? { text: st.text, area: st.area } : null });
 });
 
 // ── Open plans ─────────────────────────────────────────────────────────────

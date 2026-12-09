@@ -4,7 +4,7 @@ import { Bookmark, BookmarkCheck, Hand, Share2 } from "lucide-react";
 import { Avatar, Name, SafetyMenu, Sheet } from "@/components/city/bits";
 import {
   ago, art, community, pic, when,
-  type AreaRoom, type FeedItem, type Notification, type RoomSummary, type WallStatus,
+  type AreaRoom, type FeedItem, type Person, type Notification, type RoomSummary, type WallStatus,
 } from "@/lib/community";
 
 /**
@@ -66,78 +66,64 @@ function FeedCard({ item, signedIn, needProfile, onChange }: { item: FeedItem; s
     </>
   );
 
-  // Plans are ink cards everywhere on Karije: the host, the plan, who's going, one action.
-  if (item.kind === "plan") {
-    return (
-      <article className="kj-dark rounded-2xl bg-ink text-white p-5 space-y-3">
-        {item.image && (
-          <Link to={`/city/plans/${item.id}`} className="block -mx-5 -mt-5 mb-4" tabIndex={-1} aria-hidden="true">
-            <img src={pic(item.image) || ""} alt="" loading="lazy" className="w-full h-44 object-cover rounded-t-2xl"
-              onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} />
-          </Link>
-        )}
-        <header className="flex items-center gap-3">
-          <Avatar person={item.host} size={40} />
-          <div className="min-w-0 flex-1">
-            <Name person={item.host} className="font-semibold" />
-            <div className="text-sm text-white/75">is hosting · posted {ago(item.createdAt)} ago</div>
-          </div>
-          {tools(true)}
-          <SafetyMenu kind="post" id={item.id} person={item.host} onBlocked={onChange} />
-        </header>
-        <Link to={href} className="block">
-          <h3 className="text-2xl font-display leading-tight">{item.title}</h3>
-          <p className="text-[15px] text-white/80 mt-1">{[when(item.startsAt), item.venue || item.area].filter(Boolean).join(" · ")}</p>
-          {item.body && <p className="text-[15px] mt-2 line-clamp-3 text-white/90">{item.body}</p>}
-        </Link>
-        <footer className="flex items-center justify-between gap-3 pt-1">
-          <span className="text-[15px] text-white/80">
-            {item.going > 0 ? `${item.going} going · ` : ""}{item.spotsLeft > 0 ? `${item.spotsLeft} spot${item.spotsLeft === 1 ? "" : "s"} left` : "Full"}{item.cost ? ` · ${fmtNGN(item.cost)} each` : ""}
-          </span>
-          {item.myStatus === "host" ? <Link to={href} className="font-semibold text-signal">Your plan →</Link>
-            : item.myStatus === "approved" ? <Link to={`/city/rooms/${encodeURIComponent(item.roomId)}`} className="font-semibold text-signal">You're in · chat →</Link>
-            : item.myStatus === "pending" ? <span className="text-white/75">Asked ✓</span>
-            : item.spotsLeft > 0 && (
-              <button type="button" onClick={() => needProfile(() => navigate(href))} className="inline-flex items-center gap-2 rounded-full bg-signal text-ink font-semibold px-4 py-2">
-                <Hand className="w-4 h-4" /> Ask to join
-              </button>
-            )}
-        </footer>
-      </article>
-    );
-  }
-
-  // Events and trips lead with their picture, like trip cards elsewhere.
+  // Every card is a post: who, the picture (or the plan set large), a row of actions, then the caption.
+  const head = item.kind === "plan"
+    ? { who: <Name person={item.host} className="font-semibold" />, avatar: <span className="rounded-full p-[2px] bg-signal"><span className="block rounded-full p-[2px] bg-card"><Avatar person={item.host} size={34} /></span></span>,
+        sub: [item.area || item.venue, `${ago(item.createdAt)} ago`].filter(Boolean).join(" · ") }
+    : { who: <span className="font-semibold">{item.kind === "trip" ? item.agency : item.venue || "Event"}</span>,
+        avatar: <span className="w-[42px] h-[42px] rounded-full bg-ink text-signal grid place-items-center font-display text-lg">{(item.kind === "trip" ? item.agency : item.title)[0]}</span>,
+        sub: item.kind === "trip" ? "Trip" : "Event" };
+  const action = item.kind === "plan"
+    ? item.myStatus === "host" ? <Link to={href} className="kj-post-btn is-dark">Your plan</Link>
+      : item.myStatus === "approved" ? <Link to={`/city/rooms/${encodeURIComponent(item.roomId)}`} className="kj-post-btn is-dark">Open the chat</Link>
+      : item.myStatus === "pending" ? <span className="kj-post-btn is-quiet">Asked to join</span>
+      : item.spotsLeft > 0 ? <button type="button" onClick={() => needProfile(() => navigate(href))} className="kj-post-btn"><Hand className="w-4 h-4" /> Ask to join</button>
+      : <span className="kj-post-btn is-quiet">Full</span>
+    : <Link to={href} className="kj-post-btn">{item.kind === "event" ? "Make a plan" : "See the trip"}</Link>;
+  const pic1 = item.kind === "plan" ? pic(item.image) : image;
   return (
-    <article className="rounded-2xl bg-card overflow-hidden">
-      <Link to={href} className="block relative bg-ink">
-        {image && <img src={image} alt="" className="w-full aspect-[16/10] object-cover" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />}
-        {!image && <div className="w-full aspect-[16/10]" />}
-        {dateLabel && <span className="absolute left-3 top-3 rounded-xl bg-signal text-ink text-sm font-semibold px-3 py-1.5">{dateLabel}</span>}
-      </Link>
-      <div className="p-4 space-y-2">
-        <div className="flex items-start gap-2">
-          <Link to={href} className="min-w-0 flex-1">
-            <h3 className="text-xl font-display leading-tight">{item.title}</h3>
-            <p className="text-[15px] text-muted-foreground mt-1">
-              {[item.kind === "trip" ? item.agency : null, item.venue, item.kind === "trip" && item.perPerson ? `${fmtNGN(item.perPerson)} per person` : null].filter(Boolean).join(" · ")}
-            </p>
-          </Link>
-          {tools(false)}
+    <article className="rounded-3xl bg-card overflow-hidden">
+      <header className="flex items-center gap-3 px-3 py-2.5">
+        {head.avatar}
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate">{head.who}</div>
+          <div className="text-xs text-muted-foreground truncate">{head.sub}</div>
         </div>
-        <footer className="flex items-center justify-between gap-3">
-          <span className="text-[15px] text-muted-foreground">
-            {item.kind === "event" ? `${item.priceMin ? `From ${fmtNGN(item.priceMin)}` : "Free entry"}${item.plans ? ` · ${item.plans} plan${item.plans === 1 ? "" : "s"} going` : ""}` : "Pay in full or monthly"}
-          </span>
-          <Link to={href} className="font-semibold underline underline-offset-4 decoration-2 decoration-signal">{item.kind === "event" ? "Make a plan" : "See the trip"}</Link>
-        </footer>
+        {item.kind === "plan" && <SafetyMenu light kind="post" id={item.id} person={item.host} onBlocked={onChange} />}
+      </header>
+      <Link to={href} className="block relative" aria-label={item.title}>
+        {pic1 ? (
+          <img src={pic1} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover bg-secondary"
+            onError={(e) => { e.currentTarget.replaceWith(Object.assign(document.createElement("div"), { className: "w-full aspect-[4/3] bg-secondary" })); }} />
+        ) : (
+          <span className="flex items-end w-full aspect-[4/3] bg-signal text-ink p-5 font-display text-[28px] leading-[1.08]">{item.title}</span>
+        )}
+        {dateLabel && <span className="absolute left-3 top-3 rounded-full bg-ink text-white text-sm font-semibold px-3 py-1.5">{dateLabel}</span>}
+      </Link>
+      <div className="flex items-center gap-1 px-3 pt-3">
+        {action}
+        <span className="ml-auto flex items-center">{tools(false)}</span>
+      </div>
+      <div className="px-4 pt-2 pb-4 space-y-1 text-[15px]">
+        {item.kind === "plan" && (
+          <p className="font-semibold">{item.going > 0 ? `${item.going} going · ` : ""}{item.spotsLeft > 0 ? `${item.spotsLeft} spot${item.spotsLeft === 1 ? "" : "s"} left` : "Full"}{item.cost ? ` · about ${fmtNGN(item.cost)} each` : ""}</p>
+        )}
+        <Link to={href} className="block">
+          {(pic1 || item.kind !== "plan") && <span className="font-semibold">{item.title} </span>}
+          {item.kind === "plan" && item.body && <span className="line-clamp-2">{item.body}</span>}
+        </Link>
+        <p className="text-sm text-muted-foreground">
+          {item.kind === "plan" ? [when(item.startsAt), item.venue].filter(Boolean).join(" · ")
+            : item.kind === "event" ? `${item.priceMin ? `From ${fmtNGN(item.priceMin)}` : "Free entry"}${item.plans ? ` · ${item.plans} plan${item.plans === 1 ? "" : "s"} going` : ""}`
+            : `${item.perPerson ? `${fmtNGN(item.perPerson)} per person · ` : ""}pay in full or monthly`}
+        </p>
       </div>
     </article>
   );
 }
 
-export function PeopleWall({ city, area, reload, meReady, needProfile, onSetStatus, onMine }: {
-  city: string; area: string; reload: number; meReady: boolean; needProfile: (go: () => void) => void;
+export function PeopleWall({ city, area, reload, meReady, me = null, needProfile, onSetStatus, onMine }: {
+  city: string; area: string; reload: number; meReady: boolean; me?: Pick<Person, "name" | "photo"> | null; needProfile: (go: () => void) => void;
   onSetStatus: () => void; onMine: (m: { text: string; area: string | null } | null) => void;
 }) {
   const [list, setList] = useState<WallStatus[] | null>(null);
@@ -149,21 +135,29 @@ export function PeopleWall({ city, area, reload, meReady, needProfile, onSetStat
   useEffect(() => { load(); }, [load, reload]);
   return (
     <div className="mx-auto max-w-3xl px-4 pb-48 pt-2">
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <button type="button" onClick={onSetStatus}
-          className="rounded-3xl bg-ink text-white p-4 min-h-[170px] text-left flex flex-col justify-between">
-          <span className="text-signal font-semibold">you</span>
-          <span className="text-lg font-semibold leading-snug">{mine ? mine.text : meReady ? "set your status" : "join to go on the wall"}</span>
-        </button>
-        {list?.map((s) => (
-          <button type="button" key={s.person.id} onClick={() => setOpen(s)}
-            className="rounded-3xl bg-card p-4 min-h-[170px] text-left flex flex-col justify-between gap-3">
-            <span className="flex items-center gap-2 min-w-0"><Avatar person={s.person} size={36} /><Name person={s.person} className="text-foreground/80" /></span>
-            <span className="text-lg leading-snug">{s.text}</span>
-            <span className="text-xs text-muted-foreground">{s.area || city} · {ago(s.at)}</span>
+      {/* Notes over faces: what each person's up for, where, and how long ago. */}
+      <ul className="grid grid-cols-3 md:grid-cols-4 gap-x-3 gap-y-6 pt-10">
+        <li>
+          <button type="button" onClick={onSetStatus} className="kj-note w-full">
+            <span className="kj-note-text is-mine">{mine ? mine.text : meReady ? "What are you up for?" : "Join to go on the wall"}</span>
+            <span className="relative">
+              <span className={`block rounded-full p-[3px] ${mine ? "bg-signal" : "bg-secondary"}`}><span className="block rounded-full p-[2px] bg-background"><Avatar person={me} size={68} /></span></span>
+              {!mine && <span className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-signal text-ink grid place-items-center font-bold ring-2 ring-background">+</span>}
+            </span>
+            <span className="text-sm font-semibold">You</span>
           </button>
+        </li>
+        {list?.map((s) => (
+          <li key={s.person.id}>
+            <button type="button" onClick={() => setOpen(s)} className="kj-note w-full">
+              <span className="kj-note-text">{s.text}</span>
+              <span className="block rounded-full p-[3px] bg-signal"><span className="block rounded-full p-[2px] bg-background"><Avatar person={s.person} size={68} /></span></span>
+              <span className="text-sm font-semibold truncate max-w-full">{s.person.name.split(" ")[0]}</span>
+              <span className="text-xs text-muted-foreground -mt-1 truncate max-w-full">{s.area || city} · {ago(s.at)}</span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
       {list?.length === 0 && <p className="text-center text-sm text-muted-foreground mt-8">No one's on the {area || city} wall yet. Be the first.</p>}
       <PersonSheet status={open} onClose={() => setOpen(null)} needProfile={needProfile} onBlocked={() => { setOpen(null); load(); }} />
     </div>
@@ -204,76 +198,113 @@ function PersonSheet({ status, onClose, needProfile, onBlocked }: { status: Wall
   );
 }
 
-export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me: { ready: boolean } | null; needProfile: (go: () => void) => void; onSetup: () => void }) {
+export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me: (Pick<Person, "name" | "photo"> & { ready: boolean }) | null; needProfile: (go: () => void) => void; onSetup: () => void }) {
   const navigate = useNavigate();
   const [mine, setMine] = useState<RoomSummary[] | null>(null);
   const [areaRooms, setAreaRooms] = useState<AreaRoom[]>([]);
-  const [showAll, setShowAll] = useState(false);
+  const [free, setFree] = useState<WallStatus[]>([]);
+  const [myNote, setMyNote] = useState<{ text: string } | null>(null);
+  const [open, setOpen] = useState<WallStatus | null>(null);
+  const [q, setQ] = useState("");
+  const [showRequests, setShowRequests] = useState(false);
+  const load = useCallback(() => {
+    community.wall(city).then((r) => { setFree(r.statuses.filter((x) => !x.mine)); setMyNote(r.mine); }).catch(() => setFree([]));
+  }, [city]);
   useEffect(() => {
+    load();
     if (!me) { setMine([]); return; }
     community.rooms(city).then((r) => { setMine(r.mine); setAreaRooms(r.areas); }).catch(() => setMine([]));
-  }, [city, me]);
+  }, [city, me, load]);
   const requests = useMemo(() => (mine || []).filter((r) => r.request === "received"), [mine]);
-  if (!me) {
-    return (
-      <div className="mx-auto max-w-md px-4 pt-10 text-center space-y-3">
-        <p className="font-display text-2xl">Chat with your plans and your area</p>
-        <p className="text-sm text-muted-foreground">Every plan has its own chat for the people going, and each area has an open room.</p>
-        <button type="button" className="kj-btn" onClick={onSetup}>Join the city</button>
-      </div>
-    );
-  }
+  const chats = useMemo(() => (mine || []).filter((r) => r.request !== "received" && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()))), [mine, q]);
+  const rooms = [...areaRooms].sort((a, b) => Number(!a.joined) - Number(!b.joined) || b.recentMessages - a.recentMessages);
+
   return (
-    <div className="mx-auto max-w-xl px-4 pb-48 pt-2 space-y-6">
-      {requests.length > 0 && (
-        <section>
-          <h2 className="font-display text-2xl mb-3">Message requests</h2>
-          <ul className="space-y-2">{requests.map((r) => <RoomRow key={r.id} r={r} />)}</ul>
-        </section>
-      )}
-      <section>
-        <h2 className="font-display text-2xl mb-3">Your chats</h2>
-        {mine?.filter((r) => r.request !== "received").length === 0 && <p className="text-sm text-muted-foreground">Join a plan or an area room below and it shows up here.</p>}
-        <ul className="space-y-2">{mine?.filter((r) => r.request !== "received").map((r) => <RoomRow key={r.id} r={r} />)}</ul>
-      </section>
-      <section>
-        <h2 className="font-display text-2xl mb-3">Rooms in {city}</h2>
-        <ul className="grid grid-cols-2 gap-2">
-          {[...areaRooms].sort((a, b) => Number(!a.joined) - Number(!b.joined) || b.recentMessages - a.recentMessages)
-            .filter((a, i) => showAll || i < 4 || a.joined || a.recentMessages > 0)
-            .map((a) => (
-            <li key={a.id}>
-              <button type="button" onClick={() => needProfile(() => navigate(`/city/rooms/${encodeURIComponent(a.id)}`))}
-                className="w-full text-left rounded-2xl bg-card p-3">
-                <div className="font-semibold truncate">{a.area || `All of ${city}`}</div>
-                <div className="text-xs text-muted-foreground">{a.recentMessages ? `${a.recentMessages} today` : "quiet"}{a.joined ? " · joined" : ""}</div>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {!showAll && areaRooms.length > 4 && (
-          <button type="button" onClick={() => setShowAll(true)} className="mt-3 text-sm font-semibold underline underline-offset-4">
-            All {areaRooms.length} areas in {city}
+    <div className="mx-auto max-w-xl pb-48">
+      {/* Notes: who's free right now. Tap a face to send a request. */}
+      <div className="flex gap-4 overflow-x-auto no-scrollbar px-4 pt-10 pb-2" aria-label={`Free now in ${city}`}>
+        <Link to="/start/explore?compose=status" className="kj-note shrink-0 w-[76px]">
+          <span className="kj-note-text is-mine">{myNote ? myNote.text : "Your note"}</span>
+          <span className="relative">
+            <Avatar person={me} size={64} />
+            {!myNote && <span className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-signal text-ink grid place-items-center font-bold ring-2 ring-background">+</span>}
+          </span>
+          <span className="text-xs">You</span>
+        </Link>
+        {free.map((f) => (
+          <button key={f.person.id} type="button" onClick={() => setOpen(f)} className="kj-note shrink-0 w-[76px]">
+            <span className="kj-note-text">{f.text}</span>
+            <span className="block rounded-full p-[2px] bg-signal"><span className="block rounded-full p-[2px] bg-background"><Avatar person={f.person} size={58} /></span></span>
+            <span className="text-xs truncate max-w-full">{f.person.name.split(" ")[0]}</span>
           </button>
-        )}
-      </section>
+        ))}
+      </div>
+
+      {!me ? (
+        <div className="px-4 pt-8 text-center space-y-3">
+          <p className="font-display text-2xl">Chat with your plans and your area</p>
+          <p className="text-sm text-muted-foreground">Every plan has its own chat for the people going, and each area has an open room.</p>
+          <button type="button" className="kj-btn" onClick={onSetup}>Join the city</button>
+        </div>
+      ) : (
+        <>
+          <div className="px-4 pt-4">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your chats" aria-label="Search your chats"
+              className="w-full rounded-full bg-secondary px-4 py-2.5 text-[15px] outline-none" />
+          </div>
+
+          <div className="flex items-baseline justify-between px-4 pt-5 pb-1">
+            <h2 className="font-semibold text-lg">{showRequests ? "Message requests" : "Messages"}</h2>
+            {(requests.length > 0 || showRequests) && (
+              <button type="button" onClick={() => setShowRequests(!showRequests)} className="text-sm font-semibold text-foreground underline decoration-signal decoration-2 underline-offset-4">
+                {showRequests ? "Back to messages" : `Requests (${requests.length})`}
+              </button>
+            )}
+          </div>
+          <ul>
+            {(showRequests ? requests : chats).map((r) => <RoomRow key={r.id} r={r} />)}
+          </ul>
+          {!showRequests && chats.length === 0 && (
+            <p className="px-4 py-6 text-[15px] text-muted-foreground">{q ? "No chats match that." : "Join a plan or an area room and it shows up here."}</p>
+          )}
+
+          <h2 className="font-semibold text-lg px-4 pt-6 pb-3">Rooms in {city}</h2>
+          <div className="flex gap-4 overflow-x-auto no-scrollbar px-4" aria-label={`Area rooms in ${city}`}>
+            {rooms.map((a) => (
+              <button key={a.id} type="button" onClick={() => needProfile(() => navigate(`/city/rooms/${encodeURIComponent(a.id)}`))}
+                className="kj-note shrink-0 w-[72px]">
+                <span className={`relative w-16 h-16 rounded-full grid place-items-center font-display text-2xl ${a.joined ? "bg-signal text-ink" : "bg-ink text-white"}`}>
+                  {(a.area || city)[0]}
+                  {a.recentMessages > 0 && <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-signal text-ink text-[11px] font-bold grid place-items-center ring-2 ring-background">{a.recentMessages}</span>}
+                </span>
+                <span className="text-xs truncate max-w-full">{a.area || `All of ${city}`}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <PersonSheet status={open} onClose={() => setOpen(null)} needProfile={needProfile} onBlocked={() => { setOpen(null); load(); }} />
     </div>
   );
 }
 
 function RoomRow({ r }: { r: RoomSummary }) {
+  const preview = r.request === "received" ? "Wants to chat" : r.request === "sent" ? "Request sent" : r.lastMessage || "No messages yet";
   return (
     <li>
-      <Link to={`/city/rooms/${encodeURIComponent(r.id)}`} className="flex items-center gap-3 rounded-2xl bg-card p-3">
-        {r.with ? <Avatar person={r.with} size={44} /> : (
-          <span className="w-11 h-11 rounded-full bg-secondary grid place-items-center text-xs font-bold">{r.kind === "plan" ? "PLAN" : "AREA"}</span>
+      <Link to={`/city/rooms/${encodeURIComponent(r.id)}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-secondary/60 active:bg-secondary transition-colors">
+        {r.with ? <Avatar person={r.with} size={56} /> : (
+          <span className={`w-14 h-14 rounded-full grid place-items-center font-display text-xl shrink-0 ${r.kind === "plan" ? "bg-signal text-ink" : "bg-ink text-white"}`}>
+            {(r.area || r.name).trim()[0]?.toUpperCase()}
+          </span>
         )}
         <div className="min-w-0 flex-1">
-          <div className="font-semibold truncate">{r.name}</div>
-          <div className="text-sm text-muted-foreground truncate">{r.request === "received" ? "wants to chat" : r.request === "sent" ? "request sent" : r.lastMessage || "no messages yet"}</div>
+          <div className={`truncate ${r.unread ? "font-bold" : "font-medium"}`}>{r.name}</div>
+          <div className={`text-sm truncate ${r.unread ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+            {preview}{r.lastAt ? ` · ${ago(r.lastAt)}` : ""}
+          </div>
         </div>
-        {r.lastAt && <span className="text-xs text-muted-foreground">{ago(r.lastAt)}</span>}
-        {r.unread && <span className="w-2.5 h-2.5 rounded-full bg-signal" aria-label="Unread" />}
+        {r.unread && <span className="w-2.5 h-2.5 rounded-full bg-signal shrink-0" aria-label="Unread" />}
       </Link>
     </li>
   );

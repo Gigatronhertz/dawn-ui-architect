@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BadgeCheck } from "lucide-react";
 import { Nav } from "@/components/Nav";
 import { Avatar, Name, SafetyMenu, Sheet } from "@/components/city/bits";
 import { ProfileSetup, useCommunityMe } from "@/components/city/forms";
-import { community, when, type Person } from "@/lib/community";
+import { community, pic, when, type Person } from "@/lib/community";
 
 /** /u/:handle — someone's public city profile and the plans they're hosting. */
 export default function CityPerson() {
@@ -12,13 +12,15 @@ export default function CityPerson() {
   const navigate = useNavigate();
   const { me, refresh } = useCommunityMe();
   const [person, setPerson] = useState<(Person & { bio: string }) | null>(null);
-  const [hosting, setHosting] = useState<{ id: string; title: string; area: string | null; starts_at: number }[]>([]);
+  const [hosting, setHosting] = useState<{ id: string; title: string; area: string | null; starts_at: number; image: string | null }[]>([]);
+  const [stats, setStats] = useState<{ hosted: number; went: number } | null>(null);
+  const [note, setNote] = useState<{ text: string; area: string | null } | null>(null);
   const [err, setErr] = useState("");
   const [dmOpen, setDmOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const [setup, setSetup] = useState(false);
   useEffect(() => {
-    community.person(handle).then((r) => { setPerson(r.person); setHosting(r.hosting); document.title = `${r.person.name} · Karije City`; }).catch((e) => setErr(e.message));
+    community.person(handle).then((r) => { setPerson(r.person); setHosting(r.hosting); setStats(r.stats || null); setNote(r.status || null); document.title = `${r.person.name} · Karije City`; }).catch((e) => setErr(e.message));
   }, [handle]);
   async function send() {
     try { const r = await community.dm(person!.id, msg); navigate(`/city/rooms/${encodeURIComponent(r.roomId)}`); }
@@ -29,31 +31,44 @@ export default function CityPerson() {
       <Nav />
       <div aria-hidden="true" className="h-[70px]" />
       <div className="mx-auto max-w-xl px-4 pt-4 pb-40 space-y-5">
-        <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="w-4 h-4" /> Back</button>
+        <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-sm font-semibold"><ArrowLeft className="w-5 h-5" /> {person ? `@${person.handle}` : "Back"}</button>
         {err && !person && <p className="rounded-2xl bg-card p-6 text-center">{err}</p>}
         {person && (
           <>
-            <div className="flex items-center gap-4">
-              <Avatar person={person} size={80} />
-              <div className="min-w-0 flex-1">
-                <Name person={person} className="font-display text-3xl" />
-                <div className="text-muted-foreground">@{person.handle}</div>
+            {/* Profile header: face (ringed when free), counts, name, bio */}
+            <div className={`flex items-center gap-4 ${note ? "pt-10" : ""}`}>
+              <div className="relative shrink-0 w-fit">
+                {note && <span className="kj-note-text absolute -top-10 left-1/2 -translate-x-1/2 w-max max-w-[9rem] z-10">{note.text}</span>}
+                <span className={`flex w-fit rounded-full p-[3px] ${note ? "bg-signal" : "bg-secondary"}`}><span className="flex rounded-full p-[3px] bg-background"><Avatar person={person} size={84} /></span></span>
               </div>
+              <dl className="flex-1 grid grid-cols-2 gap-3 text-center">
+                <div className="flex flex-col-reverse"><dt className="text-sm text-muted-foreground">plans hosted</dt><dd className="text-xl font-bold">{stats?.hosted ?? hosting.length}</dd></div>
+                <div className="flex flex-col-reverse"><dt className="text-sm text-muted-foreground">plans joined</dt><dd className="text-xl font-bold">{stats?.went ?? 0}</dd></div>
+              </dl>
               {me?.id !== person.id && <SafetyMenu light kind="user" id={person.id} person={person} onBlocked={() => navigate("/start/explore")} />}
             </div>
-            {person.bio && <p>{person.bio}</p>}
-            {person.verified && <p className="text-sm text-muted-foreground">✓ Verified — a Karije agency, or has paid for a Karije trip.</p>}
+            <div className="space-y-1">
+              <p className="flex items-center gap-1.5 font-semibold"><Name person={person} />{person.verified && <BadgeCheck className="w-4 h-4 text-signal" aria-label="Verified" />}</p>
+              {person.bio && <p className="whitespace-pre-line">{person.bio}</p>}
+              {note && <p className="text-sm text-muted-foreground">Free now{note.area ? ` in ${note.area}` : ""}</p>}
+              {person.verified && <p className="text-xs text-muted-foreground">Verified: a Karije agency, or has paid for a Karije trip.</p>}
+            </div>
             {me?.id !== person.id && (
-              <button type="button" className="kj-btn w-full" onClick={() => (me?.ready ? setDmOpen(true) : setSetup(true))}>Send a message request</button>
+              <button type="button" className="kj-post-btn is-dark w-full justify-center !py-2.5" onClick={() => (me?.ready ? setDmOpen(true) : setSetup(true))}>Message</button>
             )}
+
+            {/* Their open plans, as a grid of posts */}
             <section>
-              <h2 className="font-display text-2xl mb-3">Hosting</h2>
+              <h2 className="font-semibold text-lg mb-3">Hosting</h2>
               {hosting.length === 0 && <p className="text-sm text-muted-foreground">No open plans right now.</p>}
-              <ul className="space-y-2">
+              <ul className="grid grid-cols-3 gap-1 -mx-4 md:mx-0">
                 {hosting.map((h) => (
-                  <li key={h.id}><Link to={`/city/plans/${h.id}`} className="block rounded-2xl bg-card p-4">
-                    <div className="font-semibold">{h.title}</div><div className="text-sm text-muted-foreground">{when(Number(h.starts_at))}{h.area ? ` · ${h.area}` : ""}</div>
-                  </Link></li>
+                  <li key={h.id}>
+                    <Link to={`/city/plans/${h.id}`} className="relative block aspect-square overflow-hidden bg-signal" aria-label={`${h.title}, ${when(Number(h.starts_at))}`}>
+                      {h.image ? <img src={pic(h.image) || ""} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                        : <span className="absolute inset-0 p-2.5 flex items-end font-display text-[17px] leading-tight text-ink">{h.title}</span>}
+                    </Link>
+                  </li>
                 ))}
               </ul>
             </section>

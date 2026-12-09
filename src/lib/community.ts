@@ -104,7 +104,7 @@ export const community = {
     if (!res.ok) throw new ApiError(data.error || "Upload failed.", res.status);
     return data as { id: string; url: string };
   },
-  person: (handle: string) => call<{ person: Person & { bio: string }; hosting: { id: string; title: string; city: string; area: string | null; starts_at: number; spots: number }[] }>("GET", `/people/${encodeURIComponent(handle)}`),
+  person: (handle: string) => call<{ person: Person & { bio: string }; hosting: { id: string; title: string; city: string; area: string | null; starts_at: number; spots: number; image: string | null }[]; stats?: { hosted: number; went: number }; status?: { text: string; area: string | null } | null }>("GET", `/people/${encodeURIComponent(handle)}`),
 
   feed: (city: string, area?: string | null) => call<{ city: string; area: string | null; items: FeedItem[] }>("GET", `/feed${q({ city, area })}`),
   /** `places` adds the venue library (for building your own day out). */

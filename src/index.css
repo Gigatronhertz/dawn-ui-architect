@@ -595,3 +595,16 @@
   .xp-pop, .xp-rise, .xp-banner, .xp-bar i, .xp-spot b { transition: none; }
   .xp-caret, .xp-think i, .xp-btn.is-pulse { animation: none; }
 }
+
+/* ── Posts in the app (components/city/sections.tsx) ─────────────────────── */
+.kj-post-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 9px 16px; font-weight: 600; font-size: 14px;
+  background: hsl(var(--signal)); color: hsl(var(--ink)); transition: transform .15s; }
+.kj-post-btn:active { transform: scale(.96); }
+.kj-post-btn.is-dark { background: hsl(var(--ink)); color: #fff; }
+.kj-post-btn.is-quiet { background: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+/* The wall as notes: a speech bubble over each face. */
+.kj-note { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; transition: transform .15s; }
+.kj-note:active { transform: scale(.96); }
+.kj-note-text { position: relative; max-width: 100%; margin-bottom: 2px; padding: 7px 11px; border-radius: 16px; background: hsl(var(--card));
+  font-size: 13px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kj-note-text.is-mine { background: hsl(var(--ink)); color: #fff; }
