@@ -1,240 +1,205 @@
-import { Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useEffect } from "react";
+import { Bell, Check, Plus } from "lucide-react";
 import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/CTA";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
-import { PREMIUM_LOCKED, PremiumTag } from "@/lib/premium";
+import { SiteFooter } from "@/components/home/SiteFooter";
+import { WalkthroughRow } from "@/components/home/Explainers";
+import { BADAGRY_CLIP, BADAGRY_POSTER, HERO_PHOTO, LAGOS_BEACH_PHOTO, LAGOS_SKYLINE_PHOTO } from "@/lib/photos";
+import { PREMIUM_LOCKED } from "@/lib/premium";
+import { useReveal } from "@/lib/reveal";
 
-// Status/paid-state colors stay functional (green/amber) rather than brand
-// tokens — this dashboard mock needs "paid vs pending" to read at a glance,
-// which is a usability need the ink/signal/paper palette doesn't serve.
-const Chip = ({ children, tone = "default" }: { children: React.ReactNode; tone?: "default" | "warn" | "good" | "brand" }) => {
-  const tones = {
-    default: "bg-secondary text-muted-foreground border-border",
-    warn: "bg-signal text-ink ",
-    good: "bg-emerald-100 text-emerald-900 border-emerald-300",
-    brand: "bg-ink text-paper border-ink",
-  };
-  return (
-    <span className={`inline-flex items-center gap-1 border-2 px-2.5 py-0.5 text-xs font-jost font-bold ${tones[tone]}`}>{children}</span>
-  );
-};
+/**
+ * /pro — Karije Pro for travel agencies, shown rather than described. The
+ * first screen is the agency's own view of a trip (sample data), with a
+ * switch to the page its travellers see. Facts: ₦10,000 a month
+ * (subscriptionBilling.js), no cut of what's collected (ledger.js), monthly
+ * payments over 2–12 months (collection.js), verification and the supplier
+ * agreement (Terms, section 9).
+ */
 
-const Section = ({ id, eyebrow, title, sub, children }: { id?: string; eyebrow?: string; title: React.ReactNode; sub?: string; children: React.ReactNode }) => (
-  <section id={id} className="py-20 md:py-28 border-t border-border">
-    <div className="mx-auto max-w-6xl px-6">
-      <div className="max-w-2xl mb-10">
-        {eyebrow && (
-          <p className="kj-eyebrow mb-3">{eyebrow}</p>
-        )}
-        <h2 className="font-marcellus text-3xl md:text-4xl text-foreground leading-snug">{title}</h2>
-        {sub && <p className="mt-4 font-jost font-light text-muted-foreground">{sub}</p>}
-      </div>
-      {children}
-    </div>
-  </section>
-);
+const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
+const PRICE = 35000;
 
-// Bold card shell used throughout — matches the rest of the site's
-// border-[3px] + hard offset shadow treatment.
-const cardCls = "rounded-3xl bg-card border border-line ";
-const cardClsSm = "rounded-2xl bg-card border border-line ";
-const avatarCls = "grid place-items-center bg-signal text-ink font-marcellus font-bold";
-
-const trips = [
-  { name: "Calabar Carnival", date: "Dec 26 — 30", paid: 11, total: 14, status: "On track", tone: "good" as const },
-  { name: "Ghana Detty Detty", date: "Dec 27 — Jan 2", paid: 12, total: 18, status: "Chase 6", tone: "warn" as const },
-  { name: "Lagos NYE House", date: "Dec 30 — Jan 1", paid: 8, total: 8, status: "Fully paid", tone: "good" as const },
-  { name: "Cape Coast Weekend", date: "Jan 10 — 12", paid: 2, total: 6, status: "Collecting", tone: "default" as const },
+type Row = { name: string; hue: number; status: "paid" | "monthly" | "held"; note: string; paid: number };
+const ROWS: Row[] = [
+  { name: "Ada", hue: 280, status: "paid", note: "Paid in full", paid: 35000 },
+  { name: "Bola", hue: 140, status: "monthly", note: "Monthly · 2 of 3 paid", paid: 23334 },
+  { name: "Chidi", hue: 25, status: "held", note: "Place held until Friday", paid: 0 },
+  { name: "Dami", hue: 200, status: "paid", note: "Paid in full", paid: 35000 },
+  { name: "Efe", hue: 330, status: "monthly", note: "Monthly · 1 of 2 paid", paid: 17500 },
 ];
 
-const ctaCls = " bg-signal text-ink px-7 py-3.5 text-sm font-jost font-bold  hover:-translate-y-0.5  transition-transform";
+const FAQ = [
+  { q: "How do we get paid?", a: "Karije sells your trip to travellers and pays your agency for it under our supplier agreement, to the business bank account you give us. Every payment and payout is in your books." },
+  { q: "Do travellers pay anything on top?", a: "No. They pay the price you set for each place. Karije takes no cut of what you collect; you pay the monthly subscription instead." },
+  { q: "Can travellers pay monthly?", a: "If you switch it on for a trip. You choose between 2 and 12 months and a smallest payment, and every plan finishes before the trip." },
+  { q: "When do my trips go on sale?", a: "Once we've verified your agency. You can set up and build trips before that, so you're ready when we do." },
+  { q: "Is there a contract?", a: "No. Pro is billed month to month. Cancel any time and it ends at the end of the month you've paid for." },
+];
 
-const ProDemo = () => {
-  useEffect(() => {
-    document.title = "Karije Pro — Run your travel business properly";
-  }, []);
+const Dot = ({ name, hue }: { name: string; hue: number }) => (
+  <span className="pro-dot" style={{ background: `hsl(${hue} 60% 72%)` }} aria-hidden="true">{name[0]}</span>
+);
 
-  const dashReveal = useScrollReveal<HTMLDivElement>();
-
+/** The live thing: an agency's trip as they see it, and as their travellers do. */
+function TripPreview() {
+  const [view, setView] = useState<"agency" | "traveller">("agency");
+  const [reminded, setReminded] = useState(false);
+  const collected = ROWS.reduce((a, r) => a + r.paid, 0);
+  const target = PRICE * 12;
   return (
-    <main className="min-h-screen bg-background">
-      <Nav />
+    <div className="pro-preview" data-ui>
+      <div className="pro-tabs" role="tablist" aria-label="Whose view">
+        <button type="button" role="tab" aria-selected={view === "agency"} className={view === "agency" ? "is-on" : ""} onClick={() => setView("agency")}>Your dashboard</button>
+        <button type="button" role="tab" aria-selected={view === "traveller"} className={view === "traveller" ? "is-on" : ""} onClick={() => setView("traveller")}>What travellers see</button>
+      </div>
 
-      {/* Hero */}
-      <section className="relative pt-32 pb-20 bg-hero-mesh">
-        <div className="mx-auto max-w-6xl px-6 grid md:grid-cols-[1.2fr,1fr] gap-12 items-center">
-          <div>
-            <h1 className="font-marcellus text-4xl lg:text-7xl text-foreground leading-[1.02]">Stop chasing payments</h1>
-            <p className="mt-6 font-jost text-lg text-muted-foreground max-w-md">
-              Run more trips instead: branded trip pages, Paystack payments and one dashboard, all under your agency's name.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-5">
-              <Link to="/pro/login?mode=signup" className={ctaCls}>Start Karije Pro</Link>
-              <Link to="/pro/login" className="text-sm font-jost text-muted-foreground hover:text-foreground transition">
-                Have an account? <span className="text-foreground font-medium underline underline-offset-2">Sign in</span>
-              </Link>
-            </div>
+      {view === "agency" ? (
+        <div className="pro-dash" role="tabpanel" aria-label="Your dashboard">
+          <div className="pro-dash-head">
+            <div><b>Tarkwa weekend</b><span>Sat 14 Feb · {naira(PRICE)} each · 12 places</span></div>
+            <span className="pro-example">Example</span>
           </div>
-
-          {/* Before → after */}
-          <div className={`${cardCls} p-6 md:p-7`}>
-            <div className="text-xs font-jost text-muted-foreground mb-4">Before → With Pro</div>
-            <div className="space-y-4">
-              {[
-                ["3 hrs per itinerary", "5 minutes"],
-                ["Chasing transfers", "Paystack collects"],
-                ["4 trips a month", "10+ trips a month"],
-              ].map(([before, after]) => (
-                <div key={before} className="flex items-center justify-between gap-4 border-b border-border pb-4 last:border-0 last:pb-0">
-                  <span className="font-jost text-sm text-muted-foreground line-through">{before}</span>
-                  <span className="font-marcellus text-xl text-foreground text-right">{after}</span>
-                </div>
-              ))}
-            </div>
+          <div className="pro-collected">
+            <div className="flex items-end justify-between gap-3"><span>Collected</span><b>{naira(collected)} <small>of {naira(target)}</small></b></div>
+            <span className="pro-bar"><i style={{ width: `${(collected / target) * 100}%` }} /></span>
           </div>
-        </div>
-      </section>
-
-      {/* Dashboard mock */}
-      <Section
-        id="dashboard"
-        title={<>Every trip and every payment on one screen</>}
-      >
-        {/* Outer owns the continuous float loop; inner owns the one-shot
-           entrance — animate-rise and animate-float both set the CSS
-           `animation` property, so they can't stack on the same element. */}
-        <div ref={dashReveal.ref} className={dashReveal.visible ? "animate-float" : ""}>
-        <div className={`${dashReveal.visible ? "animate-rise" : "opacity-0"} rounded-3xl bg-ink text-paper border border-line p-2 overflow-hidden`}>
-          {/* fake browser */}
-          <div className="flex items-center gap-1.5 px-3 py-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-400" />
-            <span className="w-2.5 h-2.5 rounded-full bg-yellow-400" />
-            <span className="w-2.5 h-2.5 rounded-full bg-green-400" />
-            <div className="ml-3 text-xs font-jost opacity-50">karije.com / pro / dashboard</div>
-          </div>
-          <div className="rounded-2xl bg-background text-foreground p-5 md:p-7">
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-2.5">
-                <div className={`${avatarCls} w-9 h-9 rounded-lg text-xs`}>CT</div>
-                <div className="font-marcellus text-foreground">Chioma Travels</div>
-              </div>
-              <div className="text-right">
-                <div className="text-xs font-jost text-muted-foreground">Collected</div>
-                <div className="font-marcellus text-xl tabular-nums">₦2.72m</div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-line-strong overflow-hidden">
-              {trips.map((t) => {
-                const pct = Math.round((t.paid / t.total) * 100);
-                return (
-                  <div key={t.name} className="grid grid-cols-12 items-center gap-3 px-4 py-3.5 text-xs font-jost border-t border-border first:border-t-0">
-                    <div className="col-span-7 md:col-span-5">
-                      <div className="font-semibold">{t.name}</div>
-                      <div className="text-xs text-muted-foreground">{t.date}</div>
-                    </div>
-                    <div className="hidden md:flex col-span-4 items-center gap-2">
-                      <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
-                        <div className="h-full bg-signal" style={{ width: `${pct}%` }} />
-                      </div>
-                      <span className="tabular-nums text-xs text-muted-foreground">{t.paid}/{t.total} paid</span>
-                    </div>
-                    <div className="col-span-5 md:col-span-3 text-right"><Chip tone={t.tone}>{t.status}</Chip></div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-        </div>
-      </Section>
-
-      {/* What you get */}
-      <Section
-        id="features"
-        title={<>Sell more trips and chase nobody</>}
-      >
-        <div className="grid grid-cols-2 gap-3 md:gap-5">
-          {[
-            { t: "Pay monthly", d: "Travellers pay in 2–12 monthly instalments. More people say yes.", premium: true },
-            { t: "Listed on Karije", d: "Your trips go live on Karije Explore, under your agency name." },
-            { t: "Payment reminders", d: "Automatic email nudges to everyone who hasn't paid. You never type one." },
-            { t: "Chase-ups, handled", d: "Late payer? We escalate: nudge, overdue, final notice." },
-          ].map((f) => (
-            <div key={f.t} className={`${cardClsSm} p-4 md:p-6`}>
-              <div className="font-marcellus text-lg md:text-2xl text-foreground leading-tight">{f.t}</div>
-              {"premium" in f && f.premium && PREMIUM_LOCKED && <PremiumTag className="mt-2" />}
-              <div className="mt-1.5 md:mt-2 text-xs md:text-sm font-jost text-muted-foreground leading-relaxed">{f.d}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Bookkeeping */}
-        <div className="mt-8 rounded-3xl bg-ink text-paper border border-line p-7 md:p-10 grid md:grid-cols-[1fr,1fr] gap-8 items-center">
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-xs font-jost text-signal">Bookkeeping, built in</span>
-              {PREMIUM_LOCKED && <PremiumTag />}
-            </div>
-            <h3 className="font-marcellus text-3xl md:text-4xl leading-tight">Your books, done.</h3>
-            <p className="mt-3 font-jost text-sm opacity-80 max-w-sm">Every naira in, every naira out. No spreadsheets. No guesswork.</p>
-          </div>
-          <ul className="space-y-3 font-jost text-sm">
-            {[
-              "Every payment logged automatically",
-              "Who's paid, who owes, what's due next",
-              "Your fees and payouts, tracked",
-              "Export your books anytime",
-            ].map((l) => (
-              <li key={l} className="flex gap-3 border-b border-paper/15 pb-3 last:border-0 last:pb-0"><Check className="w-4 h-4 mt-1 shrink-0 text-signal" aria-hidden="true" />{l}</li>
+          <ul className="pro-rows">
+            {ROWS.map((r) => (
+              <li key={r.name}>
+                <Dot name={r.name} hue={r.hue} />
+                <span className="min-w-0 flex-1"><b>{r.name}</b><small>{r.name === "Chidi" && reminded ? "Reminder sent just now" : r.note}</small></span>
+                {r.status === "held" ? (
+                  <button type="button" onClick={() => setReminded(true)} disabled={reminded} className="pro-remind">
+                    {reminded ? <Check className="w-4 h-4" /> : <Bell className="w-4 h-4" />}{reminded ? "Sent" : "Remind"}
+                  </button>
+                ) : (
+                  <span className={`pro-amt${r.status === "paid" ? " is-paid" : ""}`}>{naira(r.paid)}</span>
+                )}
+              </li>
             ))}
           </ul>
         </div>
-      </Section>
-
-      {/* Pricing */}
-      <Section id="pricing" title={<>₦10,000 a month. One trip pays for it.</>}>
-        <div className="max-w-md">
-          <div className="rounded-3xl bg-ink text-paper border-[3px] border-signal p-7">
-            <div className="font-marcellus text-lg">Karije Pro</div>
-            <div className="mt-4 flex items-baseline gap-1">
-              <span className="font-marcellus text-4xl md:text-5xl tabular-nums">₦10,000</span>
-              <span className="text-sm font-jost opacity-80">/month</span>
+      ) : (
+        <div className="pro-page" role="tabpanel" aria-label="What travellers see">
+          <div className="pro-page-pic">
+            <img src={LAGOS_BEACH_PHOTO} alt="Elegushi Beach, Lagos" />
+            <span><b>Tarkwa weekend</b>by Sunrise Tours</span>
+          </div>
+          <div className="pro-page-body">
+            <div className="flex items-end justify-between gap-3">
+              <div><b className="pro-page-price">{naira(PRICE)}</b><small>each · 2 days, boat and camping</small></div>
+              <span className="pro-example">Example</span>
             </div>
-            <ul className="mt-6 space-y-2.5 text-sm font-jost">
-              {[
-                "Unlimited trips",
-                "Monthly payment plans",
-                "Listed on Karije Explore",
-                "Reminders + chase-ups",
-                "Bookkeeping built in",
-              ].map((f) => (
-                <li key={f} className="flex gap-2 items-center flex-wrap"><Check className="w-4 h-4 shrink-0 text-signal" aria-hidden="true" />{f}
-                  {PREMIUM_LOCKED && (f === "Monthly payment plans" || f === "Bookkeeping built in") && <PremiumTag />}
-                </li>
-              ))}
-            </ul>
-            <Link to="/pro/login?mode=signup" className="mt-7 block text-center rounded-full bg-signal text-ink border-2 border-paper py-3 text-sm font-jost font-bold hover:-translate-y-0.5 transition-transform">Start Karije Pro</Link>
-            <div className="mt-3 text-center text-xs font-jost opacity-60">{PREMIUM_LOCKED ? "Free while we're in beta — no card needed." : "Cancel anytime."}</div>
+            <span className="kj-btn w-full">Pay in full</span>
+            <span className="pro-page-monthly">Or pay monthly, from {naira(Math.ceil(PRICE / 3))} a month</span>
+            <p>7 of 12 places taken. Each person pays for their own place.</p>
           </div>
         </div>
-      </Section>
+      )}
+    </div>
+  );
+}
 
-      {/* Final CTA */}
-      <section className="py-24 bg-ink text-paper border-t-[3px] border-signal">
-        <div className="mx-auto max-w-4xl px-6 text-center">
-          <h2 className="font-marcellus text-3xl md:text-6xl leading-[1.05]">
-            Live in 10 minutes
-          </h2>
-          <div className="mt-10">
-            <Link to="/pro/login?mode=signup" className="inline-block bg-signal text-ink border-[3px] border-paper px-8 py-3.5 text-sm font-jost font-bold hover:-translate-y-0.5 transition-transform">Start Karije Pro</Link>
+const ProDemo = () => {
+  useReveal([]);
+  useEffect(() => { document.title = "Karije Pro · For travel agencies"; }, []);
+  // The Badagry clip plays only while it's on screen, and never for reduced motion.
+  const clip = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = clip.current;
+    if (!v || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.4 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+
+  return (
+    <main className="home bg-background text-foreground">
+      <Nav />
+
+      <section className="hx pro-hero" aria-labelledby="h-top">
+        <div className="hx-text">
+          <h1 id="h-top" className="home-h1 home-load">Stop chasing payments</h1>
+          <p className="home-lead home-load">Put your trips on Karije. Travellers book and pay for their own place, in full or monthly, and Karije sends the reminders. ₦10,000 a month, and no cut of what you collect.</p>
+          <div className="flex flex-wrap items-center gap-3 mt-8 home-load">
+            <Link to="/pro/login?mode=signup" className="home-btn">Start Karije Pro</Link>
+            <a href="#how" className="home-btn is-light">How it works</a>
+          </div>
+          <p className="pro-login home-load">Already on Pro? <Link to="/pro/login">Log in</Link></p>
+        </div>
+        <TripPreview />
+      </section>
+
+      <section id="how" className="home-wrap hw" aria-labelledby="h-how">
+        <h2 data-rise id="h-how" className="home-h2 hw-title">How it works</h2>
+        <WalkthroughRow id="pro" title="From posting to getting paid" cta="Start Karije Pro" to="/pro/login?mode=signup" flip={false}
+          text="Everything after you post the trip, Karije does with you: the page, the payments, the reminders and the books." />
+      </section>
+
+      <section className="pro-get" aria-labelledby="h-get">
+        <div className="home-wrap pro-get-grid">
+          <img data-rise src={LAGOS_SKYLINE_PHOTO} alt="Lagos Island skyline across the marina" loading="lazy" />
+          <div>
+            <h2 data-rise id="h-get" className="home-h2">What you get</h2>
+            <dl className="pro-list">
+              {[
+                ["Your trips on the Karije map", "Listed in Explore under your agency's name, next to Karije's own trips and the city's plans."],
+                ["A page for every trip", "Your name, your price, your photos. Share its link on WhatsApp, Instagram or anywhere."],
+                ["Monthly payments", "Let travellers pay over 2 to 12 months, with a smallest payment you choose."],
+                ["Reminders, handled", "Karije chases anyone behind on their payments, so you never have to."],
+                ["Bookkeeping, built in", "Every payment and payout recorded as it happens. Export it any time."],
+                ["AI trip plans, free", "Draft a new itinerary in a minute, then make it your own."],
+              ].map(([t, d]) => (
+                <div key={t} data-rise><dt>{t}</dt><dd>{d}</dd></div>
+              ))}
+            </dl>
           </div>
         </div>
       </section>
 
-      <Footer />
+      <section className="home-wrap pro-price-sec" aria-labelledby="h-price">
+        <div className="pro-price">
+          <div className="pro-price-text">
+            <h2 data-rise id="h-price" className="home-h2">₦10,000 a month</h2>
+            <p data-rise className="home-p">One price for every trip you run, and no cut of what your travellers pay.</p>
+            <ul data-rise>
+              {["Unlimited trips", "Monthly payments for travellers", "Listed on Karije Explore", "Reminders and chase-ups", "Bookkeeping", "Free AI trip plans"].map((f) => (
+                <li key={f}><Check className="w-5 h-5 shrink-0" aria-hidden="true" />{f}</li>
+              ))}
+            </ul>
+            <Link data-rise to="/pro/login?mode=signup" className="home-btn is-ink mt-8">Start Karije Pro</Link>
+            <p data-rise className="pro-price-note">{PREMIUM_LOCKED ? "Free while we're in beta, no card needed." : "Set up and build trips for free; billing starts when you add your card. Your trips go on sale once we've verified your agency."}</p>
+          </div>
+          <img data-rise src={HERO_PHOTO} alt="Idanre Hills, Ondo" loading="lazy" />
+        </div>
+      </section>
+
+      <section className="home-wrap pr-sec" aria-labelledby="h-faq">
+        <h2 data-rise id="h-faq" className="home-h2">Questions agencies ask</h2>
+        <div className="pr-faq">
+          {FAQ.map((f) => (
+            <details key={f.q} data-rise>
+              <summary>{f.q}<Plus className="w-5 h-5 shrink-0" aria-hidden="true" /></summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="home-wrap home-cta pro-end" aria-labelledby="h-end">
+        <div>
+          <h2 data-rise id="h-end" className="home-h2">Put your next trip on Karije</h2>
+          <p data-rise className="home-p">Set up your agency, build the trip and share its link. You'll see every payment as it lands.</p>
+          <div data-rise className="flex flex-wrap items-center gap-3 mt-6">
+            <Link to="/pro/login?mode=signup" className="home-btn">Start Karije Pro</Link>
+            <Link to="/pricing" className="home-link">All of Karije's prices</Link>
+          </div>
+        </div>
+        <video ref={clip} data-rise className="home-pic home-cta-pic" src={BADAGRY_CLIP} poster={BADAGRY_POSTER} muted loop playsInline preload="none" aria-label="The First Storey Building in Badagry" />
+      </section>
+
+      <SiteFooter />
     </main>
   );
 };

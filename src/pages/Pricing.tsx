@@ -1,362 +1,248 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check as CheckIcon, Minus } from "lucide-react";
+import { Check, Minus, Plus } from "lucide-react";
 import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/CTA";
-import { PREMIUM_LOCKED, PremiumTag } from "@/lib/premium";
+import { SiteFooter } from "@/components/home/SiteFooter";
+import { api } from "@/lib/api";
+import { art } from "@/lib/community";
+import { LAGOS_EXPERIENCES } from "@/data/experiences";
+import { CARNIVAL_PHOTO, LAGOS_BEACH_PHOTO, OBUDU_PHOTO } from "@/lib/photos";
+import { useReveal } from "@/lib/reveal";
 
-// ── Check / X icons — one shared shape (lucide), just recolored per surface ──
-const Check = () => <CheckIcon className="w-4 h-4 shrink-0 text-foreground mt-0.5" strokeWidth={2.5} />;
-const Dash = () => <Minus className="w-4 h-4 shrink-0 text-muted-foreground/30 mt-0.5" />;
+/**
+ * /pricing — what Karije costs, shown rather than listed. The first screen
+ * works out a real trip: pick one of Karije's trips, the days, the squad and
+ * how you pay, and see each person's share. The rules behind every figure
+ * here live in the backend (services/collection.js, aiCredits.js, ledger.js,
+ * subscriptionBilling.js) and the Terms.
+ */
 
+const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 
-// ── FAQ item ───────────────────────────────────────────────────────────────
-const FAQ_ITEMS = [
-  {
-    q: "What counts as one AI plan?",
-    a: "Every time you generate a new itinerary through the AI planner — new destination, different dates, or a fresh squad size — that's one plan. Editing an existing itinerary (changing activities, swapping venues) is free and doesn't count.",
-  },
-  {
-    q: "Are there extra fees on Ready-made Trips?",
-    a: "No. Karije runs these trips itself, so you pay the per-person price on the trip page and nothing on top. You see the full price before anyone pays.",
-  },
-  {
-    q: "Is there a monthly fee for AI plans?",
-    a: "No. Your first plan is free. After that it's ₦500 for 3 plans — a one-off payment, no subscription, and your plans never expire. Pro agencies generate plans free.",
-  },
-  {
-    q: "Is there a contract for Pro?",
-    a: "No contracts, no lock-ins. Pro is billed month-to-month. Cancel before your next billing date and you won't be charged again. Your data and trip history are yours to export.",
-  },
-  {
-    q: "What payment methods do you accept?",
-    a: "All payments go through Paystack — Nigerian debit/credit cards, bank transfer, USSD, and Opay/PalmPay wallets. Pro subscriptions can be set to auto-renew or you can pay manually each month.",
-  },
-  {
-    q: "Can I try Pro before paying?",
-    a: "You can set up your agency and build trips before you pay anything. Billing — ₦10,000/month — starts when you add your card, and you can cancel anytime.",
-  },
+type Trip = { id: string; name: string; location: string; perDay: number; maxDays: number; image: string | null };
+
+const FAQ = [
+  { q: "What counts as one AI plan?", a: "Each time the AI planner builds a new trip for you (a new place, new dates or a different squad) that's one plan. Changing a plan you already have is free." },
+  { q: "Do monthly payments cost more?", a: "No. Your share is split into equal monthly payments, rounded up to the naira, and the last one lands before the trip. Karije's own trips can be paid over 2 to 6 months; agencies choose up to 12." },
+  { q: "Does Karije take a cut of what we pay?", a: "No. On Karije's own trips the price is the price. On an agency's trip, what travellers pay goes to the agency; agencies pay Karije a monthly subscription instead." },
+  { q: "What if I can't make the trip?", a: "Cancel at least 7 days before and you get everything back. Between 7 days and 48 hours before, you get half back. Later than that there's no refund, unless we resell your place." },
+  { q: "How do we pay?", a: "Through Paystack: Nigerian cards, bank transfer, USSD and wallets. Each person pays from their own phone." },
+  { q: "Is there a contract for Pro?", a: "No. Pro is billed month to month. Cancel any time and it ends at the end of the month you've paid for." },
 ];
 
-// ── Main page ──────────────────────────────────────────────────────────────
-export default function Pricing() {
-  const [openFaq, setOpenFaq]   = useState<number | null>(null);
+/** The live thing: a real Karije trip, worked out per person. */
+function ShareCalculator({ trips, trip, setTrip }: { trips: Trip[]; trip: Trip; setTrip: (t: Trip) => void }) {
+  const [days, setDays] = useState(Math.min(2, trip.maxDays));
+  const [people, setPeople] = useState(6);
+  const [monthly, setMonthly] = useState(false);
+  const [months, setMonths] = useState(3);
+  useEffect(() => { setDays((d) => Math.min(Math.max(1, d), trip.maxDays)); }, [trip]);
+
+  const each = trip.perDay * days;
+  const perMonth = Math.ceil(each / months);
+  const step = (v: number, set: (n: number) => void, min: number, max: number, label: string, unit: string) => (
+    <div className="pr-step">
+      <span>{label}</span>
+      <div>
+        <button type="button" onClick={() => set(Math.max(min, v - 1))} disabled={v <= min} aria-label={`Fewer ${unit}`}><Minus className="w-4 h-4" /></button>
+        <output aria-live="polite">{v}</output>
+        <button type="button" onClick={() => set(Math.min(max, v + 1))} disabled={v >= max} aria-label={`More ${unit}`}><Plus className="w-4 h-4" /></button>
+      </div>
+    </div>
+  );
 
   return (
-    <main className="min-h-screen bg-background">
-      <Nav />
-
-      {/* ── Hero ──────────────────────────────────────────────────────────── */}
-      <section className="pt-32 pb-20 bg-hero-mesh text-center px-6">
-        <div className="mx-auto max-w-3xl">
-          <h1 className="font-marcellus text-3xl md:text-6xl text-foreground leading-[1.1] mb-5">
-            Pay for what you actually use.
-          </h1>
-          <p className="text-muted-foreground font-jost font-light text-base md:text-lg max-w-xl mx-auto leading-relaxed">
-            {PREMIUM_LOCKED
-              ? "Everything's free while we're in beta. Premium features — AI planning, pay-monthly and bookkeeping — are on the way."
-              : "Your first AI trip plan is free, then ₦500 for 3. Book a curated Karije experience. Or power your travel agency on Pro — all priced for Nigeria."}
-          </p>
+    <div className="pr-calc" data-ui aria-label="Work out each person's share">
+      <div className="pr-calc-pic">
+        {trip.image && <img src={trip.image} alt={trip.name} loading="eager" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+        <span><b>{trip.name}</b>{trip.location}</span>
+      </div>
+      <div className="pr-calc-body">
+        <div className="pr-trips" role="radiogroup" aria-label="Trip">
+          {trips.map((t) => (
+            <button key={t.id} type="button" role="radio" aria-checked={t.id === trip.id} onClick={() => setTrip(t)} className={t.id === trip.id ? "is-on" : ""}>{t.name}</button>
+          ))}
         </div>
-      </section>
-
-      {/* ── For Travelers ─────────────────────────────────────────────────── */}
-      <section className="py-14 md:py-20 px-5 md:px-6 border-t border-border">
-        <div className="mx-auto max-w-6xl">
-          <h2 className="font-marcellus text-3xl md:text-4xl text-foreground max-w-lg leading-snug">For travellers</h2>
-          <p className="mt-3 mb-8 md:mb-14 text-lg text-muted-foreground">Plan trips that actually happen.</p>
-
-          <div className="grid md:grid-cols-3 gap-6">
-
-            {/* ── Free ──────────────────────────────────────────────── */}
-            <div className="rounded-3xl border border-line bg-card p-6 md:p-8 flex flex-col ">
-              <div className="mb-6">
-                <span className="block font-display text-2xl text-foreground mb-3">
-                  Free
-                </span>
-                <div className="font-marcellus text-4xl md:text-5xl text-foreground leading-none mb-1">₦0</div>
-                <div className="text-sm font-jost font-light text-muted-foreground">forever free</div>
-              </div>
-
-              <p className="text-sm font-jost font-light text-muted-foreground leading-relaxed mb-7">
-                Try the AI planner, browse Karije's curated trip catalog, and see if it fits your squad.
-              </p>
-
-              <ul className="space-y-3 text-sm font-jost font-light text-foreground flex-1 mb-8">
-                <li className="flex items-start gap-2.5"><Check /><span>1 free AI trip plan</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Browse Ready-made Trips catalog</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Basic itinerary view</span></li>
-                <li className="flex items-start gap-2.5"><Dash /><span className="text-muted-foreground">Squad Paystack payment collection</span></li>
-                <li className="flex items-start gap-2.5"><Dash /><span className="text-muted-foreground">Share or download itinerary</span></li>
-                <li className="flex items-start gap-2.5"><Dash /><span className="text-muted-foreground">Trip history beyond 30 days</span></li>
-              </ul>
-
-              <Link
-                to="/start"
-                className="w-full text-center py-3 rounded-full border border-line font-jost font-bold text-sm text-foreground hover:-translate-y-0.5 transition-transform"
-              >
-                Start planning free →
-              </Link>
-            </div>
-
-            {/* ── AI Curated (featured) ──────────────────────────── */}
-            <div className="rounded-3xl border border-line bg-primary-soft p-6 md:p-8 flex flex-col relative">
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                <span className="inline-block text-xs font-jost font-bold px-4 py-1.5 bg-signal text-ink whitespace-nowrap">
-                  Most popular
-                </span>
-              </div>
-
-              <div className="mb-6 mt-2">
-                <span className="block font-display text-2xl text-foreground mb-3">
-                  AI Curated Trips
-                </span>
-
-                {PREMIUM_LOCKED && <PremiumTag className="mb-3" />}
-                <div className="font-marcellus text-4xl md:text-5xl text-foreground leading-none mb-1">₦500</div>
-                <div className="text-sm font-jost font-light text-muted-foreground">for 3 AI plans · one-off, no subscription</div>
-              </div>
-
-              <p className="text-sm font-jost font-light text-muted-foreground leading-relaxed mb-7">
-                Answer 9 questions. Get a full itinerary — hotels, transport, day-by-day, and a per-person cost — in under 20 seconds.
-              </p>
-
-              <ul className="space-y-3 text-sm font-jost font-light text-foreground flex-1 mb-8">
-                <li className="flex items-start gap-2.5"><Check /><span>Full AI-generated itinerary</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>All seeded venue options for your city</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Per-person cost breakdown</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Squad Paystack payment collection</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Share + print itinerary</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Trip history (unlimited)</span></li>
-              </ul>
-
-              <Link
-                to="/start/trip"
-                className="w-full text-center py-3 rounded-full bg-signal text-ink font-jost font-bold text-sm hover:-translate-y-0.5 transition-transform"
-              >
-                Generate your first plan →
-              </Link>
-            </div>
-
-            {/* ── Ready-made Trips ───────────────────────────────── */}
-            <div className="rounded-3xl border border-line bg-card p-6 md:p-8 flex flex-col ">
-              <div className="mb-6">
-                <span className="block font-display text-2xl text-foreground mb-3">
-                  Ready-made Trips
-                </span>
-                <div className="font-marcellus text-4xl md:text-5xl text-foreground leading-none mb-1">₦0</div>
-                <div className="text-sm font-jost font-light text-muted-foreground">on top · pay the trip price, nothing else</div>
-              </div>
-
-              <p className="text-sm font-jost font-light text-muted-foreground leading-relaxed mb-7">
-                Pick a Karije-curated trip, pay with your squad, and go. No planning needed — we've already done it all.
-              </p>
-
-              <ul className="space-y-3 text-sm font-jost font-light text-foreground flex-1 mb-8">
-                <li className="flex items-start gap-2.5"><Check /><span>No upfront cost to browse or plan</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Fully designed, pre-vetted itinerary</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Pre-booked hotels &amp; transport</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Group Paystack payment collection</span></li>
-                <li className="flex items-start gap-2.5"><Check /><span>Karije coordination support</span></li>
-                <li className="flex items-start gap-2.5"><Dash /><span className="text-muted-foreground">Custom itinerary changes (use AI tier)</span></li>
-              </ul>
-
-              <Link
-                to="/start/explore"
-                className="w-full text-center py-3 rounded-full border border-line font-jost font-bold text-sm text-foreground hover:-translate-y-0.5 transition-transform"
-              >
-                Browse ready-made trips →
-              </Link>
-            </div>
-
-          </div>
+        <div className="pr-steps">
+          {step(days, setDays, 1, trip.maxDays, "Days", "days")}
+          {step(people, setPeople, 2, 30, "People", "people")}
         </div>
-      </section>
-
-      {/* ── For Agencies (dark) ────────────────────────────────────────────── */}
-      <section className="py-14 md:py-20 px-5 md:px-6 bg-forest">
-        <div className="mx-auto max-w-6xl">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
-            <h2 className="font-marcellus text-3xl md:text-4xl text-parchment leading-snug max-w-md">
-              For travel agencies
-            </h2>
-            <p className="text-parchment/50 font-jost font-light text-sm max-w-xs leading-relaxed">
-              Your brand on every trip. Price trips your way, and let Karije collect payments for you.
-            </p>
-          </div>
-
-          <div className="max-w-lg mx-auto">
-
-            {/* ── Karije Pro ───────────────────────────────────── */}
-            <div className="bg-signal text-ink p-6 md:p-8 flex flex-col gap-5 kj-cut-panel">
-              <div>
-                <div className="kj-label text-xs flex items-center gap-2">Karije Pro {PREMIUM_LOCKED && <PremiumTag className="!bg-ink !text-signal" />}</div>
-                <div className="font-display text-4xl md:text-5xl leading-none mt-1">₦10,000<span className="font-sans text-base font-semibold normal-case"> /month</span></div>
-                <p className="text-sm font-semibold mt-2">Unlimited trips. No cut of what you collect.</p>
-              </div>
-              <ul className="space-y-2.5 text-sm font-medium">
-                {[
-                  "Your brand on every trip page",
-                  "Pay-monthly plans for your travellers",
-                  "Listed on Karije Explore",
-                  "Email reminders and chase-ups",
-                  "Bookkeeping built in — keep 100% of what you collect",
-                  "Free AI trip plans",
-                ].map((f) => (
-                  <li key={f} className="flex items-start gap-2.5"><CheckIcon className="w-4 h-4 mt-1 shrink-0" /><span>{f}</span></li>
-                ))}
-              </ul>
-              <Link to="/pro/login?mode=signup" className="kj-btn-ink text-base py-3.5">Create your account →</Link>
-              <p className="text-center text-xs font-semibold">
-                {PREMIUM_LOCKED ? "Free while we're in beta — no card needed." : "Set up free — billing starts when you add your card."}
-              </p>
-            </div>
-
-          </div>
-
-          {/* Proof line */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-2 kj-label text-xs text-muted-foreground">
-            <span>Cancel anytime</span>
-            <span>Paystack · NGN billing</span>
-            <span>Your clients see your brand</span>
-          </div>
+        <div className="pr-seg" role="radiogroup" aria-label="How each person pays">
+          <button type="button" role="radio" aria-checked={!monthly} className={!monthly ? "is-on" : ""} onClick={() => setMonthly(false)}>In full</button>
+          <button type="button" role="radio" aria-checked={monthly} className={monthly ? "is-on" : ""} onClick={() => setMonthly(true)}>Monthly</button>
         </div>
-      </section>
-
-      {/* ── Comparison table ──────────────────────────────────────────────── */}
-      <section className="py-14 md:py-20 px-5 md:px-6 border-t border-border">
-        <div className="mx-auto max-w-4xl">
-          <h2 className="font-marcellus text-3xl text-foreground mb-12 leading-snug">What's included</h2>
-
-          <div className="overflow-x-auto rounded-2xl border border-line p-4">
-            <table className="w-full min-w-[560px] text-sm font-jost font-light">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left pb-4 text-xs font-semibold text-muted-foreground w-[38%]">Feature</th>
-                  <th className="pb-4 text-center text-xs font-semibold text-muted-foreground">Free</th>
-                  <th className="pb-4 text-center text-xs font-semibold text-foreground">AI Plans</th>
-                  <th className="pb-4 text-center text-xs font-semibold text-muted-foreground">Ready-made</th>
-                  <th className="pb-4 text-center text-xs font-semibold text-muted-foreground">Pro</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {[
-                  ["AI trip plan generation",           "1 free", "3 for ₦500", "—", "Free"],
-                  ["Venue picker (full DB)",             "—",     "✓",  "✓",  "✓"],
-                  ["Per-person cost breakdown",          "—",     "✓",  "✓",  "✓"],
-                  ["Squad Paystack payment",             "—",     "✓",  "✓",  "✓"],
-                  ["Share / download itinerary",         "—",     "✓",  "✓",  "✓"],
-                  ["Trip history (unlimited)",           "—",     "✓",  "✓",  "✓"],
-                  ["Pre-built curated packages",        "Browse", "—", "✓",  "—"],
-                  ["Karije coordination support",        "—",     "—",  "✓",  "—"],
-                  ["Build and own your own trips",       "—",     "—",  "—",  "✓"],
-                  ["Agency dashboard + branding",        "—",     "—",  "—",  "✓"],
-                  ["Send payment reminders yourself",    "—",     "—",  "—",  "✓"],
-                  ["Keep 100% of what you collect",      "—",     "—",  "—",  "✓"],
-                  ["Analytics & revenue dashboard",      "—",     "—",  "—",  "✓"],
-                ].map(([feature, free, ai, ready, pro]) => (
-                  <tr key={feature} className="hover:bg-secondary/30 transition-colors">
-                    <td className="py-3.5 pr-4 text-foreground">{feature}</td>
-                    <td className="py-3.5 text-center text-muted-foreground">
-                      {free === "✓" ? <CheckIcon className="w-4 h-4 text-foreground mx-auto" /> : free === "—" ? <span className="opacity-25">—</span> : <span className="text-xs font-medium text-muted-foreground">{free}</span>}
-                    </td>
-                    <td className="py-3.5 text-center">
-                      {ai === "✓" ? <CheckIcon className="w-4 h-4 text-foreground mx-auto" /> : ai === "—" ? <span className="opacity-25">—</span> : <span className="text-xs font-medium text-muted-foreground">{ai}</span>}
-                    </td>
-                    <td className="py-3.5 text-center text-muted-foreground">
-                      {ready === "✓" ? <CheckIcon className="w-4 h-4 text-foreground mx-auto" /> : ready === "—" ? <span className="opacity-25">—</span> : <span className="text-xs font-medium text-muted-foreground">{ready}</span>}
-                    </td>
-                    <td className="py-3.5 text-center text-muted-foreground">
-                      {pro === "✓" ? <CheckIcon className="w-4 h-4 text-foreground mx-auto" /> : pro === "—" ? <span className="opacity-25">—</span> : <span className="text-xs font-medium text-muted-foreground">{pro}</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      {/* ── FAQ ───────────────────────────────────────────────────────────── */}
-      <section className="py-14 md:py-20 px-5 md:px-6 bg-secondary/30 border-t border-border">
-        <div className="mx-auto max-w-3xl">
-          <h2 className="font-marcellus text-3xl text-foreground mb-10 leading-snug">Questions</h2>
-
-          <div className="divide-y divide-border">
-            {FAQ_ITEMS.map((item, i) => (
-              <div key={i}>
-                <button
-                  type="button"
-                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full flex items-center justify-between gap-4 py-5 text-left group"
-                >
-                  <span className="font-jost font-medium text-base text-foreground group-hover:text-foreground/60 transition-colors">
-                    {item.q}
-                  </span>
-                  <span className={`text-muted-foreground transition-transform duration-200 shrink-0 ${openFaq === i ? "rotate-45" : ""}`}>
-                    <svg viewBox="0 0 16 16" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                      <line x1="8" y1="3" x2="8" y2="13" />
-                      <line x1="3" y1="8" x2="13" y2="8" />
-                    </svg>
-                  </span>
-                </button>
-                <div
-                  className={`overflow-hidden transition-all duration-300 ease-in-out ${
- openFaq === i ? "max-h-48 pb-5 opacity-100" : "max-h-0 opacity-0"
- }`}
-                >
-                  <p className="font-jost font-light text-sm text-muted-foreground leading-relaxed">
-                    {item.a}
-                  </p>
-                </div>
-              </div>
+        {monthly && (
+          <div className="pr-months" role="radiogroup" aria-label="Over how many months">
+            {[2, 3, 4, 5, 6].map((m) => (
+              <button key={m} type="button" role="radio" aria-checked={m === months} className={m === months ? "is-on" : ""} onClick={() => setMonths(m)}>{m} months</button>
             ))}
           </div>
+        )}
+        <div className="pr-result" aria-live="polite">
+          <span>Each person pays</span>
+          {monthly ? <b>{naira(perMonth)}<small> a month for {months} months</small></b> : <b>{naira(each)}</b>}
+          <p>{people} people: {naira(each * people)} in total. Karije's cut: ₦0.</p>
+        </div>
+        <Link to={`/start/explore?view=list&trip=${encodeURIComponent(trip.id)}`} className="kj-btn w-full">See this trip</Link>
+      </div>
+    </div>
+  );
+}
+
+export default function Pricing() {
+  const [trips, setTrips] = useState<Trip[]>(() => LAGOS_EXPERIENCES.slice(0, 4).map((e) => ({
+    id: e.id, name: e.name, location: e.location, perDay: e.pricePerPersonPerDay, maxDays: Math.max(1, e.maxDays), image: art(e.imageId, 900, 600),
+  })));
+  const [trip, setTrip] = useState<Trip>(trips[0]);
+  useReveal([trips.length]);
+
+  useEffect(() => {
+    document.title = "Pricing · Karije";
+    api.getListings("Lagos").then((d) => {
+      const live = (d.experiences ?? []).filter((e) => e.pricePerPersonPerDay > 0).slice(0, 4).map((e) => ({
+        id: e.id, name: e.name, location: e.location, perDay: e.pricePerPersonPerDay, maxDays: Math.max(1, e.maxDays), image: art(e.imageId, 900, 600),
+      }));
+      if (live.length) { setTrips(live); setTrip(live[0]); }
+    }).catch(() => {});
+  }, []);
+
+  const example = useMemo(() => trip.perDay * Math.min(2, trip.maxDays), [trip]);
+
+  return (
+    <main className="home bg-background text-foreground">
+      <Nav />
+
+      {/* The answer, and a real trip worked out beside it */}
+      <section className="hx pr-hero" aria-labelledby="h-top">
+        <div className="hx-text">
+          <h1 id="h-top" className="home-h1 home-load">Free to plan. Pay for your place.</h1>
+          <p className="home-lead home-load">Joining, planning with friends and posting plans cost nothing. When you book through Karije, each person pays for their own place, in full or monthly, and Karije takes no cut.</p>
+          <div className="flex flex-wrap items-center gap-3 mt-8 home-load">
+            <Link to="/start" className="home-btn is-ink">Plan a trip</Link>
+            <Link to="/pro" className="home-btn is-light">Pricing for agencies</Link>
+          </div>
+        </div>
+        <ShareCalculator trips={trips} trip={trip} setTrip={setTrip} />
+      </section>
+
+      {/* What each thing costs */}
+      <section className="home-wrap pr-sec" aria-labelledby="h-costs">
+        <h2 data-rise id="h-costs" className="home-h2">What things cost</h2>
+        <div className="pr-grid">
+          <article data-rise className="pr-field is-card">
+            <h3>Planning and joining</h3>
+            <p className="pr-price">Free</p>
+            <p>The map, open plans, chats, saying you're free, building your own day out, and your first AI trip plan.</p>
+            <Link to="/start/explore" className="home-link">Open the map</Link>
+          </article>
+          <article data-rise className="pr-field is-yellow">
+            <h3>AI trip plans</h3>
+            <p className="pr-price">₦500 <small>for 3</small></p>
+            <p>After your free one. A one-off payment, no subscription, and plans you've paid for never expire.</p>
+            <Link to="/start/trip" className="home-link">Plan a trip with AI</Link>
+          </article>
+          <article data-rise className="pr-field is-photo">
+            <img src={LAGOS_BEACH_PHOTO} alt="Elegushi Beach, Lagos" loading="lazy" />
+            <div>
+              <h3>Karije's trips</h3>
+              <p className="pr-price">The trip's price</p>
+              <p>What the trip page says is what each person pays, nothing on top. In full, or monthly over 2 to 6 months.</p>
+              <Link to="/start/explore?view=list&tab=trips" className="home-link">See the trips</Link>
+            </div>
+          </article>
+          <article data-rise className="pr-field is-card">
+            <h3>Trips with friends</h3>
+            <p className="pr-price">Free <small>or ₦1,000</small></p>
+            <p>Plan together for free. Add reminders for ₦1,000 and Karije chases everyone for their share, or ask Karije to book it and we quote one price per person.</p>
+            <Link to="/start" className="home-link">Start a trip</Link>
+          </article>
+          <article data-rise className="pr-field is-ink is-wide">
+            <img src={CARNIVAL_PHOTO} alt="Dancers at the Calabar Carnival, Cross River" loading="lazy" />
+            <div>
+              <h3>Travel agencies</h3>
+              <p className="pr-price">₦10,000 <small>a month</small></p>
+              <p>Your trips on Karije under your name, monthly payments for your travellers, reminders and bookkeeping. No cut of what you collect.</p>
+              <Link to="/pro" className="home-link">See Karije Pro</Link>
+            </div>
+          </article>
         </div>
       </section>
 
-      {/* ── Bottom CTA ────────────────────────────────────────────────────── */}
-      <section className="py-14 md:py-20 px-5 md:px-6 border-t border-border">
-        <div className="mx-auto max-w-5xl">
-          <div className="relative overflow-hidden rounded-[2.5rem] border-[3px] border-signal bg-foreground text-background p-12 md:p-20 text-center ">
-            <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-primary/25 blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-signal/40 blur-3xl pointer-events-none" />
-
-            <div className="relative">
-              <h2 className="font-marcellus text-3xl md:text-5xl leading-[1.1] mb-4">
-                Your squad is waiting.
-              </h2>
-              <p className="font-jost font-light text-base opacity-60 max-w-md mx-auto mb-8 leading-relaxed">
-                Start free. Generate your first AI trip plan — no account needed. See a full itinerary in 20 seconds.
-              </p>
-
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                <Link
-                  to="/start/trip"
-                  className="inline-flex items-center gap-2 bg-signal text-ink border-[3px] border-background px-7 py-3.5 font-jost font-bold text-sm shadow-[4px_4px_0_0_rgba(255,255,255,0.25)] hover:-translate-y-0.5 transition-transform"
-                >
-                  Plan a trip free
-                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12h14M13 5l7 7-7 7" />
-                  </svg>
-                </Link>
-                <Link
-                  to="/pro"
-                  className="inline-flex items-center gap-2 border-[3px] border-white/30 text-background/80 px-7 py-3.5 font-jost font-bold text-sm hover:text-background hover:border-white/60 transition-colors"
-                >
-                  Explore Pro →
-                </Link>
-              </div>
-
-              <p className="mt-5 text-xs font-jost font-light opacity-30">
-                No sign-up needed · NGN pricing · Paystack payments
-              </p>
-            </div>
+      {/* Where the money goes, using the trip picked above */}
+      <section className="pr-money kj-dark" aria-labelledby="h-money">
+        <div className="home-wrap">
+          <h2 data-rise id="h-money" className="home-h2">Where your money goes</h2>
+          <p data-rise className="home-p">Take {trip.name}: {naira(example)} each for {Math.min(2, trip.maxDays)} day{Math.min(2, trip.maxDays) === 1 ? "" : "s"}.</p>
+          <ol className="pr-flow">
+            <li data-rise><b>{naira(example)}</b><span>You pay your own place from your phone, by card, transfer or USSD.</span></li>
+            <li data-rise><b>Held</b><span>Karije holds it for the trip and keeps a record of every payment.</span></li>
+            <li data-rise><b>{naira(example)}</b><span>All of it pays for the trip: Karije runs its own trips, and an agency is paid for theirs.</span></li>
+          </ol>
+          <div className="pr-refunds" data-rise>
+            <h3>If you can't make it</h3>
+            <ul>
+              <li><b>7 days or more before</b><span>Everything back</span></li>
+              <li><b>7 days to 48 hours before</b><span>Half back</span></li>
+              <li><b>Less than 48 hours</b><span>Nothing back, unless we resell your place</span></li>
+            </ul>
           </div>
         </div>
       </section>
 
-      <Footer />
+      {/* Side by side */}
+      <section className="home-wrap pr-sec" aria-labelledby="h-table">
+        <h2 data-rise id="h-table" className="home-h2">Side by side</h2>
+        <div className="pr-table" data-rise>
+          <table>
+            <thead>
+              <tr><th scope="col">You get</th><th scope="col">Free</th><th scope="col">AI plans</th><th scope="col">Karije's trips</th><th scope="col">Pro</th></tr>
+            </thead>
+            <tbody>
+              {([
+                ["AI trip plans", "1", "3 for ₦500", "", "Free"],
+                ["Plans, chats and the map", true, true, true, true],
+                ["Each person pays Karije their own share", false, "If Karije books it", true, true],
+                ["Pay monthly", false, "If Karije books it", "2–6 months", "Up to 12"],
+                ["Payment reminders", "₦1,000 a trip", "₦1,000 a trip", true, true],
+                ["Hotels and transport booked for you", false, "If Karije books it", true, false],
+                ["Your own trips, under your name", false, false, false, true],
+                ["Bookkeeping", false, false, false, true],
+              ] as (string | boolean)[][]).map(([label, ...cells]) => (
+                <tr key={label as string}>
+                  <th scope="row">{label}</th>
+                  {cells.map((c, i) => (
+                    <td key={i}>{c === true ? <Check className="w-5 h-5 mx-auto" aria-label="Included" /> : c === false || c === "" ? <span className="sr-only">Not included</span> : c}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Questions */}
+      <section className="home-wrap pr-sec pr-faq-sec" aria-labelledby="h-faq">
+        <h2 data-rise id="h-faq" className="home-h2">Questions</h2>
+        <div className="pr-faq">
+          {FAQ.map((f) => (
+            <details key={f.q} data-rise>
+              <summary>{f.q}<Plus className="w-5 h-5 shrink-0" aria-hidden="true" /></summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="home-wrap home-cta" aria-labelledby="h-cta">
+        <div>
+          <h2 data-rise id="h-cta" className="home-h2">Your first plan is free</h2>
+          <p data-rise className="home-p">Tell the AI where the squad wants to go and what each person can spend. You'll have a trip in under a minute, with real places and prices.</p>
+          <Link data-rise to="/start/trip" className="home-btn mt-6">Plan a trip</Link>
+        </div>
+        <img data-rise src={OBUDU_PHOTO} alt="The Obudu Mountains, Cross River" className="home-pic home-cta-pic" width={1600} height={1067} loading="lazy" />
+      </section>
+
+      <SiteFooter />
     </main>
   );
 }

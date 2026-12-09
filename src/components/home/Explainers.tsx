@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { Check, Plus } from "lucide-react";
 import { LAGOS_BRIDGE_PHOTO } from "@/lib/photos";
 
@@ -236,6 +237,37 @@ export function BuildExplainer({ step }: { step: number }) {
   );
 }
 
+// ── 6. An agency's trip, from posting to payout (Pro page) ───────────────
+export function ProExplainer({ step }: { step: number }) {
+  const rows = [
+    { n: "Ada", h: 280, at: 2, pct: 100, note: "Paid in full", amt: "₦35,000" },
+    { n: "Bola", h: 140, at: 3, pct: 34, note: "Monthly · 1 of 3", amt: "₦11,667" },
+    { n: "Chidi", h: 25, at: 4, pct: 0, note: "Place held · reminder sent", amt: "₦0" },
+  ];
+  const inSoFar = (step >= 2 ? 35000 : 0) + (step >= 3 ? 11667 : 0);
+  return (
+    <div>
+      <Phone label="An agency posts Tarkwa weekend at ₦35,000, shares its link; Ada pays in full, Bola monthly, Chidi gets a reminder; the money is paid to the agency's bank">
+        <div className={cx("xp-banner", step >= 5 && "is-on")}>₦46,667 on its way to your bank</div>
+        <div className="xp-pay-head"><b>Tarkwa weekend</b><span>Sunrise Tours · ₦35,000 each · 12 places</span></div>
+        <div className="xp-link"><span>karije.com/plan/tarkwa-weekend</span><b>{step >= 1 ? "Shared" : "Share"}</b></div>
+        <ul className="xp-pay">
+          {rows.map((r) => (
+            <li key={r.n}>
+              <Face name={r.n} hue={r.h} size={32} />
+              <span className="xp-pay-who"><b>{r.n}</b><small>{step >= r.at ? r.note : "Joined · not paid yet"}</small>
+                <span className="xp-bar"><i style={{ width: step >= r.at ? `${r.pct}%` : "0%" }} /></span>
+              </span>
+              <span className={cx("xp-amt", step >= r.at && r.pct === 100 && "is-paid")}>{step >= r.at ? r.amt : ""}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="xp-total is-on"><span>Collected</span><b>₦{inSoFar.toLocaleString("en-NG")}</b></div>
+      </Phone>
+    </div>
+  );
+}
+
 /**
  * Each feature's walkthrough: how long each frame holds (ms), and the step
  * the words describe, from the frame where it starts.
@@ -278,6 +310,16 @@ export const WALKTHROUGHS: Record<string, Walkthrough> = {
       { at: 4, text: "You can see who has paid at a glance. Karije sends the reminders, not you." },
     ],
   },
+  pro: {
+    Demo: ProExplainer, times: [1900, 1900, 1900, 1900, 2000, 2400],
+    steps: [
+      { at: 0, text: "Post your trip: where, when, the price per person, and whether travellers can pay monthly." },
+      { at: 1, text: "Share its link anywhere. Travellers see your agency's name on the page." },
+      { at: 2, text: "Each traveller pays for their own place by card, transfer or USSD, in full or monthly." },
+      { at: 4, text: "Anyone behind gets reminders from Karije. You never type one." },
+      { at: 5, text: "What's collected is paid to your bank, with every payment already in your books." },
+    ],
+  },
   build: {
     Demo: BuildExplainer, times: [1700, 1400, 1400, 1800, 2000],
     steps: [
@@ -288,3 +330,45 @@ export const WALKTHROUGHS: Record<string, Walkthrough> = {
     ],
   },
 };
+
+/**
+ * One feature: its phone acting it out, and the steps in words beside it.
+ * The step being shown lights up and fills; tap any step to see it.
+ */
+export function WalkthroughRow({ id, title, text, cta, to, flip }: { id: string; title: string; text: string; cta: string; to: string; flip: boolean }) {
+  const w = WALKTHROUGHS[id];
+  const { ref, step, still, jump, playing } = useLoop(w.times);
+  const now = w.steps.reduce((k, s, i) => (step >= s.at ? i : k), 0);
+  const holdOf = (i: number) => {
+    const from = w.steps[i].at, to = w.steps[i + 1]?.at ?? w.times.length + 1;
+    let ms = 0; for (let k = from; k < to; k++) ms += k < w.times.length ? w.times[k] : 3200;
+    return ms;
+  };
+  const Demo = w.Demo;
+  return (
+    <article ref={ref as React.RefObject<HTMLElement>} className={`hw-row${flip ? " is-flip" : ""}`} aria-labelledby={`h-${id}`}>
+      <div className="hw-demo"><Demo step={step} /></div>
+      <div className="hw-text">
+        <h3 data-rise id={`h-${id}`} className="home-h2">{title}</h3>
+        <p data-rise className="home-p">{text}</p>
+        <ol className="hw-steps" aria-label={`How ${title.toLowerCase()} works`}>
+          {w.steps.map((s, i) => (
+            <li key={s.at}>
+              <button type="button" onClick={() => jump(s.at)} aria-current={i === now ? "step" : undefined}
+                className={`hw-step${i === now ? " is-now" : ""}${i < now ? " is-done" : ""}`}>
+                <span className="hw-step-bar" aria-hidden="true">
+                  {i === now && !still && <i key={now} style={{ animationDuration: `${holdOf(i)}ms`, animationPlayState: playing ? "running" : "paused" }} />}
+                </span>
+                <span>{s.text}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-6">
+          <Link to={to} className="home-link">{cta}</Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+

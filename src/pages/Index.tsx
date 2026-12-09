@@ -2,7 +2,9 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 import { Link } from "react-router-dom";
 import { Nav } from "@/components/Nav";
 import { Avatar } from "@/components/city/bits";
-import { useLoop, WALKTHROUGHS } from "@/components/home/Explainers";
+import { WalkthroughRow } from "@/components/home/Explainers";
+import { SiteFooter } from "@/components/home/SiteFooter";
+import { useReveal } from "@/lib/reveal";
 import { api } from "@/lib/api";
 import { art, community, pic, when, type FeedItem, type Plan, type WallStatus } from "@/lib/community";
 import type { Experience, EventItem } from "@/lib/experienceTypes";
@@ -20,20 +22,6 @@ const CITY = "Lagos";
 const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 const day = (d: string | null) =>
   d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" }) : "";
-
-/** Parts of each section rise in as it arrives (once), heading first. */
-function useReveal(deps: unknown[]) {
-  useEffect(() => {
-    const els = document.querySelectorAll<HTMLElement>("[data-rise]:not(.is-in)");
-    if (!("IntersectionObserver" in window)) { els.forEach((e) => e.classList.add("is-in")); return; }
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
-    }, { rootMargin: "0px 0px 40% 0px" });
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-}
 
 /** A video that plays only while it's on screen (and never for reduced motion). */
 function useInViewPlay() {
@@ -60,47 +48,6 @@ const FEATURES: { id: string; title: string; text: string; cta: string; to: stri
   { id: "build", title: "Build your own day out", cta: "Build on the map", to: "/start/explore?tab=own",
     text: "Pick the places yourself on the map and see the cost per person add up." },
 ];
-
-/**
- * One feature: its phone acting it out, and the steps in words beside it.
- * The step being shown lights up and fills; tap any step to see it.
- */
-function FeatureRow({ f, flip }: { f: (typeof FEATURES)[number]; flip: boolean }) {
-  const w = WALKTHROUGHS[f.id];
-  const { ref, step, still, jump, playing } = useLoop(w.times);
-  const now = w.steps.reduce((k, s, i) => (step >= s.at ? i : k), 0);
-  const holdOf = (i: number) => {
-    const from = w.steps[i].at, to = w.steps[i + 1]?.at ?? w.times.length + 1;
-    let ms = 0; for (let k = from; k < to; k++) ms += k < w.times.length ? w.times[k] : 3200;
-    return ms;
-  };
-  const Demo = w.Demo;
-  return (
-    <article ref={ref as React.RefObject<HTMLElement>} className={`hw-row${flip ? " is-flip" : ""}`} aria-labelledby={`h-${f.id}`}>
-      <div className="hw-demo"><Demo step={step} /></div>
-      <div className="hw-text">
-        <h3 data-rise id={`h-${f.id}`} className="home-h2">{f.title}</h3>
-        <p data-rise className="home-p">{f.text}</p>
-        <ol className="hw-steps" aria-label={`How ${f.title.toLowerCase()} works`}>
-          {w.steps.map((s, i) => (
-            <li key={s.at}>
-              <button type="button" onClick={() => jump(s.at)} aria-current={i === now ? "step" : undefined}
-                className={`hw-step${i === now ? " is-now" : ""}${i < now ? " is-done" : ""}`}>
-                <span className="hw-step-bar" aria-hidden="true">
-                  {i === now && !still && <i key={now} style={{ animationDuration: `${holdOf(i)}ms`, animationPlayState: playing ? "running" : "paused" }} />}
-                </span>
-                <span>{s.text}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-6">
-          <Link to={f.to} className="home-link">{f.cta}</Link>
-        </div>
-      </div>
-    </article>
-  );
-}
 
 export default function Index() {
   const [trips, setTrips] = useState<Experience[]>([]);
@@ -150,7 +97,7 @@ export default function Index() {
       {/* Each feature, acted out */}
       <section className="home-wrap hw" aria-labelledby="h-how">
         <h2 data-rise id="h-how" className="home-h2 hw-title">How Karije works</h2>
-        {FEATURES.map((f, i) => <FeatureRow key={f.id} f={f} flip={i % 2 === 1} />)}
+        {FEATURES.map((f, i) => <WalkthroughRow key={f.id} id={f.id} title={f.title} text={f.text} cta={f.cta} to={f.to} flip={i % 2 === 1} />)}
       </section>
 
       {/* Trips, as reels */}
@@ -248,21 +195,7 @@ export default function Index() {
         <img data-rise src={CARNIVAL_PHOTO} alt="Dancers at the Calabar Carnival, Cross River" className="home-pic home-cta-pic" width={1600} height={1067} loading="lazy" />
       </section>
 
-      <footer className="home-wrap home-foot">
-        <p>Karije, group trips and plans in Lagos.</p>
-        <nav aria-label="Footer" className="home-foot-links">
-          <Link to="/start/explore">Explore</Link><Link to="/pricing">Pricing</Link><Link to="/pro">For agencies</Link>
-          <Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>
-        </nav>
-        <p>© {new Date().getFullYear()} Karije</p>
-        <p className="home-credits">
-          Photos and video:{" "}
-          {PHOTO_CREDITS.map((c, i) => (
-            <span key={c.page}>{i > 0 ? "; " : ""}<a href={c.page} target="_blank" rel="noopener noreferrer">{c.title}</a> by {c.artist}, {c.license}</span>
-          ))}
-          ; all via Wikimedia Commons.
-        </p>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }
