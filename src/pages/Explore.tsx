@@ -1721,7 +1721,7 @@ export default function Explore() {
       <NewPlanSheet open={composing === "plan"} onClose={() => setComposing(null)} city={city} cities={cityInfo}
         onCreated={(id) => navigate(`/city/plans/${id}`)} />
       <StatusSheet open={composing === "status"} onClose={() => setComposing(null)} city={city} cities={cityInfo} current={myStatus}
-        onSaved={() => { setTab("people"); setView("list"); setCityReload(n => n + 1); }} />
+        onSaved={() => { setCityReload(n => n + 1); if (view !== "map") setTab("people"); }} />
     </>
   );
   /** A pin on the map: open the same thing its card in the list opens. */
@@ -1749,7 +1749,8 @@ export default function Explore() {
             layer={layer} onLayer={setLayer}
             onOpen={openPin}
             onList={() => { setTab(layerToTab(layer)); setView("list"); }}
-            onBuild={() => { setTab("own"); setView("list"); }}
+            onStatus={() => needProfile(() => setComposing("status"))}
+            reload={cityReload}
           />
         </Suspense>
         {communitySheets}

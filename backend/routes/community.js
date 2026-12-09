@@ -561,7 +561,7 @@ router.get('/map', optionalAuth, async (req, res) => {
       const r = planRows[i];
       if (r.lat == null) return;
       // A plan's pin is its venue; plans at the same place fan out a little.
-      pins.push({ kind: 'plan', id: p.id, title: p.title, sub: `${p.spotsLeft} spot${p.spotsLeft === 1 ? '' : 's'} left`, image: p.host?.photo, ...jitter(p.id, Number(r.lat), Number(r.lng), false), at: p.startsAt });
+      pins.push({ kind: 'plan', id: p.id, title: p.title, sub: `${p.spotsLeft} spot${p.spotsLeft === 1 ? '' : 's'} left`, image: p.host?.photo, cover: p.image, host: p.host?.name || null, going: p.going, area: p.area, ...jitter(p.id, Number(r.lat), Number(r.lng), false), at: p.startsAt });
     });
     const state = cityToState(city) || city;
     const events = (await db.events.list({ state, all: false })).filter(e => !isPast(e.eventDate));

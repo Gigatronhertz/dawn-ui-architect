@@ -338,21 +338,35 @@
 }
 
 /* ── City map pins (components/city/CityMap.tsx) ─────────────────────────── */
-.kj-pin { display: flex; flex-direction: column; align-items: center; cursor: pointer; background: none; border: 0; padding: 0; }
-.kj-pin-card { display: block; width: 54px; height: 68px; border-radius: 10px; overflow: hidden; background: #1B1A17;
-  box-shadow: 0 6px 18px rgba(0,0,0,.55); border: 2px solid #110F0D; transition: transform .2s; }
-.kj-pin:hover .kj-pin-card, .kj-pin:focus-visible .kj-pin-card { transform: scale(1.08); }
+.kj-pin { display: flex; flex-direction: column; align-items: center; cursor: pointer; background: none; border: 0; padding: 0; transition: transform .2s; transform-origin: 50% 100%; }
+.kj-pin.is-selected { transform: scale(1.18); }
+.kj-pin-card { display: block; width: 42px; height: 42px; border-radius: 12px; overflow: hidden; background: #2a2622;
+  box-shadow: 0 4px 12px rgba(0,0,0,.5); border: 2px solid #F6F3EC; }
+.kj-pin.is-selected .kj-pin-card, .kj-pin.is-selected .kj-pin-plan { border-color: #F5C518; }
+.kj-pin:hover .kj-pin-card, .kj-pin:focus-visible .kj-pin-card { transform: scale(1.06); }
 .kj-pin-card img, .kj-pin-plan img, .kj-pin-people img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.kj-pin-fallback { display: block; width: 100%; height: 100%; background: linear-gradient(135deg, #F5C518, #b88a00); }
-.kj-pin-stem { width: 10px; height: 10px; border-radius: 999px; background: #F6F3EC; border: 2px solid #110F0D; margin-top: 3px; }
-.kj-pin-plan { width: 44px; height: 44px; border-radius: 999px; overflow: hidden; display: grid; place-items: center;
-  background: #F5C518; color: #110F0D; font-weight: 700; border: 3px solid #F5C518; box-shadow: 0 6px 18px rgba(0,0,0,.55); }
-.kj-pin-tag { margin-top: 4px; font: 600 11px/1 'Jost', system-ui, sans-serif; color: #110F0D; background: #F5C518;
-  padding: 4px 7px; border-radius: 999px; white-space: nowrap; }
-.kj-pin-people { display: flex; align-items: center; padding: 4px 8px 4px 4px; border-radius: 999px; background: rgba(17,15,13,.92);
-  border: 1px solid rgba(255,255,255,.18); box-shadow: 0 6px 18px rgba(0,0,0,.5); }
-.kj-pin-people img { width: 26px; height: 26px; border-radius: 999px; border: 2px solid #110F0D; margin-right: -8px; }
-.kj-pin-people b { margin-left: 12px; white-space: nowrap; font: 700 12px/1 'Jost', system-ui, sans-serif; color: #F5C518; }
+.kj-pin-fallback { display: grid; place-items: center; width: 100%; height: 100%; background: #F6F3EC; color: #110F0D; font: 700 18px/1 'Jost', system-ui, sans-serif; }
+.kj-pin.is-event .kj-pin-fallback { background: #FF7A45; }
+.kj-pin.is-nightlife .kj-pin-fallback { background: #FF5C8A; }
+.kj-pin.is-trip .kj-pin-fallback, .kj-pin.is-agency .kj-pin-fallback { background: #F5C518; }
+/* Zoomed out: photo tiles shrink to coloured dots, plan labels hide (the chosen pin stays whole). */
+.kj-far .kj-pin:not(.is-selected) .kj-pin-card { width: 16px; height: 16px; border-radius: 999px; border-width: 2px; }
+.kj-far .kj-pin:not(.is-selected) .kj-pin-card > * { font-size: 0; }
+.kj-far .kj-pin:not(.is-selected) .kj-pin-card img { display: none; }
+.kj-far .kj-pin.is-event:not(.is-selected) .kj-pin-card { background: #FF7A45; }
+.kj-far .kj-pin.is-nightlife:not(.is-selected) .kj-pin-card { background: #FF5C8A; }
+.kj-far .kj-pin.is-trip:not(.is-selected) .kj-pin-card, .kj-far .kj-pin.is-agency:not(.is-selected) .kj-pin-card { background: #F5C518; }
+.kj-far .kj-pin:not(.is-selected) .kj-pin-tag { display: none; }
+.kj-far .kj-pin.is-plan:not(.is-selected) .kj-pin-plan { width: 36px; height: 36px; font-size: 15px; }
+.kj-pin-plan { width: 46px; height: 46px; border-radius: 999px; overflow: hidden; display: grid; place-items: center;
+  background: #F5C518; color: #110F0D; font: 700 18px/1 'Jost', system-ui, sans-serif; border: 3px solid #F6F3EC; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.kj-pin-tag { margin-top: 4px; max-width: 132px; overflow: hidden; text-overflow: ellipsis; font: 600 11px/1.2 'Jost', system-ui, sans-serif; color: #110F0D; background: #F6F3EC;
+  padding: 3px 8px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.kj-pin.is-selected .kj-pin-tag { background: #F5C518; }
+.kj-pin-people { display: flex; align-items: center; padding: 3px 10px 3px 3px; border-radius: 999px; background: #F5C518;
+  box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.kj-pin-people img { width: 28px; height: 28px; border-radius: 999px; border: 2px solid #F5C518; margin-right: -9px; background: #2a2622; }
+.kj-pin-people b { margin-left: 14px; white-space: nowrap; font: 700 12px/1 'Jost', system-ui, sans-serif; color: #110F0D; }
 .kj-pin-card.is-trip { border-color: #F5C518; }
 .kj-pin-place { width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; font: 700 16px/1 'Jost', system-ui, sans-serif;
   background: #F6F3EC; color: #110F0D; border: 2px solid #110F0D; box-shadow: 0 4px 12px rgba(0,0,0,.5); transition: transform .2s; }
@@ -360,6 +374,10 @@
 .kj-pin:hover .kj-pin-place { transform: scale(1.12); }
 .kj-pin-place-tag { margin-top: 3px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: 600 10px/1.2 'Jost', system-ui, sans-serif; color: #fff; background: rgba(17,15,13,.85); padding: 2px 6px; border-radius: 6px; }
+
+/* The map's credit sits above the card tray on Explore, where it stays readable. */
+.kj-explore-map .maplibregl-ctrl-bottom-right { bottom: calc(17.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { .kj-explore-map .maplibregl-ctrl-bottom-right { bottom: 12rem; } }
 
 /* ── Homepage: the split stage (pages/Index.tsx) ─────────────────────────────
    Five sizes only: display (h1), heading (h2), lead, body, small.

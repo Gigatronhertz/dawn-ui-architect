@@ -53,6 +53,8 @@ export type FeedItem = (Plan & { at: number }) | FeedEvent | FeedTrip;
 export type MapPin = {
   kind: "plan" | "event" | "nightlife" | "people" | "trip" | "agency" | "place"; id: string; title: string; sub: string; lat: number; lng: number;
   image?: string | null; photos?: string[]; area?: string | null; at?: number;
+  /** Plans: the cover photo, the host's first name and how many are going. */
+  cover?: string | null; host?: string | null; going?: number;
 };
 
 export type WallStatus = { person: Person; text: string; area: string | null; at: number; expiresAt: number; mine: boolean };

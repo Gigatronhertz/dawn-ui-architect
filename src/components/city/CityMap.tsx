@@ -25,12 +25,18 @@ function node(tag: string, cls?: string, kids: (Node | null)[] = []) {
   kids.forEach((k) => k && n.appendChild(k));
   return n;
 }
-function image(src: string | null) {
+/** A tile in the pin's colour with its first letter, for when there's no picture. */
+function fallback(title: string) {
+  const f = node("span", "kj-pin-fallback");
+  f.textContent = (title.trim()[0] || "•").toUpperCase();
+  return f;
+}
+function image(src: string | null, title = "") {
   if (!src) return null;
   const i = document.createElement("img");
   i.src = src; i.alt = ""; i.loading = "lazy";
-  // A picture that won't load shows the plain yellow card instead of a broken icon.
-  i.onerror = () => { i.replaceWith(node("span", "kj-pin-fallback")); };
+  // A picture that won't load shows the lettered tile instead of a broken icon.
+  i.onerror = () => { i.replaceWith(fallback(title)); };
   return i;
 }
 
@@ -39,7 +45,7 @@ function pinEl(p: MapPin, onClick: () => void, added = false) {
   const el = document.createElement("button");
   el.type = "button";
   el.setAttribute("aria-label", p.title);
-  el.className = "kj-pin";
+  el.className = `kj-pin is-${p.kind}`;
   el.onclick = (e) => { e.stopPropagation(); onClick(); };
   if (p.kind === "place") {
     // A venue you can add to your day: a dot, ticked once it's in.
@@ -48,13 +54,13 @@ function pinEl(p: MapPin, onClick: () => void, added = false) {
     const tag = node("span", "kj-pin-place-tag"); tag.textContent = p.title;
     el.append(dot, tag);
   } else if (p.kind === "event" || p.kind === "nightlife" || p.kind === "trip" || p.kind === "agency") {
-    const img = image(art(p.image, 160, 200));
-    el.append(node("span", `kj-pin-card${p.kind === "trip" || p.kind === "agency" ? " is-trip" : ""}`, [img || node("span", "kj-pin-fallback")]), node("span", "kj-pin-stem"));
+    const img = image(art(p.image, 160, 200), p.title);
+    el.append(node("span", `kj-pin-card${p.kind === "trip" || p.kind === "agency" ? " is-trip" : ""}`, [img || fallback(p.title)]));
   } else if (p.kind === "plan") {
     const face = image(pic(p.image));
     const plan = node("span", "kj-pin-plan", [face]);
     if (!face) plan.textContent = (p.title.trim()[0] || "+").toUpperCase();
-    const tag = node("span", "kj-pin-tag"); tag.textContent = p.sub;
+    const tag = node("span", "kj-pin-tag"); tag.textContent = p.title;
     el.append(plan, tag);
   } else {
     const people = node("span", "kj-pin-people", (p.photos || []).slice(0, 3).map((u) => image(pic(u))));
@@ -67,8 +73,16 @@ function pinEl(p: MapPin, onClick: () => void, added = false) {
 
 maplibregl.setWorkerUrl(workerUrl);
 
-export function CityMap({ center, pins, onSelect, added, topOffset = 76, fit = true }: {
+export function CityMap({ center, pins, onSelect, added, topOffset = 76, bottomOffset = 190, fit = true, selectedId, beaconFor, pitch = 58 }: {
   center: [number, number]; pins: MapPin[]; onSelect: (p: MapPin) => void;
+  /** Room left at the bottom for a tray (px). */
+  bottomOffset?: number;
+  /** The pin to bring forward and move to. */
+  selectedId?: string | null;
+  /** Which pins get a column of light (default: all). */
+  beaconFor?: (p: MapPin) => boolean;
+  /** Camera tilt in degrees. */
+  pitch?: number;
   /** Ids of venue pins already in the day being built — shown ticked. */
   added?: Set<string>;
   /** Room left at the top for floating controls (px). */
@@ -81,6 +95,11 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, fit = t
   const markers = useRef<Marker[]>([]);
   const beacons = useRef<BeaconLayer | null>(null);
   const latest = useRef<{ pins: MapPin[]; added?: Set<string> }>({ pins: [] });
+  const byId = useRef(new Map<string, HTMLElement>());
+  const selRef = useRef<string | null | undefined>(selectedId);
+  const glowFor = useRef(beaconFor);
+  glowFor.current = beaconFor;
+  const lit = (ps: MapPin[], sel?: string | null) => ps.filter((p) => p.id === sel || !glowFor.current || glowFor.current(p));
   const select = useRef(onSelect);
   select.current = onSelect;
 
@@ -91,7 +110,7 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, fit = t
       style: STYLE,
       center: [center[1], center[0]],
       zoom: 13.2,
-      pitch: 58,
+      pitch,
       bearing: -17,
       attributionControl: { compact: true },
     });
@@ -101,7 +120,7 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, fit = t
         const layer = beaconLayer();
         m.addLayer(layer);
         beacons.current = layer;
-        layer.setPins(latest.current.pins, latest.current.added);
+        layer.setPins(lit(latest.current.pins, selRef.current), latest.current.added);
       } catch { /* no WebGL2 — the photo pins still work */ }
       // 3D buildings, if the style doesn't already draw them.
       if (!m.getLayer("karije-3d") && m.getSource("openmaptiles")) {
@@ -118,6 +137,9 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, fit = t
         } catch { /* style without building data */ }
       }
     });
+    // Far out, photo pins become dots so the city doesn't turn into a pile of tiles.
+    const far = () => box.current?.classList.toggle("kj-far", m.getZoom() < 13.4);
+    m.on("zoom", far); m.on("load", far);
     map.current = m;
     return () => { m.remove(); map.current = null; beacons.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,10 +152,31 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, fit = t
     if (!m) return;
     markers.current.forEach((mk) => mk.remove());
     latest.current = { pins, added };
-    beacons.current?.setPins(pins, added);
-    markers.current = pins.map((p) =>
-      new maplibregl.Marker({ element: pinEl(p, () => select.current(p), !!added?.has(p.id)), anchor: "bottom" }).setLngLat([p.lng, p.lat]).addTo(m));
+    beacons.current?.setPins(lit(pins, selRef.current), added);
+    byId.current.clear();
+    markers.current = pins.map((p) => {
+      const el = pinEl(p, () => select.current(p), !!added?.has(p.id));
+      if (p.id === selRef.current) el.classList.add("is-selected");
+      byId.current.set(p.id, el);
+      return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([p.lng, p.lat]).addTo(m);
+    });
   }, [pins, added]);
+
+  // The chosen pin comes forward, gets its light, and the map moves to it.
+  useEffect(() => {
+    selRef.current = selectedId;
+    byId.current.forEach((el, id) => {
+      const on = id === selectedId;
+      el.classList.toggle("is-selected", on);
+      const wrap = el.parentElement?.classList.contains("maplibregl-marker") ? el.parentElement : el;
+      wrap.style.zIndex = on ? "5" : "";
+    });
+    beacons.current?.setPins(lit(latest.current.pins, selectedId), latest.current.added);
+    const p = latest.current.pins.find((x) => x.id === selectedId);
+    const m = map.current;
+    if (p && m) m.easeTo({ center: [p.lng, p.lat], zoom: Math.max(m.getZoom(), 14), padding: { top: topOffset, bottom: bottomOffset, left: 0, right: 0 }, duration: 650 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
 
   // Open on everything that's on: fit the pins, not just the city centre.
   useEffect(() => {
@@ -142,7 +185,7 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, fit = t
     if (pins.length > 1) {
       const b = new maplibregl.LngLatBounds();
       pins.forEach((p) => b.extend([p.lng, p.lat]));
-      m.fitBounds(b, { padding: { top: topOffset + 80, bottom: 190, left: 50, right: 50 }, maxZoom: 14.5, pitch: 58, bearing: -17, duration: 900 });
+      m.fitBounds(b, { padding: { top: topOffset + 60, bottom: bottomOffset + 30, left: 50, right: 50 }, maxZoom: 14.5, pitch, bearing: -17, duration: 900 });
     }
     // Only when the set of pins changes, not when one is ticked.
     // eslint-disable-next-line react-hooks/exhaustive-deps

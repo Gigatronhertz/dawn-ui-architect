@@ -13,9 +13,9 @@ import type { MapPin } from "@/lib/community";
  * what make the city glow.
  */
 const COLOR: Partial<Record<MapPin["kind"], number>> = {
-  trip: 0xf5c518, agency: 0xf5c518, event: 0xff5c8a, nightlife: 0xa070ff, plan: 0x3ddc84, people: 0x4cc9f0, place: 0xf6f3ec,
+  trip: 0xf6f3ec, agency: 0xf6f3ec, event: 0xff7a45, nightlife: 0xff5c8a, plan: 0xf5c518, people: 0xf5c518, place: 0xf6f3ec,
 };
-const HEIGHT_M: Partial<Record<MapPin["kind"], number>> = { trip: 700, agency: 600, event: 800, nightlife: 600, plan: 550, people: 450, place: 220 };
+const HEIGHT_M: Partial<Record<MapPin["kind"], number>> = { trip: 320, agency: 300, event: 360, nightlife: 300, plan: 380, people: 300, place: 160 };
 
 export type BeaconLayer = CustomLayerInterface & { setPins: (pins: MapPin[], added?: Set<string>) => void };
 
