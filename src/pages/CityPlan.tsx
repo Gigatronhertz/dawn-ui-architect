@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Hand, MapPin, MessageCircle, Share2 } from "lucide-react";
 import { Nav } from "@/components/Nav";
 import { Avatar, Name, SafetyMenu } from "@/components/city/bits";
+import { Img, Lightbox } from "@/components/city/photos";
 import { EditPlanSheet, ProfileSetup, useCommunityMe } from "@/components/city/forms";
 import { art, community, pic, when, type CityInfo, type Plan } from "@/lib/community";
 
@@ -14,6 +15,7 @@ const fmtNGN = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 /** The plan's photos, one at a time with a counter. */
 function Photos({ plan }: { plan: Plan }) {
   const [at, setAt] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
   const list = plan.photos || [];
   // No photos: the post is its words, so the title below leads.
   if (!list.length) return null;
@@ -22,8 +24,10 @@ function Photos({ plan }: { plan: Plan }) {
       <div className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar" aria-label="Photos"
         onScroll={(e) => { const el = e.currentTarget; setAt(Math.round(el.scrollLeft / el.clientWidth)); }}>
         {list.map((src, i) => (
-          <img key={src} src={pic(src) || ""} alt={`${plan.title}, photo ${i + 1}`} loading={i ? "lazy" : "eager"}
-            className="snap-center shrink-0 w-full aspect-[4/5] max-h-[70vh] object-cover bg-secondary" />
+          <button key={src} type="button" onClick={() => setOpen(i)} aria-label={`Open photo ${i + 1} of ${list.length}`}
+            className="snap-center shrink-0 w-full aspect-[4/5] max-h-[70vh] bg-secondary">
+            <Img src={pic(src) || ""} alt={`${plan.title}, photo ${i + 1}`} loading={i ? "lazy" : "eager"} className="w-full h-full object-cover" />
+          </button>
         ))}
       </div>
       {list.length > 1 && (
@@ -34,6 +38,7 @@ function Photos({ plan }: { plan: Plan }) {
           </span>
         </>
       )}
+      {open !== null && <Lightbox photos={list.map((p) => pic(p) || "")} start={open} alt={plan.title} onClose={() => setOpen(null)} />}
     </div>
   );
 }

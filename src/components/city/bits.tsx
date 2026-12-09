@@ -1,10 +1,21 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { BadgeCheck, Flag, MoreHorizontal, ShieldBan, X } from "lucide-react";
 import { community, pic, type Person, type ReportReason } from "@/lib/community";
+import { Face } from "@/components/city/Face";
 
-/** A round photo, or the first letter on a colour picked from the name. */
-export function Avatar({ person, size = 36, ring = false }: { person: Pick<Person, "name" | "photo"> | null; size?: number; ring?: boolean }) {
+/**
+ * Someone's Karije face if they've made one, else their photo, else the
+ * first letter on a colour picked from the name.
+ */
+export function Avatar({ person, size = 36, ring = false }: { person: Pick<Person, "name" | "photo" | "face"> | null; size?: number; ring?: boolean }) {
   const name = person?.name || "?";
+  if (person?.face) {
+    return (
+      <span className={`inline-grid rounded-full overflow-hidden shrink-0 ${ring ? "ring-2 ring-signal" : ""}`} style={{ width: size, height: size }} aria-hidden="true">
+        <Face face={person.face} size={size} />
+      </span>
+    );
+  }
   const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const src = pic(person?.photo);
   return (

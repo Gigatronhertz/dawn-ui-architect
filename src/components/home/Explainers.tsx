@@ -13,27 +13,33 @@ import { LAGOS_BRIDGE_PHOTO } from "@/lib/photos";
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Steps through a little timeline while the element is on screen, then starts over. */
-function useLoop(times: number[]) {
-  const ref = useRef<HTMLDivElement>(null);
+/**
+ * Steps through a little timeline while the element is on screen, then starts
+ * over. `jump` moves to a step (and keeps playing from there); `paused` holds it.
+ * With reduced motion it rests on the last frame and only moves when asked.
+ */
+export function useLoop(times: number[]) {
+  const ref = useRef<HTMLElement>(null);
   const last = times.length;
   const [step, setStep] = useState(0);
   const [on, setOn] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [still, setStill] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (reduced() || !("IntersectionObserver" in window)) { setStep(last); return; }
+    if (reduced() || !("IntersectionObserver" in window)) { setStill(true); setStep(last); return; }
     const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { threshold: 0.35 });
     io.observe(el);
     return () => io.disconnect();
   }, [last]);
   useEffect(() => {
-    if (!on) return;
-    const wait = step >= last ? 2600 : times[step];
+    if (!on || paused || still) return;
+    const wait = step >= last ? 3200 : times[step];
     const t = setTimeout(() => setStep((s) => (s >= last ? 0 : s + 1)), wait);
     return () => clearTimeout(t);
-  }, [on, step, last, times]);
-  return { ref, step };
+  }, [on, paused, still, step, last, times]);
+  return { ref, step, still, paused, setPaused, jump: setStep, playing: on && !paused && !still };
 }
 
 /** Text that types itself out while `go` is true. */
@@ -81,12 +87,10 @@ function MiniMap() {
 }
 
 // ── 1. Who's free ─────────────────────────────────────────────────────────
-const FREE_T = [700, 450, 450, 450, 900, 900];
-export function FreeExplainer() {
-  const { ref, step } = useLoop(FREE_T);
+export function FreeExplainer({ step }: { step: number }) {
   const people = [["Bola", 140], ["Chidi", 25], ["Ada", 280]] as const;
   return (
-    <div ref={ref}>
+    <div>
       <Phone dark label="Faces of people who are free pop up across the top; you add 'free for suya' and Yaba shows four free">
         <MiniMap />
         <div className="xp-stories">
@@ -114,11 +118,9 @@ export function FreeExplainer() {
 }
 
 // ── 2. Join a plan ────────────────────────────────────────────────────────
-const PLAN_T = [600, 1100, 700, 900, 800, 900];
-export function PlanExplainer() {
-  const { ref, step } = useLoop(PLAN_T);
+export function PlanExplainer({ step }: { step: number }) {
   return (
-    <div ref={ref}>
+    <div>
       <Phone label="A plan, Karaoke at Insomnia, gets 'Ask to join'; the host lets you in and the plan's chat opens">
         <div className={cx("xp-banner", step >= 3 && "is-on")}>You're in: Karaoke at Insomnia</div>
         <article className="xp-post">
@@ -140,22 +142,28 @@ export function PlanExplainer() {
 }
 
 // ── 3. Plan a trip with AI ────────────────────────────────────────────────
-const AI_T = [500, 2000, 900, 500, 500, 500, 700];
 const AI_ASK = "Beach weekend for 6, about ₦50k each";
-export function AiExplainer() {
-  const { ref, step } = useLoop(AI_T);
-  const typed = useTyped(AI_ASK, step >= 1, step >= 7);
+export function AiExplainer({ step }: { step: number }) {
+  const typed = useTyped(AI_ASK, step >= 1, step >= 2);
   const days = [
     ["Day 1", "Boat to Tarkwa Bay", "₦12,000"],
     ["Day 1", "Beach hut, one night", "₦25,000"],
     ["Day 2", "Lekki Conservation Centre", "₦8,000"],
   ];
   return (
-    <div ref={ref}>
+    <div>
       <Phone label="You type 'Beach weekend for 6, about ₦50k each' and a day-by-day trip appears, ₦45,000 each">
         <div className="xp-ai-head"><b>Plan a trip</b><span>Where, who and roughly what each can spend</span></div>
         <div className="xp-ask">{typed ? <span>{typed}</span> : <span className="xp-ph">Where do you want to go?</span>}<i className={cx("xp-caret", step >= 2 && "is-off")} /></div>
         <div className={cx("xp-think", step === 2 && "is-on")}><i /><i /><i /></div>
+        {step < 3 && (
+          <div className={cx("xp-try", step === 2 && "is-quiet")} aria-hidden="true">
+            <small>Other ideas</small>
+            <span>Owambe weekend in Ibadan, 4 of us</span>
+            <span>Obudu Ranch for a birthday, ₦120k each</span>
+            <span>Day out in Badagry for the office</span>
+          </div>
+        )}
         <ul className="xp-days">
           {days.map(([d, t, p], i) => (
             <li key={t} className={cx("xp-rise", step >= i + 3 && "is-on")}><small>{d}</small><b>{t}</b><span>{p}</span></li>
@@ -168,9 +176,7 @@ export function AiExplainer() {
 }
 
 // ── 4. Everyone pays their own share ──────────────────────────────────────
-const PAY_T = [600, 900, 900, 900, 900];
-export function PayExplainer() {
-  const { ref, step } = useLoop(PAY_T);
+export function PayExplainer({ step }: { step: number }) {
   const rows = [
     { n: "Ada", h: 280, at: 1, pct: 100, note: "Paid in full", amt: "₦90,000" },
     { n: "Bola", h: 140, at: 2, pct: 33, note: "Monthly · 1 of 3", amt: "₦30,000" },
@@ -178,7 +184,7 @@ export function PayExplainer() {
   ];
   const inSoFar = (step >= 1 ? 90000 : 0) + (step >= 2 ? 30000 : 0);
   return (
-    <div ref={ref}>
+    <div>
       <Phone label="Ada pays in full, Bola pays monthly, Chidi's place is held: ₦120,000 of ₦270,000 in">
         <div className="xp-pay-head"><b>Tarkwa weekend</b><span>3 people · ₦90,000 each</span></div>
         <ul className="xp-pay">
@@ -199,9 +205,7 @@ export function PayExplainer() {
 }
 
 // ── 5. Build your own day out ─────────────────────────────────────────────
-const BUILD_T = [600, 800, 800, 800, 900];
-export function BuildExplainer() {
-  const { ref, step } = useLoop(BUILD_T);
+export function BuildExplainer({ step }: { step: number }) {
   const spots = [
     { name: "Freedom Park", cost: 2000, x: 60, y: 70 },
     { name: "Nike Art Gallery", cost: 0, x: 160, y: 110 },
@@ -210,7 +214,7 @@ export function BuildExplainer() {
   const picked = spots.filter((_, i) => step >= i + 1);
   const total = picked.reduce((a, s) => a + s.cost, 0);
   return (
-    <div ref={ref}>
+    <div>
       <Phone dark label="Tap Freedom Park, Nike Art Gallery and the Tarkwa Bay boat on the map; the day costs ₦8,000 each">
         <MiniMap />
         {spots.map((s, i) => (
@@ -227,3 +231,56 @@ export function BuildExplainer() {
     </div>
   );
 }
+
+/**
+ * Each feature's walkthrough: how long each frame holds (ms), and the step
+ * the words describe, from the frame where it starts.
+ */
+export type Walkthrough = { times: number[]; steps: { at: number; text: string }[]; Demo: (p: { step: number }) => JSX.Element };
+export const WALKTHROUGHS: Record<string, Walkthrough> = {
+  free: {
+    Demo: FreeExplainer, times: [1100, 500, 500, 600, 2400, 2600],
+    steps: [
+      { at: 0, text: "Open the map. The faces across the top are people who are free right now." },
+      { at: 4, text: "Tap your own face and say what you're up for, like suya in Yaba. It lasts 24 hours." },
+      { at: 5, text: "Your area lights up with everyone free there. People see the area, never your exact spot." },
+    ],
+  },
+  plan: {
+    Demo: PlanExplainer, times: [2200, 1300, 1800, 1900, 1400, 1500],
+    steps: [
+      { at: 0, text: "Scroll the plans people near you have posted: the place, the time and how many spots are left." },
+      { at: 2, text: "Tap Ask to join and add a line about yourself." },
+      { at: 3, text: "The host picks who comes. When they let you in, you get a notification." },
+      { at: 4, text: "You're added to the plan's own group chat to sort out the details." },
+    ],
+  },
+  ai: {
+    Demo: AiExplainer, times: [900, 2400, 1600, 900, 900, 1000, 1400],
+    steps: [
+      { at: 0, text: "Say where you want to go, how many of you, and roughly what each person can spend." },
+      { at: 2, text: "Karije plans it with real places and their prices." },
+      { at: 3, text: "You get the trip day by day: what you'll do and what each part costs." },
+      { at: 6, text: "It works out each person's share, ready to send to the group." },
+    ],
+  },
+  pay: {
+    Demo: PayExplainer, times: [1900, 1900, 1900, 1900, 2000],
+    steps: [
+      { at: 0, text: "Share one link with the group. Each person opens it on their own phone." },
+      { at: 1, text: "Ada pays her whole share by card." },
+      { at: 2, text: "Bola chooses monthly and pays the first third now." },
+      { at: 3, text: "Chidi's place is held until Friday while he sorts out his money." },
+      { at: 4, text: "You can see who has paid at a glance. Karije sends the reminders, not you." },
+    ],
+  },
+  build: {
+    Demo: BuildExplainer, times: [1700, 1400, 1400, 1800, 2000],
+    steps: [
+      { at: 0, text: "Open the map and look around: parks, galleries, beaches, food." },
+      { at: 1, text: "Tap a place to add it to your day. Tap again to take it off." },
+      { at: 3, text: "The total updates as you go, so you see what the day costs each person." },
+      { at: 4, text: "Share the day with the squad, and everyone can see the plan and the price." },
+    ],
+  },
+};

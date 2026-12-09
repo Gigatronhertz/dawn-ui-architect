@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, BadgeCheck } from "lucide-react";
 import { Nav } from "@/components/Nav";
+import { Img } from "@/components/city/photos";
 import { Avatar, Name, SafetyMenu, Sheet } from "@/components/city/bits";
 import { ProfileSetup, useCommunityMe } from "@/components/city/forms";
 import { community, pic, when, type Person } from "@/lib/community";
@@ -64,8 +65,8 @@ export default function CityPerson() {
               <ul className="grid grid-cols-3 gap-1 -mx-4 md:mx-0">
                 {hosting.map((h) => (
                   <li key={h.id}>
-                    <Link to={`/city/plans/${h.id}`} className="relative block aspect-square overflow-hidden bg-signal" aria-label={`${h.title}, ${when(Number(h.starts_at))}`}>
-                      {h.image ? <img src={pic(h.image) || ""} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                    <Link to={`/city/plans/${h.id}`} className="relative block aspect-square overflow-hidden bg-signal rounded-none" aria-label={`${h.title}, ${when(Number(h.starts_at))}`}>
+                      {h.image ? <span className="absolute inset-0 bg-secondary"><Img src={pic(h.image) || ""} alt="" loading="lazy" className="w-full h-full object-cover" /></span>
                         : <span className="absolute inset-0 p-2.5 flex items-end font-display text-[17px] leading-tight text-ink">{h.title}</span>}
                     </Link>
                   </li>

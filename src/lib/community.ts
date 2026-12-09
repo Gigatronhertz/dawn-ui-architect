@@ -21,7 +21,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
-export type Person = { id: string; handle: string | null; name: string; photo: string | null; verified: boolean };
+import type { FaceConfig } from "@/components/city/Face";
+
+export type Person = { id: string; handle: string | null; name: string; photo: string | null; face?: FaceConfig | null; verified: boolean };
 
 export type MyProfile = Person & { bio: string; public: boolean; adultConfirmed: boolean; ready: boolean; banned: boolean };
 
@@ -53,6 +55,8 @@ export type FeedItem = (Plan & { at: number }) | FeedEvent | FeedTrip;
 export type MapPin = {
   kind: "plan" | "event" | "nightlife" | "people" | "trip" | "agency" | "place"; id: string; title: string; sub: string; lat: number; lng: number;
   image?: string | null; photos?: string[]; area?: string | null; at?: number;
+  /** A plan host's face; the people free in an area (face or photo). */
+  face?: FaceConfig | null; who?: { photo: string | null; face: FaceConfig | null }[];
   /** Plans: the cover photo, the host's first name and how many are going. */
   cover?: string | null; host?: string | null; going?: number;
 };
@@ -64,7 +68,10 @@ export type RoomSummary = {
   with: Person | null; request: "sent" | "received" | null; lastMessage: string | null; lastAt: number | null; unread: boolean;
 };
 export type AreaRoom = { id: string; name: string; area: string | null; city: string; recentMessages: number; joined: boolean };
-export type ChatMessage = { id: number; body: string; at: number; mine: boolean; from: Person | null };
+export type ChatMessage = {
+  id: number; kind?: "text" | "photo" | "sticker"; body: string; at: number; mine: boolean; from: Person | null;
+  image?: string | null; sticker?: string | null;
+};
 export type RoomDetail = {
   id: string; kind: "plan" | "area" | "dm"; name: string; postId: string | null; with: Person | null; joined: boolean;
   request: "sent" | "received" | null;
@@ -79,7 +86,7 @@ const q = (o: Record<string, string | number | null | undefined>) =>
 export const community = {
   areas: () => call<{ cities: CityInfo[] }>("GET", "/areas"),
   me: () => call<{ profile: MyProfile | null; unreadNotifications: number }>("GET", "/me"),
-  updateMe: (body: { name?: string; handle?: string; bio?: string; public?: boolean; confirmAdult?: boolean; acceptRules?: boolean }) =>
+  updateMe: (body: { name?: string; handle?: string; bio?: string; face?: FaceConfig | null; public?: boolean; confirmAdult?: boolean; acceptRules?: boolean }) =>
     call<{ profile: MyProfile }>("PATCH", "/me", body),
   uploadPhoto: async (file: File) => {
     const token = session.get();
@@ -128,8 +135,10 @@ export const community = {
 
   rooms: (city: string) => call<{ mine: RoomSummary[]; areas: AreaRoom[] }>("GET", `/rooms${q({ city })}`),
   room: (id: string, after?: number) =>
-    call<{ room: RoomDetail; messages: ChatMessage[]; last: number }>("GET", `/rooms/${encodeURIComponent(id)}${after ? q({ after }) : ""}`),
+    call<{ room: RoomDetail; messages: ChatMessage[]; last: number; seenUpTo?: number | null }>("GET", `/rooms/${encodeURIComponent(id)}${after ? q({ after }) : ""}`),
   send: (id: string, body: string) => call<{ message: ChatMessage }>("POST", `/rooms/${encodeURIComponent(id)}/messages`, { body }),
+  sendSticker: (id: string, sticker: string) => call<{ message: ChatMessage }>("POST", `/rooms/${encodeURIComponent(id)}/messages`, { sticker }),
+  sendPhoto: (id: string, photo: string, body?: string) => call<{ message: ChatMessage }>("POST", `/rooms/${encodeURIComponent(id)}/messages`, { photo, body }),
   joinRoom: (id: string, leave = false) => call<{ ok: true }>("POST", `/rooms/${encodeURIComponent(id)}/join`, { leave }),
   dm: (userId: string, body: string) => call<{ roomId: string; request: string | null }>("POST", `/dm/${encodeURIComponent(userId)}`, { body }),
   acceptDm: (roomId: string, accept: boolean) => call<{ ok: true }>("POST", `/rooms/${encodeURIComponent(roomId)}/accept`, { accept }),

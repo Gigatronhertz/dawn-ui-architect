@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bookmark, BookmarkCheck, Hand, Share2 } from "lucide-react";
 import { Avatar, Name, SafetyMenu, Sheet } from "@/components/city/bits";
+import { Img, PostMedia } from "@/components/city/photos";
 import {
   ago, art, community, pic, when,
   type AreaRoom, type FeedItem, type Person, type Notification, type RoomSummary, type WallStatus,
@@ -54,7 +55,7 @@ function FeedCard({ item, signedIn, needProfile, onChange }: { item: FeedItem; s
     if (navigator.share) navigator.share({ title: item.title, url }).catch(() => {});
     else navigator.clipboard?.writeText(url);
   }
-  const image = item.kind === "plan" ? null : art(item.image, 900, 700);
+  const image = item.kind === "plan" ? null : art(item.image, 1200, 900);
   const dateLabel = item.kind !== "plan" && item.date
     ? new Date(`${item.date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" }) : null;
   const tools = (dark: boolean) => (
@@ -91,15 +92,16 @@ function FeedCard({ item, signedIn, needProfile, onChange }: { item: FeedItem; s
         </div>
         {item.kind === "plan" && <SafetyMenu light kind="post" id={item.id} person={item.host} onBlocked={onChange} />}
       </header>
-      <Link to={href} className="block relative" aria-label={item.title}>
+      <PostMedia label={item.title} onOpen={() => navigate(href)} onDouble={() => { if (!saved) toggleSave(); }}>
         {pic1 ? (
-          <img src={pic1} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover bg-secondary"
-            onError={(e) => { e.currentTarget.replaceWith(Object.assign(document.createElement("div"), { className: "w-full aspect-[4/3] bg-secondary" })); }} />
+          <span className={`block w-full bg-secondary ${item.kind === "plan" ? "aspect-[4/5]" : "aspect-[4/3]"}`}>
+            <Img src={pic1} alt="" loading="lazy" className="w-full h-full object-cover" />
+          </span>
         ) : (
           <span className="flex items-end w-full aspect-[4/3] bg-signal text-ink p-5 font-display text-[28px] leading-[1.08]">{item.title}</span>
         )}
         {dateLabel && <span className="absolute left-3 top-3 rounded-full bg-ink text-white text-sm font-semibold px-3 py-1.5">{dateLabel}</span>}
-      </Link>
+      </PostMedia>
       <div className="flex items-center gap-1 px-3 pt-3">
         {action}
         <span className="ml-auto flex items-center">{tools(false)}</span>

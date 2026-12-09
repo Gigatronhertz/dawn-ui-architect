@@ -515,6 +515,12 @@ const MIGRATIONS = [
   `ALTER TABLE users ADD COLUMN adult_confirmed_at INTEGER`,
   `ALTER TABLE users ADD COLUMN banned_at INTEGER`,
   `ALTER TABLE users ADD COLUMN banned_reason TEXT`,
+  // A Karije face: small numbers for skin, hair, eyes… (see community.js FACE_LIMITS).
+  `ALTER TABLE users ADD COLUMN face TEXT`,
+  // Chat messages can be a photo or a face sticker; body keeps a text summary.
+  `ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'`,
+  `ALTER TABLE messages ADD COLUMN image_id TEXT`,
+  `ALTER TABLE messages ADD COLUMN sticker TEXT`,
   `ALTER TABLE users ADD COLUMN last_seen_at INTEGER`,
   `ALTER TABLE users ADD COLUMN last_city TEXT`,
   // An open plan: "Karaoke at Insomnia, Friday, looking for 3".

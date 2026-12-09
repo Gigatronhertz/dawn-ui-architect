@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Camera } from "lucide-react";
+import { Camera, Smile } from "lucide-react";
+import { FaceMaker } from "@/components/city/FaceMaker";
+import { shrinkPhoto } from "@/components/city/photos";
 import { session } from "@/lib/api";
 import { community, pic, type CityInfo, type MyProfile, type Plan } from "@/lib/community";
 import { LocationPicker, type PickedPlace } from "@/components/city/LocationPicker";
@@ -38,10 +40,16 @@ export function ProfileSetup({ open, onClose, onReady, me }: { open: boolean; on
   const [adult, setAdult] = useState(!!me?.adultConfirmed);
   const [rules, setRules] = useState(false);
   const [photo, setPhoto] = useState(me?.photo || null);
+  const [face, setFace] = useState(me?.face || null);
+  const [making, setMaking] = useState(false);
+  // A new face is saved straight away; tell the page when this sheet closes,
+  // so a refresh doesn't wipe what's being typed here.
+  const faceChanged = useRef(false);
+  const close = () => { if (faceChanged.current) { faceChanged.current = false; onReady(); } onClose(); };
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (me) { setName(me.name || ""); setHandle(me.handle || ""); setBio(me.bio || ""); setAdult(!!me.adultConfirmed); setPhoto(me.photo); } }, [me]);
+  useEffect(() => { if (me) { setName(me.name || ""); setHandle(me.handle || ""); setBio(me.bio || ""); setAdult(!!me.adultConfirmed); setPhoto(me.photo); setFace(me.face || null); } }, [me]);
 
   if (!session.get()) {
     return (
@@ -72,16 +80,23 @@ export function ProfileSetup({ open, onClose, onReady, me }: { open: boolean; on
     finally { setBusy(false); }
   }
   return (
-    <Sheet open={open} onClose={onClose} title="Your city profile">
+    <Sheet open={open} onClose={close} title="Your city profile">
       <div className="space-y-3">
         <div className="flex items-center gap-4">
-          <button type="button" onClick={() => file.current?.click()} className="relative" aria-label="Add a photo">
-            <Avatar person={{ name: name || handle || "?", photo }} size={64} />
-            <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-signal text-ink grid place-items-center"><Camera className="w-3.5 h-3.5" /></span>
+          <button type="button" onClick={() => setMaking(true)} className="relative" aria-label={face ? "Change your face" : "Make your face"}>
+            <Avatar person={{ name: name || handle || "?", photo, face }} size={72} />
+            <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-signal text-ink grid place-items-center"><Smile className="w-4 h-4" /></span>
           </button>
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setMaking(true)} className="kj-chip !bg-signal !text-ink !border-signal font-bold">{face ? "Change your face" : "Make your face"}</button>
+              <button type="button" onClick={() => file.current?.click()} className="kj-chip"><Camera className="w-3.5 h-3.5" /> Photo</button>
+            </div>
+            <p className="text-xs text-muted-foreground">People see your first name, handle and face or photo. Never your email, phone or exact location.</p>
+          </div>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
-          <p className="text-xs text-muted-foreground">People see your first name, handle and photo. Never your email, phone or exact location.</p>
         </div>
+        <FaceMaker open={making} onClose={() => setMaking(false)} start={face} seed={me?.id || name || "you"} onSaved={(f) => { setFace(f); faceChanged.current = true; }} />
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="First name" maxLength={60} className="w-full rounded-xl bg-secondary px-4 py-3 text-sm outline-none" />
         <div className="flex items-center rounded-xl bg-secondary px-4">
           <span className="text-muted-foreground text-sm">@</span>
@@ -108,20 +123,6 @@ export function ProfileSetup({ open, onClose, onReady, me }: { open: boolean; on
   );
 }
 
-/** Shrink a phone photo before upload: longest side 1600px, JPEG. */
-async function shrink(file: File): Promise<Blob> {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type) && !file.type.startsWith("image/")) throw new Error("That isn't a photo.");
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-    const out = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.85));
-    if (out) return out;
-  } catch { /* fall through and send the file as it is */ }
-  return file;
-}
 
 const MAX_PHOTOS = 6;
 
@@ -139,7 +140,7 @@ function PlanPhotos({ photos, setPhotos }: { photos: { id: string; url: string }
     for (const f of list) {
       setBusy((n) => n + 1);
       try {
-        const r = await community.uploadPlanPhoto(await shrink(f));
+        const r = await community.uploadPlanPhoto(await shrinkPhoto(f));
         setPhotos((p) => [...p, r].slice(0, MAX_PHOTOS));
       } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't upload that photo."); }
       finally { setBusy((n) => n - 1); }

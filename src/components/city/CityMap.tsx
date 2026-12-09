@@ -7,7 +7,9 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { beaconLayer, type BeaconLayer } from "@/components/city/beacons";
 import { LocateFixed } from "lucide-react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { art, pic, type MapPin } from "@/lib/community";
+import { Face, type FaceConfig } from "@/components/city/Face";
 
 /**
  * The city in 3D: a tilted dark map with buildings extruded, and a pin for
@@ -40,7 +42,16 @@ function image(src: string | null, title = "") {
   return i;
 }
 
-// Built with DOM calls, never innerHTML, so nothing in a title or image link can become markup.
+/** A Karije face as a DOM node. The SVG comes from React, built from a face the
+ *  server has already reduced to small numbers, so it holds no user text. */
+function faceNode(face: FaceConfig) {
+  const s = document.createElement("span");
+  s.className = "kj-pin-face";
+  s.innerHTML = renderToStaticMarkup(<Face face={face} size={64} />);
+  return s;
+}
+
+// Built with DOM calls, never innerHTML of user text, so nothing in a title or image link can become markup.
 function pinEl(p: MapPin, onClick: () => void, added = false) {
   const el = document.createElement("button");
   el.type = "button";
@@ -57,13 +68,15 @@ function pinEl(p: MapPin, onClick: () => void, added = false) {
     const img = image(art(p.image, 160, 200), p.title);
     el.append(node("span", `kj-pin-card${p.kind === "trip" || p.kind === "agency" ? " is-trip" : ""}`, [img || fallback(p.title)]));
   } else if (p.kind === "plan") {
-    const face = image(pic(p.image));
+    const face = p.face ? faceNode(p.face) : image(pic(p.image));
     const plan = node("span", "kj-pin-plan", [face]);
     if (!face) plan.textContent = (p.title.trim()[0] || "+").toUpperCase();
     const tag = node("span", "kj-pin-tag"); tag.textContent = p.title;
     el.append(plan, tag);
   } else {
-    const people = node("span", "kj-pin-people", (p.photos || []).slice(0, 3).map((u) => image(pic(u))));
+    const people = node("span", "kj-pin-people", p.who?.length
+      ? p.who.slice(0, 3).map((w) => (w.face ? faceNode(w.face) : image(pic(w.photo))))
+      : (p.photos || []).slice(0, 3).map((u) => image(pic(u))));
     const n = node("b"); n.textContent = `${p.title.split(" ")[0]} free`;
     people.appendChild(n);
     el.append(people);

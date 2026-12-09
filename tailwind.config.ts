@@ -100,11 +100,11 @@ export default {
       },
       fontFamily: {
         /* Karije brand fonts */
-        display:    ['"DM Serif Display"', 'Georgia', 'serif'],
+        display:    ['"Fredoka"', '"Nunito"', 'system-ui', 'sans-serif'],
         /* Legacy name — every heading that used Marcellus sets in the display serif */
-        marcellus:  ['"DM Serif Display"', 'Georgia', 'serif'],
-        sans:       ['"Jost"', 'system-ui', 'sans-serif'],
-        jost:       ['"Jost"', 'system-ui', 'sans-serif'],
+        marcellus:  ['"Fredoka"', '"Nunito"', 'system-ui', 'sans-serif'],
+        sans:       ['"Nunito"', 'system-ui', 'sans-serif'],
+        jost:       ['"Nunito"', 'system-ui', 'sans-serif'],
       },
       letterSpacing: {
         logo:  "0.20em",

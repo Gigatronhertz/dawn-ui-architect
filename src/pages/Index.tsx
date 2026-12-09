@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "rea
 import { Link } from "react-router-dom";
 import { Nav } from "@/components/Nav";
 import { Avatar } from "@/components/city/bits";
-import { AiExplainer, BuildExplainer, FreeExplainer, PayExplainer, PlanExplainer } from "@/components/home/Explainers";
+import { useLoop, WALKTHROUGHS } from "@/components/home/Explainers";
+import { Pause, Play } from "lucide-react";
 import { api } from "@/lib/api";
 import { art, community, pic, when, type FeedItem, type Plan, type WallStatus } from "@/lib/community";
 import type { Experience, EventItem } from "@/lib/experienceTypes";
@@ -28,7 +29,7 @@ function useReveal(deps: unknown[]) {
     if (!("IntersectionObserver" in window)) { els.forEach((e) => e.classList.add("is-in")); return; }
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
-    }, { rootMargin: "0px 0px 12% 0px" });
+    }, { rootMargin: "0px 0px 40% 0px" });
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -48,18 +49,64 @@ function useInViewPlay() {
   return ref;
 }
 
-const FEATURES: { id: string; title: string; text: string; cta: string; to: string; demo: ReactNode }[] = [
-  { id: "free", title: "See who's free", demo: <FreeExplainer />, cta: "Put me on the wall", to: "/start/explore?compose=status",
-    text: "Say you're free for 24 hours, with your area and never your exact spot. Your face lights up on the Lagos map, and people can send you a request you choose whether to answer." },
-  { id: "plan", title: "Join a plan", demo: <PlanExplainer />, cta: "See open plans", to: "/start/explore?view=list&tab=plans",
-    text: "Karaoke on Friday, brunch on Sunday, a +1 for a gig. Ask to join with a line about you; the host picks who comes, and you're in the plan's chat." },
-  { id: "ai", title: "Plan a trip with AI", demo: <AiExplainer />, cta: "Plan a trip", to: "/start",
-    text: "Say where, how many and roughly what each person can spend. You get a day-by-day trip with real places and prices, ready to send to the group." },
-  { id: "pay", title: "Everyone pays their own share", demo: <PayExplainer />, cta: "How paying works", to: "/pricing",
-    text: "Share one link. Each person pays for their own place by card, transfer or USSD, in full or monthly. Nobody fronts the money, and Karije does the chasing." },
-  { id: "build", title: "Build your own day out", demo: <BuildExplainer />, cta: "Build on the map", to: "/start/explore?tab=own",
-    text: "Tap places on the map to add them to your day. We add up what it costs each person, then you share it with the squad." },
+const FEATURES: { id: string; title: string; text: string; cta: string; to: string }[] = [
+  { id: "free", title: "See who's free", cta: "Put me on the wall", to: "/start/explore?compose=status",
+    text: "Bored on a Friday? So is someone in your area. Say you're free and see who else is." },
+  { id: "plan", title: "Join a plan", cta: "See open plans", to: "/start/explore?view=list&tab=plans",
+    text: "Karaoke on Friday, brunch on Sunday, a +1 for a gig. Strangers become a crew, with the host choosing who comes." },
+  { id: "ai", title: "Plan a trip with AI", cta: "Plan a trip", to: "/start",
+    text: "One sentence in, a whole trip out, with real places and real prices." },
+  { id: "pay", title: "Everyone pays their own share", cta: "How paying works", to: "/pricing",
+    text: "Nobody fronts the money for the group. Each person pays for their own place, in full or monthly." },
+  { id: "build", title: "Build your own day out", cta: "Build on the map", to: "/start/explore?tab=own",
+    text: "Pick the places yourself on the map and see the cost per person add up." },
 ];
+
+/**
+ * One feature: its phone acting it out, and the steps in words beside it.
+ * The step being shown lights up and fills; tap any step to see it.
+ */
+function FeatureRow({ f, flip }: { f: (typeof FEATURES)[number]; flip: boolean }) {
+  const w = WALKTHROUGHS[f.id];
+  const { ref, step, still, paused, setPaused, jump, playing } = useLoop(w.times);
+  const now = w.steps.reduce((k, s, i) => (step >= s.at ? i : k), 0);
+  const holdOf = (i: number) => {
+    const from = w.steps[i].at, to = w.steps[i + 1]?.at ?? w.times.length + 1;
+    let ms = 0; for (let k = from; k < to; k++) ms += k < w.times.length ? w.times[k] : 3200;
+    return ms;
+  };
+  const Demo = w.Demo;
+  return (
+    <article ref={ref as React.RefObject<HTMLElement>} className={`hw-row${flip ? " is-flip" : ""}`} aria-labelledby={`h-${f.id}`}>
+      <div className="hw-demo"><Demo step={step} /></div>
+      <div className="hw-text">
+        <h3 data-rise id={`h-${f.id}`} className="home-h2">{f.title}</h3>
+        <p data-rise className="home-p">{f.text}</p>
+        <ol className="hw-steps" aria-label={`How ${f.title.toLowerCase()} works`}>
+          {w.steps.map((s, i) => (
+            <li key={s.at}>
+              <button type="button" onClick={() => jump(s.at)} aria-current={i === now ? "step" : undefined}
+                className={`hw-step${i === now ? " is-now" : ""}${i < now ? " is-done" : ""}`}>
+                <span className="hw-step-bar" aria-hidden="true">
+                  {i === now && !still && <i key={now} style={{ animationDuration: `${holdOf(i)}ms`, animationPlayState: playing ? "running" : "paused" }} />}
+                </span>
+                <span>{s.text}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-6">
+          <Link to={f.to} className="home-link">{f.cta}</Link>
+          {!still && (
+            <button type="button" onClick={() => setPaused(!paused)} className="hw-pause" aria-pressed={paused}>
+              {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}{paused ? "Play" : "Pause"}
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export default function Index() {
   const [trips, setTrips] = useState<Experience[]>([]);
@@ -109,16 +156,7 @@ export default function Index() {
       {/* Each feature, acted out */}
       <section className="home-wrap hw" aria-labelledby="h-how">
         <h2 data-rise id="h-how" className="home-h2 hw-title">How Karije works</h2>
-        {FEATURES.map((f, i) => (
-          <article key={f.id} className={`hw-row${i % 2 ? " is-flip" : ""}`} aria-labelledby={`h-${f.id}`}>
-            <div className="hw-demo">{f.demo}</div>
-            <div className="hw-text">
-              <h3 data-rise id={`h-${f.id}`} className="home-h2">{f.title}</h3>
-              <p data-rise className="home-p">{f.text}</p>
-              <Link data-rise to={f.to} className="home-link mt-6 inline-block">{f.cta}</Link>
-            </div>
-          </article>
-        ))}
+        {FEATURES.map((f, i) => <FeatureRow key={f.id} f={f} flip={i % 2 === 1} />)}
       </section>
 
       {/* Trips, as reels */}

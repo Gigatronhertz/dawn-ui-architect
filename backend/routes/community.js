@@ -88,6 +88,24 @@ async function verifiedSet(ids) {
   return new Set(rows.map(r => r.id));
 }
 
+// A Karije face is a dozen small numbers; each key has a fixed number of
+// choices (mirrors src/components/city/Face.tsx). Anything else is dropped,
+// so a stored face can never carry markup.
+const FACE_LIMITS = { skin: 8, shape: 3, hair: 10, hairColor: 7, eyes: 4, brows: 3, mouth: 4, beard: 4, glasses: 4, earrings: 2, top: 7, bg: 6 };
+function cleanFace(f) {
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+  const out = {};
+  for (const [k, n] of Object.entries(FACE_LIMITS)) {
+    const v = Number(f[k]);
+    out[k] = Number.isInteger(v) && v >= 0 && v < n ? v : 0;
+  }
+  return out;
+}
+function faceOf(u) {
+  if (!u?.face) return null;
+  try { return cleanFace(JSON.parse(u.face)); } catch { return null; }
+}
+
 /** The public face of a user: never email, phone or exact location. */
 function card(u, verified) {
   if (!u) return null;
@@ -96,6 +114,7 @@ function card(u, verified) {
     handle: u.handle || null,
     name: firstName(u.name) || u.handle || 'Someone',
     photo: u.photo_url || null,
+    face: faceOf(u),
     verified: verified ? verified.has(u.id) : false,
   };
 }
@@ -148,7 +167,7 @@ router.get('/me', requireAuth, async (req, res) => {
   });
 });
 
-/** Body: { name?, handle?, bio?, public?, confirmAdult?, acceptRules? } */
+/** Body: { name?, handle?, bio?, face?: {…} | null, public?, confirmAdult?, acceptRules? } */
 router.patch('/me', requireAuth, limit({ name: 'community-profile', max: 30, windowMs: 15 * 60 * 1000 }), async (req, res) => {
   const u = await me(req);
   if (!u) return res.status(404).json({ error: 'Account not found.' });
@@ -164,6 +183,11 @@ router.patch('/me', requireAuth, limit({ name: 'community-profile', max: 30, win
   }
   if (b.name !== undefined) { sets.push('name = ?'); args.push(clean(b.name, 60) || null); }
   if (b.bio !== undefined) { sets.push('bio = ?'); args.push(clean(b.bio, 160) || null); }
+  if (b.face !== undefined) {
+    const f = b.face === null ? null : cleanFace(b.face);
+    if (b.face !== null && !f) return res.status(400).json({ error: "That face didn't save. Try again." });
+    sets.push('face = ?'); args.push(f ? JSON.stringify(f) : null);
+  }
   if (b.confirmAdult === true && !u.adult_confirmed_at) { sets.push('adult_confirmed_at = ?'); args.push(now()); }
   if (b.public !== undefined) {
     if (b.public === true) {
@@ -291,7 +315,7 @@ router.get('/geo/search', requireAuth, geoLimit, async (req, res) => {
 });
 
 const MAX_PLAN_PHOTOS = 6;
-router.post('/uploads/plan-photo', requireAuth, limit({ name: 'community-plan-photo', max: 40, windowMs: 60 * 60 * 1000, by: (r) => r.user?.uid }),
+router.post(['/uploads/plan-photo', '/uploads/photo'], requireAuth, limit({ name: 'community-plan-photo', max: 40, windowMs: 60 * 60 * 1000, by: (r) => r.user?.uid }),
   raw({ type: PHOTO_MIME, limit: 4 * 1024 * 1024 }), async (req, res) => {
     const u = await member(req, res); if (!u) return;
     const mime = (req.headers['content-type'] || '').split(';')[0].trim();
@@ -567,7 +591,7 @@ router.get('/map', optionalAuth, async (req, res) => {
       const r = planRows[i];
       if (r.lat == null) return;
       // A plan's pin is its venue; plans at the same place fan out a little.
-      pins.push({ kind: 'plan', id: p.id, title: p.title, sub: `${p.spotsLeft} spot${p.spotsLeft === 1 ? '' : 's'} left`, image: p.host?.photo, cover: p.image, host: p.host?.name || null, going: p.going, area: p.area, ...jitter(p.id, Number(r.lat), Number(r.lng), false), at: p.startsAt });
+      pins.push({ kind: 'plan', id: p.id, title: p.title, sub: `${p.spotsLeft} spot${p.spotsLeft === 1 ? '' : 's'} left`, image: p.host?.photo, face: p.host?.face || null, cover: p.image, host: p.host?.name || null, going: p.going, area: p.area, ...jitter(p.id, Number(r.lat), Number(r.lng), false), at: p.startsAt });
     });
     const state = cityToState(city) || city;
     const events = (await db.events.list({ state, all: false })).filter(e => !isPast(e.eventDate));
@@ -607,20 +631,22 @@ router.get('/map', optionalAuth, async (req, res) => {
     // The wall, by area only: how many people are free there, never where they are.
     const blocked = await blockedSet(viewer?.id);
     const st = await db.rawAll(
-      `SELECT s.user_id, s.area, u.photo_url FROM statuses s JOIN users u ON u.id = s.user_id
+      `SELECT s.user_id, s.area, u.photo_url, u.face FROM statuses s JOIN users u ON u.id = s.user_id
         WHERE s.city = ? AND s.expires_at > ? AND u.banned_at IS NULL AND u.public_profile = 1`, [city, now()]);
     const byArea = new Map();
     for (const s of st) {
       if (blocked.has(s.user_id)) continue;
       const key = s.area || '';
-      const a = byArea.get(key) || { count: 0, photos: [] };
+      const a = byArea.get(key) || { count: 0, photos: [], who: [] };
       a.count++; if (s.photo_url && a.photos.length < 3) a.photos.push(s.photo_url);
+      const f = faceOf(s);
+      if ((f || s.photo_url) && a.who.length < 3) a.who.push({ photo: s.photo_url || null, face: f });
       byArea.set(key, a);
     }
     const c = areas.CITIES[city];
     for (const [area, a] of byArea) {
       const pt = area && c.areas[area] ? c.areas[area] : c.center;  // no neighbourhoods: the centre
-      pins.push({ kind: 'people', id: `people:${area || 'city'}`, title: `${a.count} free${area ? ` in ${area}` : ''}`, sub: 'On the wall', area: area || null, photos: a.photos, lat: pt[0], lng: pt[1] });
+      pins.push({ kind: 'people', id: `people:${area || 'city'}`, title: `${a.count} free${area ? ` in ${area}` : ''}`, sub: 'On the wall', area: area || null, photos: a.photos, who: a.who, lat: pt[0], lng: pt[1] });
     }
     res.json({ city, center: c.center, pins });
   } catch (err) {
@@ -745,6 +771,17 @@ router.get('/rooms', requireAuth, async (req, res) => {
   });
 });
 
+// Face stickers a chat can carry. The sender's own face draws them.
+const STICKERS = { omw: 'On my way', omo: 'Omo!', lol: 'LOL', buying: "Who's buying?", letsgo: "Let's go!", love: 'Love it', nowahala: 'No wahala', here: "I'm here" };
+function messageView(m, viewerId, from) {
+  const kind = m.kind === 'photo' || m.kind === 'sticker' ? m.kind : 'text';
+  return {
+    id: Number(m.id), kind, body: m.body, at: Number(m.created_at), mine: m.user_id === viewerId, from,
+    image: kind === 'photo' && m.image_id ? imgUrl(m.image_id) : null,
+    sticker: kind === 'sticker' ? m.sticker : null,
+  };
+}
+
 router.get('/rooms/:id', requireAuth, async (req, res) => {
   const u = await member(req, res); if (!u) return;
   const room = await roomFor(req, res, u); if (!room) return;
@@ -772,20 +809,37 @@ router.get('/rooms/:id', requireAuth, async (req, res) => {
       with: other, joined,
       request: room.kind === 'dm' && !room.dm_accepted ? (room.dm_from === u.id ? 'sent' : 'received') : null,
     },
-    messages: visible.filter(m => !banned.has(m.user_id)).map(m => ({
-      id: Number(m.id), body: m.body, at: Number(m.created_at), mine: m.user_id === u.id,
-      from: card(users.get(m.user_id), verified),
-    })),
+    messages: visible.filter(m => !banned.has(m.user_id)).map(m => messageView(m, u.id, card(users.get(m.user_id), verified))),
     last: Number(last || 0),
+    // Direct messages: how far the other person has read, for "Seen".
+    seenUpTo: room.kind === 'dm' && other
+      ? Number((await db.raw('SELECT last_read_id FROM room_members WHERE room_id = ? AND user_id = ?', [room.id, other.id]))?.last_read_id || 0)
+      : null,
   });
 });
 
-/** Body: { body } */
+/** Body: { body } | { sticker } | { photo: uploadId, body? } */
 router.post('/rooms/:id/messages', requireAuth, limit({ name: 'community-msg', max: 30, windowMs: 60 * 1000, by: (r) => r.user?.uid }), async (req, res) => {
   const u = await member(req, res); if (!u) return;
   const room = await roomFor(req, res, u); if (!room) return;
-  const body = clean(req.body?.body, 1000);
+  const b = req.body || {};
+  const kind = b.photo ? 'photo' : b.sticker ? 'sticker' : 'text';
+  let body = clean(b.body, 1000);
+  let imageId = null, sticker = null;
+  if (kind === 'sticker') {
+    sticker = String(b.sticker);
+    if (!STICKERS[sticker]) return res.status(400).json({ error: "That sticker doesn't exist." });
+    body = STICKERS[sticker];
+  } else if (kind === 'photo') {
+    // Only a photo you just uploaded and haven't sent anywhere yet.
+    const up = await db.raw('SELECT id FROM community_uploads WHERE id = ? AND user_id = ? AND post_id IS NULL', [String(b.photo), u.id]);
+    if (!up) return res.status(400).json({ error: 'That photo is missing. Pick it again.' });
+    imageId = up.id;
+    body = body || 'Photo';
+  }
   if (!body) return res.status(400).json({ error: 'Write something first.' });
+  // A message request is words only: no photos or stickers from strangers.
+  if (room.kind === 'dm' && !room.dm_accepted && kind !== 'text') return res.status(409).json({ error: 'You can send photos once they accept.', code: 'WAITING' });
   if (room.kind === 'dm') {
     const o = await db.raw('SELECT user_id FROM room_members WHERE room_id = ? AND user_id <> ?', [room.id, u.id]);
     if (o && (await blockedSet(u.id)).has(o.user_id)) return res.status(403).json({ error: "You can't message this person." });
@@ -796,8 +850,10 @@ router.post('/rooms/:id/messages', requireAuth, limit({ name: 'community-msg', m
     }
   }
   if (room.kind === 'area') await db.raw('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)', [room.id, u.id]);
-  const r = await db.raw('INSERT INTO messages (room_id, user_id, body) VALUES (?, ?, ?) RETURNING id', [room.id, u.id, body]);
-  res.json({ message: { id: Number(r?.id), body, at: now(), mine: true, from: card(u) } });
+  const r = await db.raw('INSERT INTO messages (room_id, user_id, body, kind, image_id, sticker) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
+    [room.id, u.id, body, kind, imageId, sticker]);
+  if (imageId) await db.raw('UPDATE community_uploads SET post_id = ? WHERE id = ?', [`room:${room.id}`, imageId]);
+  res.json({ message: messageView({ id: r?.id, kind, body, created_at: now(), user_id: u.id, image_id: imageId, sticker }, u.id, card(u)) });
 });
 
 /** Join (or leave) an open area room so it shows in your chats. */
