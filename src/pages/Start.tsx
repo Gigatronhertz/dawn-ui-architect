@@ -96,16 +96,17 @@ function attractionCategory(name: string): string {
 }
 
 /* ─── shared UI ─────────────────────────────────────────────────────────────── */
+// A card's own padding steps aside when the caller sets one.
 const Card = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
-  <div className={`rounded-3xl bg-card border border-line p-6 md:p-8 animate-rise ${className}`}>{children}</div>
+  <div className={`rounded-3xl bg-card border border-line animate-rise ${/(^|\s)!?p-\d/.test(className) ? "" : "p-4 sm:p-6 md:p-8"} ${className}`}>{children}</div>
 );
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
-  <div className="kj-label text-signal mb-2">{children}</div>
+  <div className="text-sm text-muted-foreground mb-1">{children}</div>
 );
 
 const chipCls = (active: boolean) =>
-  `kj-label px-4 py-3 border-2 flex items-center gap-2.5 transition-colors ${
+  `kj-label px-3.5 py-2 rounded-full border-2 flex items-center gap-2 transition-colors ${
     active ? "bg-signal text-ink border-signal" : "bg-transparent text-paper border-line-strong hover:border-signal"
   }`;
 
@@ -119,12 +120,10 @@ const chipCls = (active: boolean) =>
  */
 const Field = ({ n, label, value, children }: { n: number; label: string; value?: React.ReactNode; children: React.ReactNode }) => (
   <div className="block">
-    <div className="flex items-end justify-between gap-4 mb-4">
-      <div className="flex items-baseline gap-3">
-        <span className="text-lg font-bold" data-step={n}>{label}</span>
-      </div>
+    <div className="flex items-center justify-between gap-4 mb-3">
+      <span className="text-base font-semibold" data-step={n}>{label}</span>
       {value !== undefined && (
-        <span className="font-semibold rounded-[0.65rem] text-xl md:text-[26px] leading-none bg-signal text-ink px-3.5 py-2 whitespace-nowrap">
+        <span className="font-semibold rounded-full text-sm md:text-base leading-none bg-signal text-ink px-3 py-1.5 whitespace-nowrap tabular-nums">
           {value}
         </span>
       )}
@@ -250,14 +249,14 @@ function IntakeStep({
         type="button"
         onClick={() => switchMode(mode)}
         aria-pressed={on}
-        className={`flex-1 flex items-center justify-between gap-4 px-6 md:px-7 py-6 font-semibold rounded-[0.65rem] text-2xl md:text-[28px] transition-colors ${
+        className={`flex-1 flex items-center justify-between gap-3 px-4 md:px-5 py-3.5 font-semibold rounded-2xl text-base md:text-lg transition-colors ${
  on
- ? "bg-signal text-ink kj-cut-5"
+ ? "bg-signal text-ink"
  : "border-2 border-signal text-signal hover:bg-signal/10"
  }`}
       >
         {label}
-        <Ico d={icon} className="w-8 h-8 md:w-9 md:h-9" />
+        <Ico d={icon} className="w-5 h-5 md:w-6 md:h-6" />
       </button>
     );
   };
@@ -267,7 +266,7 @@ function IntakeStep({
   return (
     <div className="animate-rise pb-32">
       {/* Header */}
-      <h1 className="text-[clamp(2.6rem,8vw,5rem)] leading-[0.98]">Tell us about the trip</h1>
+      <h1 className="text-[clamp(1.9rem,7vw,4.25rem)] leading-[0.98]">Tell us about the trip</h1>
       <p className="mt-5 text-base md:text-lg text-muted-foreground leading-relaxed max-w-xl">
         10 quick questions. AI builds the full itinerary with live prices. You edit before it goes to the squad.
       </p>
@@ -282,7 +281,7 @@ function IntakeStep({
 
       {/* Transport */}
       <div className="mt-12">
-        <div className="kj-label text-muted-foreground mb-4">How are you getting there?</div>
+        <div className="text-base font-semibold mb-3">How are you getting there?</div>
         <div className="flex flex-col sm:flex-row gap-4">
           {transportCard("bus", "Bus", ICON.bus)}
           {transportCard("flight", "Flight", ICON.plane)}
@@ -297,7 +296,7 @@ function IntakeStep({
             type="button"
             onClick={() => set("roundTrip", !form.roundTrip)}
             aria-pressed={!!form.roundTrip}
-            className={`kj-label text-xs px-4 py-2.5 border-2 flex items-center gap-2 transition-colors ${
+            className={`kj-label text-xs px-3.5 py-2 rounded-full border-2 flex items-center gap-2 transition-colors ${
  form.roundTrip ? "bg-signal text-ink border-signal" : "border-line-strong text-paper hover:border-signal"
  }`}
           >
@@ -378,11 +377,11 @@ function IntakeStep({
                   type="button"
                   onClick={() => set("accommodationType", t)}
                   aria-pressed={on}
-                  className={`flex flex-col items-start gap-4 p-5 min-h-[110px] border-2 text-left kj-label text-[13px] transition-colors ${
+                  className={`flex flex-col items-start gap-2.5 p-4 min-h-[84px] rounded-2xl border-2 text-left kj-label text-[13px] transition-colors ${
  on ? "bg-signal text-ink border-signal" : "border-line-strong text-paper hover:border-signal"
  }`}
                 >
-                  <Ico d={STAY_ICON[t]} className="w-6 h-6" />
+                  <Ico d={STAY_ICON[t]} className="w-5 h-5" />
                   {t}
                 </button>
               );
@@ -454,13 +453,13 @@ function IntakeStep({
       </div>
 
       {/* Summary bar — always in reach */}
-      <div className="fixed inset-x-0 bottom-0 kj-above-nav z-30 bg-signal text-ink">
-        <div className="max-w-3xl mx-auto px-5 md:px-6 py-3 md:py-4 flex items-center justify-between gap-4">
+      <div className="fixed inset-x-0 bottom-0 kj-above-nav z-30 bg-background/95 backdrop-blur border-t border-border">
+        <div className="max-w-3xl mx-auto px-4 md:px-6 py-2.5 md:py-3 flex items-center justify-between gap-4">
           <div className="min-w-0 hidden sm:block">
-            <div className="font-display text-lg md:text-2xl leading-tight truncate">
+            <div className="font-semibold text-base md:text-lg leading-tight truncate">
               {form.origin} → {form.destination}
             </div>
-            <div className="text-xs md:text-sm font-bold truncate">
+            <div className="text-xs md:text-sm text-muted-foreground truncate">
               {transportMode === "bus" ? "Bus" : "Flight"} · {form.days} {form.days === 1 ? "day" : "days"} · {form.squadSize} people · up to {fmtNGN(form.hotelBudgetPerNight)}/night
             </div>
           </div>
@@ -468,10 +467,10 @@ function IntakeStep({
             onClick={() => onSubmit(form, email, waNumber)}
             disabled={!canSubmit}
             title={canSubmit ? undefined : "Add your email (question 10) first"}
-            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2.5 bg-ink text-signal font-display text-base md:text-lg px-4 md:px-6 py-3 md:py-3.5 hover:-translate-y-0.5 transition-transform disabled:opacity-50 disabled:translate-y-0"
+            className="kj-btn w-full sm:w-auto shrink-0 disabled:opacity-50"
           >
             {canSubmit ? "Build my itinerary" : "Add your email"}
-            <Ico d={ICON.arrow} className="w-4 h-4 md:w-5 md:h-5" />
+            <Ico d={ICON.arrow} className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -593,7 +592,7 @@ function GeneratingStep({ tripId, userEmail }: { tripId: string | null; userEmai
 }
 
 /* ─── cost breakdown accordion ──────────────────────────────────────────────── */
-type BreakdownItem = { label: string; value: number; icon: string; colorClass: string };
+type BreakdownItem = { label: string; value: number; icon?: string; colorClass: string };
 
 function CostBreakdown({ items, total }: { items: BreakdownItem[]; total: number }) {
   const [open, setOpen] = useState(false);
@@ -601,7 +600,7 @@ function CostBreakdown({ items, total }: { items: BreakdownItem[]; total: number
     <div className="border-t border-border">
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-full px-5 py-2.5 text-left flex items-center justify-between text-xs text-muted-foreground hover:bg-secondary/30 transition"
+        className="w-full px-5 md:px-6 py-3 text-left flex items-center justify-between text-sm text-muted-foreground hover:bg-secondary/30 transition"
       >
         <span className="flex items-center gap-1.5">
           <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -614,12 +613,11 @@ function CostBreakdown({ items, total }: { items: BreakdownItem[]; total: number
         </svg>
       </button>
       {open && (
-        <div className="px-5 pb-4 space-y-2.5 animate-rise">
+        <div className="px-5 md:px-6 pb-4 space-y-2.5 animate-rise">
           {items.map(item => {
             const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
             return (
               <div key={item.label} className="flex items-center gap-2 text-[12px]">
-                <span className="text-sm shrink-0 w-5 text-center">{item.icon}</span>
                 <span className="flex-1 text-muted-foreground truncate">{item.label}</span>
                 <span className="tabular-nums font-medium text-foreground shrink-0">{fmtNGN(item.value)}</span>
                 <div className="w-16 h-1 rounded-full bg-secondary overflow-hidden shrink-0">
@@ -925,41 +923,44 @@ function PlanStep({
     <div className="space-y-5">
       {/* Cost summary strip */}
       <Card className="p-0 overflow-hidden">
-        <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-border">
-          {[
-            {
-              label: "Transport",
-              val: transportTotal > 0 ? fmtNGN(transportTotal) : "Price unavailable",
-              sub: transportTotal > 0
-                ? `${transport.operator} · ${intake.squadSize}×`
-                : "No live price found for this route",
-              badge: intake.roundTrip && transportTotal > 0 ? "↩ Return included" : null,
-              color: "text-google-blue",
-            },
-            { label: "Lodging", val: fmtNGN(lodgingTotal), sub: `${hotelName} · ${intake.days} nights`, badge: null, color: "text-google-purple" },
-            { label: "Per person", val: fmtNGN(perPerson), sub: isDirty ? "Updated · live" : "AI estimate", badge: null, color: "text-foreground" },
-            { label: "Squad total", val: fmtNGN(squadTotal), sub: `${intake.squadSize} people · all-in`, badge: null, color: "text-google-green" },
-          ].map((c) => (
-            <div key={c.label} className="p-4 md:p-6 text-center">
-              <div className={`text-xs font-semibold ${c.color} mb-1`}>{c.label}</div>
-              <div className="font-display text-lg md:text-2xl font-semibold tabular-nums">{c.val}</div>
-              <div className="text-xs text-muted-foreground mt-0.5 truncate">{c.sub}</div>
-              {c.badge && (
-                <div className="mt-1 inline-flex items-center gap-1 bg-primary/10 text-foreground px-2 py-0.5 text-xs font-semibold">
-                  {c.badge}
-                </div>
-              )}
+        {/* What it costs: each person's share first, then where it goes. */}
+        <div className="p-5 md:p-6 md:grid md:grid-cols-2 md:gap-10 md:items-center">
+          <div className="flex items-end justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-sm text-muted-foreground">Each person pays about</div>
+              <div className="font-display text-3xl md:text-4xl tabular-nums leading-tight">{fmtNGN(perPerson)}</div>
+              <div className="text-xs text-muted-foreground">{isDirty ? "Updated as you edit" : "Estimate"}</div>
             </div>
-          ))}
+            <div className="text-right shrink-0">
+              <div className="text-sm text-muted-foreground">Squad total</div>
+              <div className="font-semibold tabular-nums">{fmtNGN(squadTotal)}</div>
+              <div className="text-xs text-muted-foreground">{intake.squadSize} people, all in</div>
+            </div>
+          </div>
+          <dl className="mt-5 md:mt-0 divide-y divide-border text-sm">
+            {[
+              { label: "Transport", val: transportTotal > 0 ? fmtNGN(transportTotal) : "No live price yet",
+                sub: transportTotal > 0 ? `${transport.operator} · ${intake.squadSize} people${intake.roundTrip ? " · return included" : ""}` : "Pick a departure below, or add it later" },
+              { label: "Lodging", val: fmtNGN(lodgingTotal), sub: `${hotelName} · ${intake.days} night${intake.days === 1 ? "" : "s"}` },
+            ].map((c) => (
+              <div key={c.label} className="flex items-start justify-between gap-4 py-2.5">
+                <div className="min-w-0">
+                  <dt className="font-semibold">{c.label}</dt>
+                  <dd className="text-xs text-muted-foreground truncate">{c.sub}</dd>
+                </div>
+                <dd className="tabular-nums font-semibold text-right shrink-0">{c.val}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
         <CostBreakdown
           total={perPerson}
           items={[
-            { label: intake.roundTrip ? "Transport (× 2 return)" : "Transport", value: transportPerPerson, icon: "🚌", colorClass: "bg-google-blue" },
-            { label: `Lodging · ${intake.days} night${intake.days === 1 ? "" : "s"}`, value: (hotel?.price_per_night || 0) * (intake.days || 1), icon: "🏨", colorClass: "bg-google-purple" },
-            { label: "Activities", value: activitiesPerPerson, icon: "🎯", colorClass: "bg-accent" },
-            { label: "Food est.", value: foodPerPerson, icon: "🍽️", colorClass: "bg-google-green" },
-            { label: "Buffer", value: bufferPerPerson, icon: "🔒", colorClass: "bg-muted-foreground" },
+            { label: intake.roundTrip ? "Transport (× 2 return)" : "Transport", value: transportPerPerson, colorClass: "bg-google-blue" },
+            { label: `Lodging · ${intake.days} night${intake.days === 1 ? "" : "s"}`, value: (hotel?.price_per_night || 0) * (intake.days || 1), colorClass: "bg-google-purple" },
+            { label: "Activities", value: activitiesPerPerson, colorClass: "bg-accent" },
+            { label: "Food est.", value: foodPerPerson, colorClass: "bg-google-green" },
+            { label: "Buffer", value: bufferPerPerson, colorClass: "bg-muted-foreground" },
           ]}
         />
       </Card>
@@ -972,12 +973,12 @@ function PlanStep({
 
           {busLoading && isBusMode && (
             <div className="rounded-xl p-3 bg-secondary/40 ring-hairline text-sm text-muted-foreground flex items-center gap-2">
-              <span className="animate-spin inline-block">⏳</span> Fetching live GIGM prices…
+              Fetching live GIGM prices…
             </div>
           )}
 
           {isBusMode && busOffers.length > 0 && (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {busOffers.map((bus, i) => (
                 <button key={i} type="button"
                   onClick={() => { setSelectedBusIdx(i === selectedBusIdx ? null : i); setSelectedFlightIdx(null); }}
@@ -1016,7 +1017,7 @@ function PlanStep({
           )}
 
           {!isBusMode && flightOffers.length > 0 && (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {flightOffers.slice(0, 4).map((f, i) => {
                 return (
                   <button key={i} type="button"
@@ -1099,7 +1100,7 @@ function PlanStep({
             return (
               <li key={di} className="rounded-2xl bg-secondary/60 ring-hairline overflow-hidden">
                 <button onClick={() => setOpenDay(open ? -1 : di)} className="w-full text-left p-4 hover:bg-secondary/80 transition flex items-center gap-3">
-                  <span className="font-display text-xs font-semibold text-muted-foreground shrink-0">DAY {d.day}</span>
+                  <span className="font-display text-xs font-semibold text-muted-foreground shrink-0">Day {d.day}</span>
                   <span className="font-display text-base font-semibold flex-1 truncate">{d.title}</span>
                   <span className="text-xs tabular-nums text-muted-foreground shrink-0">{fmtNGN(dayCost)}/p</span>
                   <svg viewBox="0 0 24 24" className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
@@ -1286,7 +1287,7 @@ function PlanStep({
       {/* Phone-only bar — keeps the library one tap away instead of a long
           scroll below the itinerary. Sits above the safe area on iOS. */}
       {!libOpen && (
-        <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 bg-background/95 backdrop-blur border-t border-border">
+        <div className="lg:hidden fixed inset-x-0 bottom-0 kj-above-nav z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 bg-background/95 backdrop-blur border-t border-border">
           <div className="flex items-center gap-3">
             <div className="min-w-0">
               <div className="text-xs text-muted-foreground">Per person</div>
@@ -1306,7 +1307,7 @@ function PlanStep({
       <Card>
         <SectionLabel>Accommodation</SectionLabel>
         <h2 className="font-display text-base font-semibold mb-4">Pick your hotel.</h2>
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {allHotelOptions.map((opt, i) => (
             <button key={opt.key} type="button"
               onClick={() => setSelectedHotelKey(opt.key)}
@@ -1338,7 +1339,7 @@ function PlanStep({
 
                 {/* Area + rating, one line */}
                 <div className="text-xs text-muted-foreground mt-0.5 truncate">
-                  {opt.area || '—'}{opt.rating ? ` · ⭐ ${opt.rating}` : ''}
+                  {[opt.area, opt.rating ? `rated ${opt.rating}` : null].filter(Boolean).join(' · ')}
                 </div>
 
                 {/* Price at bottom */}
@@ -1672,7 +1673,6 @@ function LockBanner({ tripId }: { tripId: string }) {
   return (
     <Card>
       <div className="flex items-center gap-2 mb-1">
-        <span className="text-lg">🔐</span>
         <div className="font-display font-semibold">Save your plan</div>
       </div>
       <p className="text-sm text-muted-foreground mb-4">
@@ -1968,7 +1968,7 @@ export default function Start() {
 
       {/* Header */}
       <header className="relative pt-8 pb-6">
-        <div className={`mx-auto ${shellWidth} px-6 flex items-center justify-between`}>
+        <div className={`mx-auto ${shellWidth} px-4 sm:px-6 flex items-center justify-between`}>
           <KarijeLogo />
           <div className="flex items-center gap-3">
             {/* Start over — shown on plan/confirm steps */}
@@ -2015,7 +2015,7 @@ export default function Start() {
         </div>
       </header>
 
-      <div className={`relative mx-auto ${shellWidth} px-6 pb-24`}>
+      <div className={`relative mx-auto ${shellWidth} px-4 sm:px-6 pb-24`}>
         {/* Progress pills */}
         {/* Signed-in banner — shown on intake step only when user has an account */}
         {step === "intake" && user && (

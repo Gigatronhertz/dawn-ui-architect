@@ -66,7 +66,7 @@ const ProDemo = () => {
       <section className="relative pt-32 pb-20 bg-hero-mesh">
         <div className="mx-auto max-w-6xl px-6 grid md:grid-cols-[1.2fr,1fr] gap-12 items-center">
           <div>
-            <h1 className="font-marcellus text-5xl lg:text-7xl text-foreground leading-[1.02]">Stop chasing payments</h1>
+            <h1 className="font-marcellus text-4xl lg:text-7xl text-foreground leading-[1.02]">Stop chasing payments</h1>
             <p className="mt-6 font-jost text-lg text-muted-foreground max-w-md">
               Run more trips instead: branded trip pages, Paystack payments and one dashboard, all under your agency's name.
             </p>
@@ -200,7 +200,7 @@ const ProDemo = () => {
           <div className="rounded-3xl bg-ink text-paper border-[3px] border-signal p-7">
             <div className="font-marcellus text-lg">Karije Pro</div>
             <div className="mt-4 flex items-baseline gap-1">
-              <span className="font-marcellus text-5xl tabular-nums">₦10,000</span>
+              <span className="font-marcellus text-4xl md:text-5xl tabular-nums">₦10,000</span>
               <span className="text-sm font-jost opacity-80">/month</span>
             </div>
             <ul className="mt-6 space-y-2.5 text-sm font-jost">
@@ -225,7 +225,7 @@ const ProDemo = () => {
       {/* Final CTA */}
       <section className="py-24 bg-ink text-paper border-t-[3px] border-signal">
         <div className="mx-auto max-w-4xl px-6 text-center">
-          <h2 className="font-marcellus text-4xl md:text-6xl leading-[1.05]">
+          <h2 className="font-marcellus text-3xl md:text-6xl leading-[1.05]">
             Live in 10 minutes
           </h2>
           <div className="mt-10">

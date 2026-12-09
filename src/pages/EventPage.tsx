@@ -47,7 +47,7 @@ export default function EventPage() {
       <main className="min-h-screen bg-background">
         <Nav />
         <div className="pt-40 pb-24 text-center px-6">
-          <h1 className="text-4xl text-foreground mb-3">Event not found.</h1>
+          <h1 className="text-3xl md:text-4xl text-foreground mb-3">Event not found.</h1>
           <p className="font-jost text-muted-foreground mb-6">It may have wrapped up, or the link isn't quite right.</p>
           <Link to="/" className="font-jost font-bold text-foreground underline decoration-signal underline-offset-4">
             ← Back to Karije
@@ -87,7 +87,7 @@ export default function EventPage() {
                 <span className="kj-label text-xs rounded-full bg-ink text-white ring-1 ring-white/40 px-2.5 py-1">This event has passed</span>
               )}
             </div>
-            <h1 className="text-[clamp(2.4rem,6.5vw,4.25rem)] leading-[1] text-white">{event.name}</h1>
+            <h1 className="text-[clamp(1.85rem,6vw,4rem)] leading-[1] text-white">{event.name}</h1>
             <p className="text-xl font-bold text-signal">{formatEventDate(event.eventDate)}</p>
             {event.tagline && <p className="text-lg text-white/85">{event.tagline}</p>}
           </div>

@@ -66,7 +66,7 @@ function Countdown({ selectedDate }: { selectedDate: string }) {
     return (
       <Card className="text-center bg-gradient-to-br from-primary/10 via-accent/5 to-primary/5">
         <div className="text-xs font-semibold text-muted-foreground mb-2">Days until the trip</div>
-        <div className="font-display text-6xl font-semibold text-foreground tabular-nums mb-1">{diffDays}</div>
+        <div className="font-display text-4xl md:text-6xl font-semibold text-foreground tabular-nums mb-1">{diffDays}</div>
         <div className="text-sm text-muted-foreground">{fmtDate(selectedDate)}</div>
       </Card>
     );
@@ -1166,7 +1166,7 @@ export default function PlanView() {
               <span className="self-start kj-label text-xs rounded-full bg-signal text-ink px-2.5 py-1">
                 {data.curated ? "Featured" : data.agency ? "Group trip" : "Squad trip"}
               </span>
-              <h1 className="text-[clamp(2.4rem,7vw,4.5rem)] leading-[1] text-white">
+              <h1 className="text-[clamp(1.85rem,6.5vw,4rem)] leading-[1] text-white">
                 {data.curated?.name || (data.agency ? data.destination : null) || data.destination || "Squad Trip"}
               </h1>
               <p className="text-base text-white/85">
@@ -1252,7 +1252,7 @@ export default function PlanView() {
             {cb && (
               <Card>
                 <div className="text-xs font-semibold text-muted-foreground mb-2 print:hidden">Your share</div>
-                <div className="font-display text-4xl font-semibold text-foreground mb-1 print:text-2xl print:text-center">{fmtNGN(cb.per_person)}</div>
+                <div className="font-display text-3xl md:text-4xl font-semibold text-foreground mb-1 print:text-2xl print:text-center">{fmtNGN(cb.per_person)}</div>
                 <div className="text-sm text-muted-foreground print:hidden">per person</div>
                 {data.payBy && (
                   <div className="text-xs text-muted-foreground text-center mt-1">Pay by {fmtDate(data.payBy)}</div>

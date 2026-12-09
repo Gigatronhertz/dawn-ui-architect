@@ -141,7 +141,7 @@ export default function CityPlan() {
                   )}
                   {plan.going} going · {plan.spotsLeft > 0 ? `${plan.spotsLeft} spot${plan.spotsLeft === 1 ? "" : "s"} left` : "full"}
                 </p>
-                <h1 className={`font-display leading-tight ${plan.photos?.length ? "text-3xl" : "text-4xl"}`}>{plan.title}</h1>
+                <h1 className={`font-display leading-tight ${plan.photos?.length ? "text-3xl" : "text-3xl md:text-4xl"}`}>{plan.title}</h1>
                 {plan.body && <p className="whitespace-pre-line leading-relaxed">{plan.body}</p>}
                 <ul className="space-y-2 text-[15px]">
                   <li className="flex items-center gap-3"><CalendarDays className="w-5 h-5 shrink-0" /> {when(plan.startsAt)}</li>

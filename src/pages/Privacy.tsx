@@ -10,7 +10,7 @@ export default function Privacy() {
 
       <div className="mx-auto max-w-2xl px-6 py-16 pb-24">
 
-        <h1 className="font-marcellus text-4xl text-foreground mb-3">Privacy Policy</h1>
+        <h1 className="font-marcellus text-3xl md:text-4xl text-foreground mb-3">Privacy Policy</h1>
         <p className="font-jost font-light text-sm text-muted-foreground mb-12">Last updated: August 2026</p>
 
         <div className="prose-karije space-y-10 font-jost font-light text-foreground leading-relaxed">

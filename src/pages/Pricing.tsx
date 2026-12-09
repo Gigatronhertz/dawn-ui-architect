@@ -49,7 +49,7 @@ export default function Pricing() {
       {/* ── Hero ──────────────────────────────────────────────────────────── */}
       <section className="pt-32 pb-20 bg-hero-mesh text-center px-6">
         <div className="mx-auto max-w-3xl">
-          <h1 className="font-marcellus text-4xl md:text-6xl text-foreground leading-[1.1] mb-5">
+          <h1 className="font-marcellus text-3xl md:text-6xl text-foreground leading-[1.1] mb-5">
             Pay for what you actually use.
           </h1>
           <p className="text-muted-foreground font-jost font-light text-base md:text-lg max-w-xl mx-auto leading-relaxed">
@@ -74,7 +74,7 @@ export default function Pricing() {
                 <span className="block font-display text-2xl text-foreground mb-3">
                   Free
                 </span>
-                <div className="font-marcellus text-5xl text-foreground leading-none mb-1">₦0</div>
+                <div className="font-marcellus text-4xl md:text-5xl text-foreground leading-none mb-1">₦0</div>
                 <div className="text-sm font-jost font-light text-muted-foreground">forever free</div>
               </div>
 
@@ -113,7 +113,7 @@ export default function Pricing() {
                 </span>
 
                 {PREMIUM_LOCKED && <PremiumTag className="mb-3" />}
-                <div className="font-marcellus text-5xl text-foreground leading-none mb-1">₦500</div>
+                <div className="font-marcellus text-4xl md:text-5xl text-foreground leading-none mb-1">₦500</div>
                 <div className="text-sm font-jost font-light text-muted-foreground">for 3 AI plans · one-off, no subscription</div>
               </div>
 
@@ -144,7 +144,7 @@ export default function Pricing() {
                 <span className="block font-display text-2xl text-foreground mb-3">
                   Ready-made Trips
                 </span>
-                <div className="font-marcellus text-5xl text-foreground leading-none mb-1">₦0</div>
+                <div className="font-marcellus text-4xl md:text-5xl text-foreground leading-none mb-1">₦0</div>
                 <div className="text-sm font-jost font-light text-muted-foreground">on top · pay the trip price, nothing else</div>
               </div>
 
@@ -191,7 +191,7 @@ export default function Pricing() {
             <div className="bg-signal text-ink p-6 md:p-8 flex flex-col gap-5 kj-cut-panel">
               <div>
                 <div className="kj-label text-xs flex items-center gap-2">Karije Pro {PREMIUM_LOCKED && <PremiumTag className="!bg-ink !text-signal" />}</div>
-                <div className="font-display text-5xl leading-none mt-1">₦10,000<span className="font-sans text-base font-semibold normal-case"> /month</span></div>
+                <div className="font-display text-4xl md:text-5xl leading-none mt-1">₦10,000<span className="font-sans text-base font-semibold normal-case"> /month</span></div>
                 <p className="text-sm font-semibold mt-2">Unlimited trips. No cut of what you collect.</p>
               </div>
               <ul className="space-y-2.5 text-sm font-medium">

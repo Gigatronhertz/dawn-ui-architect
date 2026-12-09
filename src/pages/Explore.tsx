@@ -138,7 +138,7 @@ function TileCard({ image, fallbackColor, tag, corner, title, sub, price, onSele
   return (
     <button type="button" onClick={onSelect} className="group relative block w-full aspect-[3/4] overflow-hidden rounded-3xl text-left text-white min-w-0 focus-visible:ring-4 focus-visible:ring-signal"
       style={{ backgroundColor: fallbackColor || "#1B1A17" }}>
-      <span className="absolute inset-0 grid place-items-center font-display text-7xl text-white/25" aria-hidden="true">{title.trim()[0]}</span>
+      <span className="absolute inset-0 grid place-items-center font-display text-5xl md:text-7xl text-white/25" aria-hidden="true">{title.trim()[0]}</span>
       {image && (
         <Img src={image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
       )}
@@ -1055,7 +1055,7 @@ export function BuildYourOwn({
             <div className="flex items-end justify-between gap-4">
               <div>
                 <div className="text-xs font-bold ">Price per person</div>
-                <div className="font-display text-4xl md:text-[52px] leading-none">{agencyPrice > 0 ? formatNGN(agencyPrice) : "—"}</div>
+                <div className="font-display text-3xl md:text-[52px] leading-none">{agencyPrice > 0 ? formatNGN(agencyPrice) : "—"}</div>
               </div>
               <div className="text-right">
                 <div className="text-xs font-bold ">Your costs</div>
@@ -1071,7 +1071,7 @@ export function BuildYourOwn({
             <div className="flex items-end justify-between">
               <div>
                 <div className="text-xs font-bold ">Per person</div>
-                <div className="font-display text-4xl md:text-[52px] leading-none">{formatNGN(perPerson)}</div>
+                <div className="font-display text-3xl md:text-[52px] leading-none">{formatNGN(perPerson)}</div>
               </div>
               <div className="text-right">
                 <div className="text-xs font-bold ">Squad total</div>
@@ -1722,7 +1722,7 @@ export default function Explore() {
           <div className="pt-6 md:pt-12 pb-6 md:pb-8">
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-5">
               <div className="flex flex-col gap-2 max-w-[640px]">
-                <h1 className="font-display text-4xl md:text-5xl leading-none">Explore {city}</h1>
+                <h1 className="font-display text-3xl md:text-5xl leading-none">Explore {city}</h1>
                 <p className="text-[15px] md:text-lg leading-relaxed text-muted-foreground">
                   {tab === "ours" &&
                     "From beach getaways to mountain climbs — trips we've picked, priced and will run for your squad."}
@@ -1955,7 +1955,7 @@ export default function Explore() {
               <span className="self-start kj-label text-xs rounded-full bg-signal text-ink px-2.5 py-1">
                 {CAT_LABEL[selected.category]}
               </span>
-              <h1 className="text-[clamp(2.5rem,7vw,4.5rem)] leading-[1] text-white max-w-[14ch]">{selected.name}</h1>
+              <h1 className="text-[clamp(1.9rem,6.5vw,4rem)] leading-[1] text-white max-w-[14ch]">{selected.name}</h1>
               <p className="flex items-center gap-1.5 text-base text-white/85">
                 <MapPin className="w-4 h-4 shrink-0 text-signal" /> {selected.location}
               </p>

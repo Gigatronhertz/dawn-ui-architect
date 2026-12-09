@@ -1124,10 +1124,10 @@ function ContributionsView({ intake, plan: realPlan, onNext, onBack }: { intake:
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="text-xs font-semibold opacity-80">Collected</div>
-            <div className="font-display text-4xl md:text-5xl font-semibold mt-1">{fmtNGN(collected)}</div>
+            <div className="font-display text-3xl md:text-5xl font-semibold mt-1">{fmtNGN(collected)}</div>
             <div className="text-sm opacity-80 mt-1">of {fmtNGN(goal)} goal · {paidCount}/{members.length} paid</div>
           </div>
-          <div className="font-display text-5xl font-semibold tabular-nums">{pct}%</div>
+          <div className="font-display text-4xl md:text-5xl font-semibold tabular-nums">{pct}%</div>
         </div>
         <div className="mt-5 h-2 rounded-full bg-primary-foreground/20 overflow-hidden">
           <div className="h-full bg-primary-foreground transition-all duration-700" style={{ width: `${pct}%` }} />

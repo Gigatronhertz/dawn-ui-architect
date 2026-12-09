@@ -9,7 +9,7 @@
               and every token inside it flips to the dark set.
    Signal   : #F5C518 — the one accent: primary buttons, the round arrow
               buttons, date badges, active tabs. Anything ON yellow is ink.
-   Display  : Fredoka 500–600, sentence case.
+   Display  : Fredoka 500, sentence case.
    Body     : Nunito 400–800.
    Shape    : soft — 16px cards, 10px buttons, pill chips, round arrows.
 ────────────────────────────────────────────────────────────────────────── */
@@ -139,8 +139,8 @@
     font-weight: 400;
   }
   h1, h2, h3, h4 {
-    font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600;
-    font-weight: 600;
+    font-family: 'Fredoka', 'Nunito', system-ui, sans-serif;
+    font-weight: 500;
     letter-spacing: -0.01em;
     line-height: 1.05;
   }
@@ -151,7 +151,7 @@
   /* Filled buttons get the soft corner even where a page never set one;
      a rounded-* utility on the element still wins. */
   :where(button.bg-signal, a.bg-signal, button.bg-ink, a.bg-ink,
-  button.bg-foreground, a.bg-foreground, button.bg-primary, a.bg-primary) { border-radius: 999px; }
+  button.bg-foreground, a.bg-foreground, button.bg-primary, a.bg-primary) { border-radius: 1rem; }
 
   /* Fields and bordered buttons share the same soft corner. */
   :where(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), select, textarea,
@@ -161,8 +161,8 @@
 @layer utilities {
   /* ── Typography ── */
   .font-display, .font-marcellus {
-    font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600;
-    font-weight: 600;
+    font-family: 'Fredoka', 'Nunito', system-ui, sans-serif;
+    font-weight: 500;
     letter-spacing: -0.01em;
   }
   .font-sans { font-family: 'Nunito', system-ui, sans-serif; }
@@ -172,8 +172,8 @@
   .text-faint { color: hsl(var(--faint)); }
 
   /* Section headline scale. */
-  .kj-title    { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; line-height: 1.04; letter-spacing: -0.015em; font-size: clamp(2.2rem, 5vw, 3.9rem); }
-  .kj-title-sm { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; line-height: 1.06; letter-spacing: -0.01em;  font-size: clamp(1.75rem, 3.4vw, 2.75rem); }
+  .kj-title    { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 500; line-height: 1.04; letter-spacing: -0.015em; font-size: clamp(1.8rem, 5vw, 3.6rem); }
+  .kj-title-sm { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 500; line-height: 1.06; letter-spacing: -0.01em;  font-size: clamp(1.45rem, 3.4vw, 2.5rem); }
 
   /* A quiet note in sentence case (formerly spaced capitals above a headline). */
   .kj-eyebrow { font-family: 'Nunito', system-ui, sans-serif; font-size: 15px; font-weight: 700; color: hsl(var(--muted-foreground)); }
@@ -242,7 +242,7 @@
   /* Primary button — yellow, ink lettering. */
   .kj-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.6em;
-    font-family: 'Nunito', system-ui, sans-serif; font-weight: 800; font-size: 15px;
+    font-family: 'Nunito', system-ui, sans-serif; font-weight: 700; font-size: 15px;
     background: hsl(var(--signal)); color: hsl(var(--ink));
     padding: 0.85em 1.5em; border-radius: 999px;
     transition: transform .2s var(--ease-smooth), filter .2s;
@@ -253,7 +253,7 @@
   /* Ink button. */
   .kj-btn-ink {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.6em;
-    font-family: 'Nunito', system-ui, sans-serif; font-weight: 800; font-size: 15px;
+    font-family: 'Nunito', system-ui, sans-serif; font-weight: 700; font-size: 15px;
     background: hsl(var(--ink)); color: #fff;
     padding: 0.85em 1.5em; border-radius: 999px; transition: background .2s;
   }
@@ -378,13 +378,13 @@
    Five sizes only: display (h1), heading (h2), lead, body, small.
    Ground cream, ink, one accent (signal yellow) on the actions. */
 .home { --home-m: clamp(20px, 3vw, 40px); }
-.home-h1 { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; font-size: clamp(56px, 7.4vw, 116px); line-height: .95; letter-spacing: -0.03em; color: hsl(var(--foreground)); }
+.home-h1 { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 500; font-size: clamp(40px, 7vw, 104px); line-height: .95; letter-spacing: -0.03em; color: hsl(var(--foreground)); }
 .home-lead { font-size: clamp(20px, 1.7vw, 24px); line-height: 1.45; margin-top: 32px; max-width: 30ch; color: hsl(var(--foreground)); }
-.home-h2 { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; font-size: clamp(34px, 3vw, 46px); line-height: 1.02; letter-spacing: -0.02em; }
-.home-p { font-size: 18px; line-height: 1.55; margin-top: 20px; max-width: 46ch; color: hsl(var(--foreground)); }
+.home-h2 { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 500; font-size: clamp(27px, 3vw, 44px); line-height: 1.02; letter-spacing: -0.02em; }
+.home-p { font-size: 17px; line-height: 1.55; margin-top: 20px; max-width: 46ch; color: hsl(var(--foreground)); }
 .home-sec { padding-bottom: 160px; }
 .home-wrap { padding: 0 var(--home-m); max-width: 1280px; margin: 0 auto; }
-.home-btn { display: inline-flex; align-items: center; justify-content: center; font: 800 17px/1 'Nunito', system-ui, sans-serif; background: hsl(var(--signal)); color: hsl(var(--ink));
+.home-btn { display: inline-flex; align-items: center; justify-content: center; font: 700 16px/1 'Nunito', system-ui, sans-serif; background: hsl(var(--signal)); color: hsl(var(--ink));
   padding: 18px 26px; border-radius: 999px; transition: transform .2s var(--ease-smooth), filter .2s; }
 .home-btn:hover { transform: translateY(-2px); filter: brightness(1.05); }
 .home-btn:active { transform: translateY(0) scale(.98); }
@@ -424,7 +424,7 @@
 .hw-step { display: grid; grid-template-columns: 4px 1fr; gap: 16px; width: 100%; text-align: left; padding: 10px 0; font-size: 18px; line-height: 1.45;
   color: hsl(var(--foreground) / .5); transition: color .3s; }
 .hw-step:hover { color: hsl(var(--foreground) / .8); }
-.hw-step.is-now { color: hsl(var(--foreground)); font-weight: 700; }
+.hw-step.is-now { color: hsl(var(--foreground)); font-weight: 600; }
 .hw-step-bar { position: relative; border-radius: 999px; background: hsl(var(--foreground) / .12); overflow: hidden; }
 .hw-step.is-done .hw-step-bar, .hw-step.is-now .hw-step-bar:not(:has(i)) { background: hsl(var(--signal)); }
 .hw-step-bar i { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: hsl(var(--signal)); transform-origin: top; animation: hw-fill linear forwards; }
@@ -474,7 +474,7 @@
 @media (min-width: 768px) { .hr-tile { width: 240px; } }
 .hr-tile:hover { transform: translateY(-6px); }
 .hr-tile img, .hr-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.hr-fallback { position: absolute; inset: 0; display: grid; place-items: center; font: 600 96px/1 'Fredoka', 'Nunito', system-ui, sans-serif; color: hsl(var(--signal)); }
+.hr-fallback { position: absolute; inset: 0; display: grid; place-items: center; font: 500 96px/1 'Fredoka', 'Nunito', system-ui, sans-serif; color: hsl(var(--signal)); }
 .hr-cap { position: absolute; inset: auto 0 0 0; display: grid; gap: 2px; padding: 48px 18px 18px; background: linear-gradient(transparent, rgba(0,0,0,.78)); }
 .hr-cap b { font-size: 17px; line-height: 1.2; } .hr-cap span { font-size: 13px; color: rgba(255,255,255,.85); }
 
@@ -490,7 +490,7 @@
 .hp-post:hover { transform: translateY(-4px); }
 .hp-post-head { display: flex; align-items: center; gap: 10px; padding: 14px; font-size: 15px; }
 .hp-post-pic { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.hp-post-type { display: flex; align-items: flex-end; padding: 20px; background: hsl(var(--signal)); color: hsl(var(--ink)); font: 600 28px/1.08 'Fredoka', 'Nunito', system-ui, sans-serif; aspect-ratio: 4 / 3; }
+.hp-post-type { display: flex; align-items: flex-end; padding: 20px; background: hsl(var(--signal)); color: hsl(var(--ink)); font: 500 26px/1.1 'Fredoka', 'Nunito', system-ui, sans-serif; aspect-ratio: 4 / 3; }
 .hp-post-body { display: grid; gap: 4px; padding: 14px 16px 18px; font-size: 15px; color: hsl(var(--muted-foreground)); }
 .hp-post-body b { color: hsl(var(--foreground)); font-size: 18px; }
 .hp-post-act { color: hsl(var(--foreground)); font-weight: 600; margin-top: 6px; }
@@ -509,9 +509,9 @@
 .home-field-squad { background: hsl(var(--signal)); color: hsl(var(--ink)); }
 .home-field-squad .home-btn { background: hsl(var(--ink)); color: #fff; }
 .home-field-pro { background: hsl(var(--ink)); color: #fff; }
-.home-field-name { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; font-size: clamp(34px, 3vw, 46px); line-height: 1.02; }
+.home-field-name { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 500; font-size: clamp(27px, 3vw, 44px); line-height: 1.02; }
 .home-field-who { font-size: 18px; line-height: 1.55; max-width: 34ch; }
-.home-field-price { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 600; font-size: clamp(56px, 7.4vw, 116px); line-height: 1; margin-top: auto; }
+.home-field-price { font-family: 'Fredoka', 'Nunito', system-ui, sans-serif; font-weight: 500; font-size: clamp(44px, 7vw, 104px); line-height: 1; margin-top: auto; }
 .home-field-per { font-size: 18px; margin-top: -12px; }
 @media (max-width: 767px) { .home-field { min-height: 0; padding-bottom: 120px; } .home-field-price { margin-top: 16px; } }
 
