@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { BG } from "@/components/city/Face";
+import { Person as PersonFigure } from "@/components/city/Person";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowRight, MessageCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -355,12 +357,17 @@ function ProfileHeader({ firstName, counts }: { firstName: string; counts: { com
   const [bell, setBell] = useState(false);
   return (
     <section className="mx-auto max-w-5xl px-6 pt-24 md:pt-28 pb-4 space-y-4">
+      {me?.ready && me.face && (
+        <button type="button" onClick={() => setSetup(true)} aria-label="Change your look" className="w-full rounded-3xl flex justify-center pt-6 pb-2 md:max-w-sm" style={{ background: BG[me.face.bg] || BG[0] }}>
+          <PersonFigure face={me.face} height={200} pose="wave" expression="happy" />
+        </button>
+      )}
       <div className="flex items-center gap-6">
-        <button type="button" onClick={() => setSetup(true)} aria-label={me?.ready ? "Edit your profile" : "Set up your public profile"} className="shrink-0 rounded-full">
+        {!(me?.ready && me.face) && <button type="button" onClick={() => setSetup(true)} aria-label={me?.ready ? "Edit your profile" : "Set up your public profile"} className="shrink-0 rounded-full">
           <span className={`block rounded-full p-[3px] ${me?.ready ? "bg-signal" : "bg-secondary"}`}>
             <span className="block rounded-full p-[3px] bg-background"><Avatar person={me?.ready ? me : { name: firstName || "You", photo: null }} size={84} /></span>
           </span>
-        </button>
+        </button>}
         <dl className="flex-1 grid grid-cols-3 text-center">
           {([[counts.coming, "coming up"], [counts.trips, "trips planned"], [counts.hosting, "hosting"]] as const).map(([n, l]) => (
             <div key={l} className="flex flex-col-reverse"><dt className="text-xs md:text-sm text-muted-foreground">{l}</dt><dd className="text-xl font-bold">{n}</dd></div>

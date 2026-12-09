@@ -150,12 +150,12 @@
 
   /* Filled buttons get the soft corner even where a page never set one;
      a rounded-* utility on the element still wins. */
-  button.bg-signal, a.bg-signal, button.bg-ink, a.bg-ink,
-  button.bg-foreground, a.bg-foreground, button.bg-primary, a.bg-primary { border-radius: 999px; }
+  :where(button.bg-signal, a.bg-signal, button.bg-ink, a.bg-ink,
+  button.bg-foreground, a.bg-foreground, button.bg-primary, a.bg-primary) { border-radius: 999px; }
 
   /* Fields and bordered buttons share the same soft corner. */
-  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), select, textarea,
-  button[class*="border"] { border-radius: 0.9rem; }
+  :where(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), select, textarea,
+  button[class*="border"]) { border-radius: 0.9rem; }
 }
 
 @layer utilities {
@@ -437,9 +437,6 @@
 .hw-step.is-done .hw-step-bar, .hw-step.is-now .hw-step-bar:not(:has(i)) { background: hsl(var(--signal)); }
 .hw-step-bar i { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: hsl(var(--signal)); transform-origin: top; animation: hw-fill linear forwards; }
 @keyframes hw-fill { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-.hw-pause { display: inline-flex; align-items: center; gap: 8px; font: 700 15px/1 'Nunito', system-ui, sans-serif; color: hsl(var(--foreground) / .7);
-  padding: 10px 14px; border-radius: 999px; background: hsl(var(--foreground) / .06); transition: background .2s; }
-.hw-pause:hover { background: hsl(var(--foreground) / .12); }
 @media (max-width: 767px) {
   .hw { padding-top: 88px; } .hw-title { margin-bottom: 32px; }
   .hw-row { padding-bottom: 72px; gap: 20px; }
@@ -475,7 +472,9 @@
 @media (prefers-reduced-motion: reduce) { .kj-pop { animation-duration: .01s; } }
 /* A face sticker: the face cut out, the words under it in round white type. */
 .kj-sticker { margin: 0; position: relative; display: inline-block; }
-.kj-sticker figcaption { position: absolute; left: -8px; right: -8px; bottom: 2px; text-align: center; font: 600 20px/1.05 'Fredoka', 'Nunito', system-ui, sans-serif;
+/* A white die-cut edge, so a sticker reads on any background, dark clothes included. */
+.kj-sticker svg { filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff); }
+.kj-sticker figcaption { position: absolute; left: -8px; right: -8px; bottom: 2px; text-align: center; font: 600 1em/1.05 'Fredoka', 'Nunito', system-ui, sans-serif;
   color: #fff; -webkit-text-stroke: 5px #110F0D; paint-order: stroke fill; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .hr-tile { position: relative; flex-shrink: 0; width: 200px; aspect-ratio: 9 / 16; border-radius: 20px; overflow: hidden; scroll-snap-align: start; background: #2a2622; transition: transform .25s var(--ease-smooth); }

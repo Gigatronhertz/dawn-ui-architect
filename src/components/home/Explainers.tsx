@@ -14,32 +14,36 @@ import { LAGOS_BRIDGE_PHOTO } from "@/lib/photos";
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * Steps through a little timeline while the element is on screen, then starts
- * over. `jump` moves to a step (and keeps playing from there); `paused` holds it.
+ * Steps through a little timeline while the element is on screen or under the
+ * pointer, then starts over. `jump` moves to a step and plays on from there.
  * With reduced motion it rests on the last frame and only moves when asked.
  */
 export function useLoop(times: number[]) {
   const ref = useRef<HTMLElement>(null);
   const last = times.length;
   const [step, setStep] = useState(0);
-  const [on, setOn] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const [hover, setHover] = useState(false);
   const [still, setStill] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (reduced() || !("IntersectionObserver" in window)) { setStill(true); setStep(last); return; }
-    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { threshold: 0.35 });
-    io.observe(el);
-    return () => io.disconnect();
+    if (reduced()) { setStill(true); setStep(last); return; }
+    const enter = () => setHover(true), leave = () => setHover(false);
+    el.addEventListener("pointerenter", enter); el.addEventListener("pointerleave", leave);
+    let io: IntersectionObserver | null = null;
+    if ("IntersectionObserver" in window) { io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.2 }); io.observe(el); }
+    else setSeen(true);
+    return () => { io?.disconnect(); el.removeEventListener("pointerenter", enter); el.removeEventListener("pointerleave", leave); };
   }, [last]);
+  const playing = (seen || hover) && !still;
   useEffect(() => {
-    if (!on || paused || still) return;
+    if (!playing) return;
     const wait = step >= last ? 3200 : times[step];
     const t = setTimeout(() => setStep((s) => (s >= last ? 0 : s + 1)), wait);
     return () => clearTimeout(t);
-  }, [on, paused, still, step, last, times]);
-  return { ref, step, still, paused, setPaused, jump: setStep, playing: on && !paused && !still };
+  }, [playing, step, last, times]);
+  return { ref, step, still, jump: setStep, playing };
 }
 
 /** Text that types itself out while `go` is true. */

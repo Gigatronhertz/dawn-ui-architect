@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Camera, Send, Smile } from "lucide-react";
 import { Avatar, Name, SafetyMenu } from "@/components/city/bits";
 import { ProfileSetup, useCommunityMe } from "@/components/city/forms";
-import { Face, STICKERS, Sticker, seedFace } from "@/components/city/Face";
+import { Face, seedFace } from "@/components/city/Face";
+import { STICKERS, Sticker } from "@/components/city/Person";
 import { FaceMaker } from "@/components/city/FaceMaker";
 import { Img, Lightbox, shrinkPhoto } from "@/components/city/photos";
 import { ApiError } from "@/lib/api";
@@ -154,7 +155,7 @@ export default function CityRoom() {
         )}
         {msgs.length === 0 && room && room.request !== "received" && (
           <div className="pt-16 flex flex-col items-center gap-3 text-center">
-            {myFace ? <Sticker face={myFace} id="here" size={130} /> : <Face face={seedFace(me?.id || "x")} size={96} />}
+            {myFace ? <Sticker face={myFace} id="here" height={170} /> : <Face face={seedFace(me?.id || "x")} size={96} />}
             <p className="text-white/70">No messages yet. Say hi.</p>
           </div>
         )}
@@ -177,7 +178,7 @@ export default function CityRoom() {
               <div className="group flex items-start gap-2 pl-3 py-0.5" style={{ borderLeft: `2.5px solid ${c}` }}>
                 <div className="min-w-0 flex-1">
                   {m.kind === "sticker" && m.sticker ? (
-                    <Sticker face={m.from?.face || seedFace(m.from?.id || "x")} id={m.sticker} size={132} />
+                    <Sticker face={m.from?.face || seedFace(m.from?.id || "x")} id={m.sticker} height={190} />
                   ) : m.kind === "photo" && m.image ? (
                     <div className="space-y-1">
                       <button type="button" onClick={() => setViewing(photos.indexOf(pic(m.image)!))} className="block rounded-2xl overflow-hidden bg-white/10 max-w-[min(78vw,320px)]" aria-label="Open photo">
@@ -212,7 +213,7 @@ export default function CityRoom() {
             <div className="grid grid-cols-4 gap-1">
               {STICKERS.map((s) => (
                 <button key={s.id} type="button" onClick={() => sticker(s.id)} className="rounded-2xl p-1 grid place-items-center hover:bg-white/10 active:scale-95 transition-transform" aria-label={`Send sticker: ${s.text}`}>
-                  <Sticker face={myFace} id={s.id} size={76} />
+                  <Sticker face={myFace} id={s.id} height={110} />
                 </button>
               ))}
             </div>
@@ -220,8 +221,8 @@ export default function CityRoom() {
             <div className="flex items-center gap-4 p-2">
               <Face face={seedFace(me?.id || "x")} size={64} expression="happy" />
               <div className="flex-1 space-y-2">
-                <p className="text-sm">Stickers are made from your face. Make yours once and they're ready.</p>
-                <button type="button" onClick={() => setMaking(true)} className="kj-btn !py-2">Make your face</button>
+                <p className="text-sm">Stickers are made from your own Karije look. Make it once and they're ready.</p>
+                <button type="button" onClick={() => setMaking(true)} className="kj-btn !py-2">Make your look</button>
               </div>
             </div>
           )}

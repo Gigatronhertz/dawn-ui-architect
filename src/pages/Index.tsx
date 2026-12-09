@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { Nav } from "@/components/Nav";
 import { Avatar } from "@/components/city/bits";
 import { useLoop, WALKTHROUGHS } from "@/components/home/Explainers";
-import { Pause, Play } from "lucide-react";
 import { api } from "@/lib/api";
 import { art, community, pic, when, type FeedItem, type Plan, type WallStatus } from "@/lib/community";
 import type { Experience, EventItem } from "@/lib/experienceTypes";
@@ -68,7 +67,7 @@ const FEATURES: { id: string; title: string; text: string; cta: string; to: stri
  */
 function FeatureRow({ f, flip }: { f: (typeof FEATURES)[number]; flip: boolean }) {
   const w = WALKTHROUGHS[f.id];
-  const { ref, step, still, paused, setPaused, jump, playing } = useLoop(w.times);
+  const { ref, step, still, jump, playing } = useLoop(w.times);
   const now = w.steps.reduce((k, s, i) => (step >= s.at ? i : k), 0);
   const holdOf = (i: number) => {
     const from = w.steps[i].at, to = w.steps[i + 1]?.at ?? w.times.length + 1;
@@ -97,11 +96,6 @@ function FeatureRow({ f, flip }: { f: (typeof FEATURES)[number]; flip: boolean }
         </ol>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-6">
           <Link to={f.to} className="home-link">{f.cta}</Link>
-          {!still && (
-            <button type="button" onClick={() => setPaused(!paused)} className="hw-pause" aria-pressed={paused}>
-              {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}{paused ? "Play" : "Pause"}
-            </button>
-          )}
         </div>
       </div>
     </article>

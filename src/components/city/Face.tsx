@@ -11,29 +11,39 @@ import { useId } from "react";
 export type FaceConfig = {
   skin: number; shape: number; hair: number; hairColor: number; eyes: number; brows: number;
   mouth: number; beard: number; glasses: number; top: number; bg: number; earrings: number;
+  /** The rest of the person. Faces saved before bodies existed read these as 0. */
+  build: number; outfit: number; bottom: number; bottomColor: number; shoes: number; shoeColor: number;
 };
 
 export type Expression = "normal" | "happy" | "laugh" | "wow" | "wink" | "cool" | "love";
 
 export const SKIN = ["#FBE0CB", "#F1C3A1", "#E0A77E", "#C68858", "#A8693F", "#8A5230", "#6B3D22", "#4E2B17"];
 export const HAIR_COLOR = ["#17110D", "#3B2416", "#6A3E1F", "#A8652E", "#D9B26A", "#9A9A9A", "#C2412D"];
-export const TOP = ["#F5C518", "#110F0D", "#FF7A45", "#FF5C8A", "#3FA7D6", "#2E9E6A", "#F6F3EC"];
+export const TOP = ["#F5C518", "#110F0D", "#FF7A45", "#FF5C8A", "#3FA7D6", "#2E9E6A", "#F6F3EC", "#7A2E2E", "#1F3B73", "#FFFFFF"];
+export const BOTTOM_COLOR = ["#2F4A7A", "#110F0D", "#C9B79C", "#F6F3EC", "#4A5E3A", "#7A2E2E", "#6B7480"];
+export const SHOE_COLOR = ["#F6F3EC", "#110F0D", "#8A5A2B", "#F5C518", "#FF5C8A", "#3FA7D6"];
 export const BG = ["#F5C518", "#FFD7C2", "#CDE8F6", "#D6F0DA", "#F6F3EC", "#FFC9DA"];
 
 /** Every option, with a name for the picker. The counts are the limits. */
-export const OPTIONS: { key: keyof FaceConfig; label: string; names: string[] }[] = [
-  { key: "skin", label: "Skin", names: SKIN.map((_, i) => `Tone ${i + 1}`) },
-  { key: "shape", label: "Face", names: ["Oval", "Round", "Long"] },
-  { key: "hair", label: "Hair", names: ["Bald", "Short", "Afro", "Low cut", "Long", "Braids", "Locs", "Bun", "Gele", "Face cap"] },
-  { key: "hairColor", label: "Hair colour", names: ["Black", "Dark brown", "Brown", "Auburn", "Blonde", "Grey", "Red"] },
-  { key: "eyes", label: "Eyes", names: ["Dots", "Bright", "Smiling", "Lashes"] },
-  { key: "brows", label: "Brows", names: ["Straight", "Arched", "Thick"] },
-  { key: "mouth", label: "Mouth", names: ["Smile", "Big smile", "Calm", "Smirk"] },
-  { key: "beard", label: "Beard", names: ["None", "Stubble", "Full beard", "Moustache"] },
-  { key: "glasses", label: "Glasses", names: ["None", "Round", "Square", "Shades"] },
-  { key: "earrings", label: "Earrings", names: ["None", "Gold studs"] },
-  { key: "top", label: "Top", names: ["Yellow", "Black", "Orange", "Pink", "Blue", "Green", "Cream"] },
-  { key: "bg", label: "Background", names: ["Yellow", "Peach", "Sky", "Mint", "Cream", "Rose"] },
+export const OPTIONS: { key: keyof FaceConfig; label: string; names: string[]; group: "face" | "body" }[] = [
+  { key: "skin", label: "Skin", names: SKIN.map((_, i) => `Tone ${i + 1}`), group: "face" },
+  { key: "shape", label: "Face", names: ["Oval", "Round", "Long"], group: "face" },
+  { key: "hair", label: "Hair", names: ["Bald", "Short", "Afro", "Low cut", "Long", "Braids", "Locs", "Bun", "Gele", "Face cap"], group: "face" },
+  { key: "hairColor", label: "Hair colour", names: ["Black", "Dark brown", "Brown", "Auburn", "Blonde", "Grey", "Red"], group: "face" },
+  { key: "eyes", label: "Eyes", names: ["Dots", "Bright", "Smiling", "Lashes"], group: "face" },
+  { key: "brows", label: "Brows", names: ["Straight", "Arched", "Thick"], group: "face" },
+  { key: "mouth", label: "Mouth", names: ["Smile", "Big smile", "Calm", "Smirk"], group: "face" },
+  { key: "beard", label: "Beard", names: ["None", "Stubble", "Full beard", "Moustache"], group: "face" },
+  { key: "glasses", label: "Glasses", names: ["None", "Round", "Square", "Shades"], group: "face" },
+  { key: "earrings", label: "Earrings", names: ["None", "Gold studs"], group: "face" },
+  { key: "build", label: "Body", names: ["Slim", "Regular", "Broad", "Curvy"], group: "body" },
+  { key: "outfit", label: "Top", names: ["T-shirt", "Shirt", "Hoodie", "Jersey", "Kaftan", "Ankara", "Vest", "Dress"], group: "body" },
+  { key: "top", label: "Top colour", names: ["Yellow", "Black", "Orange", "Pink", "Blue", "Green", "Cream", "Wine", "Navy", "White"], group: "body" },
+  { key: "bottom", label: "Bottoms", names: ["Trousers", "Shorts", "Skirt", "Joggers"], group: "body" },
+  { key: "bottomColor", label: "Bottoms colour", names: ["Denim", "Black", "Khaki", "Cream", "Olive", "Wine", "Grey"], group: "body" },
+  { key: "shoes", label: "Shoes", names: ["Sneakers", "Sandals", "Boots", "Heels"], group: "body" },
+  { key: "shoeColor", label: "Shoe colour", names: ["White", "Black", "Brown", "Yellow", "Pink", "Blue"], group: "body" },
+  { key: "bg", label: "Background", names: ["Yellow", "Peach", "Sky", "Mint", "Cream", "Rose"], group: "body" },
 ];
 
 export const LIMITS: Record<keyof FaceConfig, number> = Object.fromEntries(OPTIONS.map((o) => [o.key, o.names.length])) as Record<keyof FaceConfig, number>;
@@ -45,7 +55,8 @@ export function seedFace(seed: string): FaceConfig {
   const pick = (n: number) => { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return h % n; };
   return {
     skin: 2 + pick(6), shape: pick(3), hair: 1 + pick(8), hairColor: pick(3), eyes: pick(2), brows: pick(3),
-    mouth: pick(2), beard: 0, glasses: 0, top: pick(7), bg: pick(6), earrings: 0,
+    mouth: pick(2), beard: 0, glasses: 0, top: pick(10), bg: pick(6), earrings: 0,
+    build: pick(4), outfit: pick(6), bottom: pick(2) ? 0 : 3, bottomColor: pick(7), shoes: 0, shoeColor: pick(6),
   };
 }
 
@@ -70,13 +81,11 @@ const CX = 50;
 const SHAPES: [number, number, number][] = [[21, 25, 46], [23, 23, 47], [20, 26, 46]]; // rx, ry, cy
 
 /**
- * The face. `framed` draws the round background; stickers leave it off so the
- * face sits on the chat like a cut-out.
+ * The head in its own 100×100 box (centre x 50): the hair behind it, the
+ * shoulders and neck for a bust, and the head itself with everything on it.
+ * The bust (Face) and the whole person (Person) are both built from these.
  */
-export function Face({ face, size = 64, expression = "normal", framed = true, title }: {
-  face: FaceConfig; size?: number; expression?: Expression; framed?: boolean; title?: string;
-}) {
-  const clip = useId().replace(/:/g, "");
+export function headParts(face: FaceConfig, expression: Expression = "normal") {
   const skin = SKIN[face.skin] || SKIN[3];
   const skinDark = shade(skin, 0.18);
   const line = shade(skin, 0.62);
@@ -198,49 +207,47 @@ export function Face({ face, size = 64, expression = "normal", framed = true, ti
     );
   })();
 
+  const bust = (
+    <>
+      <path d={`M14,104 C15,86 30,${cy + ry + 9} ${CX},${cy + ry + 9} C70,${cy + ry + 9} 85,86 86,104 Z`} fill={top} />
+      <rect x={CX - 7} y={cy + ry - 8} width={14} height={14} rx={5} fill={skinDark} />
+      <path d={`M${CX - 7},${cy + ry + 8} L${CX},${cy + ry + 15} L${CX + 7},${cy + ry + 8} Z`} fill={skinDark} />
+    </>
+  );
+  const head = (
+    <>
+      {[-1, 1].map((s) => <ellipse key={s} cx={CX + s * (rx - 0.5)} cy={cy + 3} rx={4} ry={5.4} fill={skinDark} />)}
+      {face.earrings === 1 && [-1, 1].map((s) => <circle key={`e${s}`} cx={CX + s * (rx - 0.5)} cy={cy + 9.5} r={1.8} fill="#E8B923" />)}
+      <ellipse cx={CX} cy={cy} rx={rx} ry={ry} fill={skin} />
+      {beard}
+      {(expression === "happy" || expression === "laugh" || expression === "love") && [-1, 1].map((s) => <ellipse key={`c${s}`} cx={CX + s * 12} cy={my - 3} rx={3.4} ry={2.2} fill="#FF7A7A" opacity={0.35} />)}
+      {brow(CX - 8.5, -1)}{brow(CX + 8.5, 1)}
+      {eye(CX - 8.5, -1)}{eye(CX + 8.5, 1)}
+      <path d={`M${CX - 0.5},${ey + 3} Q${CX - 3.2},${ey + 8} ${CX + 1},${ey + 8.6}`} stroke={skinDark} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+      {mouth}
+      {specs}
+      {front}
+    </>
+  );
+  return { back, bust, head, skin, skinDark, cy, ry };
+}
+
+/**
+ * The face as a round bust. `framed` draws the round background; leave it off
+ * and the face sits on the page like a cut-out.
+ */
+export function Face({ face, size = 64, expression = "normal", framed = true, title }: {
+  face: FaceConfig; size?: number; expression?: Expression; framed?: boolean; title?: string;
+}) {
+  const clip = useId().replace(/:/g, "");
+  const p = headParts(face, expression);
   return (
     <svg viewBox={framed ? "11 8 78 78" : "0 0 100 100"} width={size} height={size} role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true} className="block shrink-0">
       <defs><clipPath id={clip}><circle cx="50" cy="47" r="39" /></clipPath></defs>
       <g clipPath={framed ? `url(#${clip})` : undefined}>
         {framed && <rect width="100" height="100" fill={BG[face.bg] || BG[0]} />}
-        {back}
-        <path d={`M14,104 C15,86 30,${cy + ry + 9} ${CX},${cy + ry + 9} C70,${cy + ry + 9} 85,86 86,104 Z`} fill={top} />
-        <rect x={CX - 7} y={cy + ry - 8} width={14} height={14} rx={5} fill={skinDark} />
-        <path d={`M${CX - 7},${cy + ry + 8} L${CX},${cy + ry + 15} L${CX + 7},${cy + ry + 8} Z`} fill={skinDark} />
-        {[-1, 1].map((s) => <ellipse key={s} cx={CX + s * (rx - 0.5)} cy={cy + 3} rx={4} ry={5.4} fill={skinDark} />)}
-        {face.earrings === 1 && [-1, 1].map((s) => <circle key={`e${s}`} cx={CX + s * (rx - 0.5)} cy={cy + 9.5} r={1.8} fill="#E8B923" />)}
-        <ellipse cx={CX} cy={cy} rx={rx} ry={ry} fill={skin} />
-        {beard}
-        {(expression === "happy" || expression === "laugh" || expression === "love") && [-1, 1].map((s) => <ellipse key={`c${s}`} cx={CX + s * 12} cy={my - 3} rx={3.4} ry={2.2} fill="#FF7A7A" opacity={0.35} />)}
-        {brow(CX - 8.5, -1)}{brow(CX + 8.5, 1)}
-        {eye(CX - 8.5, -1)}{eye(CX + 8.5, 1)}
-        <path d={`M${CX - 0.5},${ey + 3} Q${CX - 3.2},${ey + 8} ${CX + 1},${ey + 8.6}`} stroke={skinDark} strokeWidth={1.8} fill="none" strokeLinecap="round" />
-        {mouth}
-        {specs}
-        {front}
+        {p.back}{p.bust}{p.head}
       </g>
     </svg>
-  );
-}
-
-/** Face stickers for chat. The id is what's sent; the sender's own face draws it. */
-export const STICKERS: { id: string; text: string; expression: Expression }[] = [
-  { id: "omw", text: "On my way", expression: "happy" },
-  { id: "omo", text: "Omo!", expression: "wow" },
-  { id: "lol", text: "LOL", expression: "laugh" },
-  { id: "buying", text: "Who's buying?", expression: "wink" },
-  { id: "letsgo", text: "Let's go!", expression: "cool" },
-  { id: "love", text: "Love it", expression: "love" },
-  { id: "nowahala", text: "No wahala", expression: "happy" },
-  { id: "here", text: "I'm here", expression: "normal" },
-];
-
-export function Sticker({ face, id, size = 120 }: { face: FaceConfig; id: string; size?: number }) {
-  const s = STICKERS.find((x) => x.id === id) || STICKERS[0];
-  return (
-    <figure className="kj-sticker" style={{ width: size }} aria-label={`Sticker: ${s.text}`} role="img">
-      <Face face={face} size={size} expression={s.expression} framed={false} />
-      <figcaption aria-hidden="true">{s.text}</figcaption>
-    </figure>
   );
 }

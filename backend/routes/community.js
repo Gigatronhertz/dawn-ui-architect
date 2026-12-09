@@ -88,10 +88,11 @@ async function verifiedSet(ids) {
   return new Set(rows.map(r => r.id));
 }
 
-// A Karije face is a dozen small numbers; each key has a fixed number of
+// A Karije person (face and outfit) is a set of small numbers; each key has a fixed number of
 // choices (mirrors src/components/city/Face.tsx). Anything else is dropped,
 // so a stored face can never carry markup.
-const FACE_LIMITS = { skin: 8, shape: 3, hair: 10, hairColor: 7, eyes: 4, brows: 3, mouth: 4, beard: 4, glasses: 4, earrings: 2, top: 7, bg: 6 };
+const FACE_LIMITS = { skin: 8, shape: 3, hair: 10, hairColor: 7, eyes: 4, brows: 3, mouth: 4, beard: 4, glasses: 4, earrings: 2, top: 10, bg: 6,
+  build: 4, outfit: 8, bottom: 4, bottomColor: 7, shoes: 4, shoeColor: 6 };
 function cleanFace(f) {
   if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
   const out = {};

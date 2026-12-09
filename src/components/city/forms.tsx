@@ -83,16 +83,16 @@ export function ProfileSetup({ open, onClose, onReady, me }: { open: boolean; on
     <Sheet open={open} onClose={close} title="Your city profile">
       <div className="space-y-3">
         <div className="flex items-center gap-4">
-          <button type="button" onClick={() => setMaking(true)} className="relative" aria-label={face ? "Change your face" : "Make your face"}>
+          <button type="button" onClick={() => setMaking(true)} className="relative" aria-label={face ? "Change your look" : "Make your look"}>
             <Avatar person={{ name: name || handle || "?", photo, face }} size={72} />
             <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-signal text-ink grid place-items-center"><Smile className="w-4 h-4" /></span>
           </button>
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setMaking(true)} className="kj-chip !bg-signal !text-ink !border-signal font-bold">{face ? "Change your face" : "Make your face"}</button>
+              <button type="button" onClick={() => setMaking(true)} className="kj-chip !bg-signal !text-ink !border-signal font-bold">{face ? "Change your look" : "Make your look"}</button>
               <button type="button" onClick={() => file.current?.click()} className="kj-chip"><Camera className="w-3.5 h-3.5" /> Photo</button>
             </div>
-            <p className="text-xs text-muted-foreground">People see your first name, handle and face or photo. Never your email, phone or exact location.</p>
+            <p className="text-xs text-muted-foreground">People see your first name, handle and your look or photo. Never your email, phone or exact location.</p>
           </div>
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
         </div>

@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, BadgeCheck } from "lucide-react";
 import { Nav } from "@/components/Nav";
 import { Img } from "@/components/city/photos";
+import { BG } from "@/components/city/Face";
+import { Person as PersonFigure } from "@/components/city/Person";
 import { Avatar, Name, SafetyMenu, Sheet } from "@/components/city/bits";
 import { ProfileSetup, useCommunityMe } from "@/components/city/forms";
 import { community, pic, when, type Person } from "@/lib/community";
@@ -37,11 +39,17 @@ export default function CityPerson() {
         {person && (
           <>
             {/* Profile header: face (ringed when free), counts, name, bio */}
-            <div className={`flex items-center gap-4 ${note ? "pt-10" : ""}`}>
-              <div className="relative shrink-0 w-fit">
+            {person.face && (
+              <div className="relative rounded-3xl flex justify-center pt-8 pb-3 overflow-hidden" style={{ background: BG[person.face.bg] || BG[0] }}>
+                {note && <span className="kj-note-text absolute top-4 left-4 max-w-[11rem] z-10">{note.text}</span>}
+                <PersonFigure face={person.face} height={230} pose={note ? "wave" : "stand"} expression={note ? "happy" : "normal"} title={person.name} />
+              </div>
+            )}
+            <div className={`flex items-center gap-4 ${note && !person.face ? "pt-10" : ""}`}>
+              {!person.face && <div className="relative shrink-0 w-fit">
                 {note && <span className="kj-note-text absolute -top-10 left-1/2 -translate-x-1/2 w-max max-w-[9rem] z-10">{note.text}</span>}
                 <span className={`flex w-fit rounded-full p-[3px] ${note ? "bg-signal" : "bg-secondary"}`}><span className="flex rounded-full p-[3px] bg-background"><Avatar person={person} size={84} /></span></span>
-              </div>
+              </div>}
               <dl className="flex-1 grid grid-cols-2 gap-3 text-center">
                 <div className="flex flex-col-reverse"><dt className="text-sm text-muted-foreground">plans hosted</dt><dd className="text-xl font-bold">{stats?.hosted ?? hosting.length}</dd></div>
                 <div className="flex flex-col-reverse"><dt className="text-sm text-muted-foreground">plans joined</dt><dd className="text-xl font-bold">{stats?.went ?? 0}</dd></div>
