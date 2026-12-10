@@ -36,7 +36,7 @@ export default function HomeStage({ city, layer, label }: { city: string; layer:
     else if (p.kind === "event") navigate(`/events/${p.id}`);
     else if (p.kind === "agency") navigate(`/plan/${p.id}`);
     else if (p.kind === "trip") navigate(`/start/explore?view=list&trip=${encodeURIComponent(p.id)}`);
-    else if (p.kind === "people") navigate("/start/explore?view=list&tab=people");
+    else if (p.kind === "people") navigate("/connect?tab=free");
     else navigate("/start/explore?tab=nightlife");
   }
   return (

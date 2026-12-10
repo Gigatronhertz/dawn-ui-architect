@@ -37,9 +37,9 @@ function useInViewPlay() {
 }
 
 const FEATURES: { id: string; title: string; text: string; cta: string; to: string }[] = [
-  { id: "free", title: "See who's free", cta: "Put me on the wall", to: "/start/explore?compose=status",
+  { id: "free", title: "See who's free", cta: "Put me on the wall", to: "/start/explore?map=connect&compose=status",
     text: "Bored on a Friday? So is someone in your area. Say you're free and see who else is." },
-  { id: "plan", title: "Join a plan", cta: "See open plans", to: "/start/explore?view=list&tab=plans",
+  { id: "plan", title: "Join a plan", cta: "See open plans", to: "/connect?tab=plans",
     text: "Karaoke on Friday, brunch on Sunday, a +1 for a gig. Strangers become a crew, with the host choosing who comes." },
   { id: "ai", title: "Plan a trip with AI", cta: "Plan a trip", to: "/start",
     text: "One sentence in, a whole trip out, with real places and real prices." },
@@ -73,19 +73,11 @@ export default function Index() {
       <section className="hx" aria-labelledby="h-top">
         <div className="hx-text">
           <h1 id="h-top" className="home-h1 home-load">Where we dey go?</h1>
-          <p className="home-lead home-load">Lagos on one map: trips we run, plans you can join and who's free tonight. Everyone pays their own share.</p>
+          <p className="home-lead home-load">Group trips from Lagos where everyone pays their own share, in full or monthly. Pick one of our trips, plan your own with AI, or build a day out on the map.</p>
           <div className="flex flex-wrap items-center gap-3 mt-8 home-load">
-            <Link to="/start/explore" className="home-btn is-ink">Open the map</Link>
+            <Link to="/start/explore" className="home-btn is-ink">See the trips</Link>
             <Link to="/start" className="home-btn is-light">Plan a trip with AI</Link>
           </div>
-          {free.length > 0 && (
-            <Link to="/start/explore" className="hx-free home-load" aria-label={`${free.length} free in Lagos right now`}>
-              <span className="hx-faces">
-                {free.slice(0, 5).map((s) => <span key={s.person.id} className="hx-face"><Avatar person={s.person} size={44} /></span>)}
-              </span>
-              <span><strong>{free.length} free</strong> in Lagos right now</span>
-            </Link>
-          )}
         </div>
         <div className="hx-phone kj-dark" data-ui aria-label="The live map of Lagos">
           <div className="hx-screen">
@@ -97,7 +89,7 @@ export default function Index() {
       {/* Each feature, acted out */}
       <section className="home-wrap hw" aria-labelledby="h-how">
         <h2 data-rise id="h-how" className="home-h2 hw-title">How Karije works</h2>
-        {FEATURES.map((f, i) => <WalkthroughRow key={f.id} id={f.id} title={f.title} text={f.text} cta={f.cta} to={f.to} flip={i % 2 === 1} />)}
+        {FEATURES.filter((f) => f.id !== "plan" && f.id !== "free").map((f, i) => <WalkthroughRow key={f.id} id={f.id} title={f.title} text={f.text} cta={f.cta} to={f.to} flip={i % 2 === 1} />)}
       </section>
 
       {/* Trips, as reels */}
@@ -122,12 +114,24 @@ export default function Index() {
         </div></div>
       </section>
 
-      {/* Open plans, as posts */}
-      <section className="home-wrap hp" aria-labelledby="h-plans">
+      {/* Karije Connect: the people side, mentioned once */}
+      <section className="home-wrap hp" aria-labelledby="h-connect">
         <div className="hp-head">
-          <h2 data-rise id="h-plans" className="home-h2">Open plans right now</h2>
-          <Link data-rise to="/start/explore?compose=plan" className="home-btn">Post a plan</Link>
+          <div>
+            <h2 data-rise id="h-connect" className="home-h2">Karije Connect</h2>
+            <p data-rise className="home-p">Early access in Lagos. Everyone on a trip you book is in its group chat, and you can tag along on open plans or see who's free tonight.</p>
+          </div>
+          <Link data-rise to="/connect" className="home-btn">Open Karije Connect</Link>
         </div>
+        {free.length > 0 && (
+          <Link data-rise to="/connect?tab=free" className="hx-free hc-free" aria-label={`${free.length} free in Lagos right now`}>
+            <span className="hx-faces">
+              {free.slice(0, 5).map((s) => <span key={s.person.id} className="hx-face"><Avatar person={s.person} size={44} /></span>)}
+            </span>
+            <span><strong>{free.length} free</strong> in Lagos right now</span>
+          </Link>
+        )}
+        {FEATURES.filter((f) => f.id === "plan").map((f) => <WalkthroughRow key={f.id} id={f.id} title={f.title} text={f.text} cta={f.cta} to={f.to} flip={false} />)}
         {plans.length === 0 ? (
           <p data-rise className="home-p">No open plans this minute. Post the first one: it takes thirty seconds.</p>
         ) : (

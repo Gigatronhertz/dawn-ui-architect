@@ -9,17 +9,21 @@ import { art, community, pic, when, type MapPin, type WallStatus } from "@/lib/c
 
 export type Layer = "all" | "trips" | "events" | "nightlife" | "plans" | "people";
 
+/** Explore's map is about trips and what's on; Karije Connect's is about people. */
 export const LAYERS: { id: Layer; label: string }[] = [
   { id: "all", label: "Everything" },
-  { id: "plans", label: "Plans" },
-  { id: "people", label: "People" },
+  { id: "trips", label: "Trips" },
   { id: "events", label: "Events" },
   { id: "nightlife", label: "Nightlife" },
-  { id: "trips", label: "Trips" },
+];
+export const CONNECT_LAYERS: { id: Layer; label: string }[] = [
+  { id: "all", label: "Everyone" },
+  { id: "plans", label: "Plans" },
+  { id: "people", label: "People" },
 ];
 
 const KINDS: Record<Layer, MapPin["kind"][]> = {
-  all: ["trip", "agency", "event", "nightlife", "plan", "people"],
+  all: ["trip", "agency", "event", "nightlife"],
   trips: ["trip", "agency"],
   events: ["event"],
   nightlife: ["nightlife"],
@@ -36,7 +40,7 @@ const social = (p: MapPin) => p.kind === "plan" || p.kind === "people";
  * for open plans, and a row of cards at the bottom that moves with the map.
  * Swipe the cards and the map follows; tap a pin and its card comes up.
  */
-export default function ExploreMapView({ city, cities, onCity, layer, onLayer, onOpen, onList, onStatus, reload = 0 }: {
+export default function ExploreMapView({ city, cities, onCity, layer, onLayer, onOpen, onList, onStatus, reload = 0, connect = false }: {
   city: string; cities: string[]; onCity: (c: string) => void;
   layer: Layer; onLayer: (l: Layer) => void;
   onOpen: (p: MapPin) => void; onList: () => void;
@@ -46,7 +50,11 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
   reload?: number;
   /** Kept for callers that still pass it; building your own lives in the + menu now. */
   onBuild?: () => void;
+  /** Karije Connect's map: open plans and who's free, with faces along the top. */
+  connect?: boolean;
 }) {
+  const layers = connect ? CONNECT_LAYERS : LAYERS;
+  const kindsOf = (l: Layer) => (connect && l === "all" ? (["plan", "people"] as MapPin["kind"][]) : KINDS[l]);
   const [pins, setPins] = useState<MapPin[]>([]);
   const [wall, setWall] = useState<WallStatus[]>([]);
   const [center, setCenter] = useState<[number, number]>([6.5244, 3.3792]);
@@ -68,9 +76,10 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
   }, [city, reload]);
 
   const shown = useMemo(
-    () => pins.filter((p) => KINDS[layer].includes(p.kind)).sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || (a.at ?? 0) - (b.at ?? 0)),
+    () => pins.filter((p) => kindsOf(layer).includes(p.kind)).sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || (a.at ?? 0) - (b.at ?? 0)),
     [pins, layer]);
-  const counts = useMemo(() => Object.fromEntries(LAYERS.map((l) => [l.id, pins.filter((p) => KINDS[l.id].includes(p.kind)).length])), [pins]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const counts = useMemo(() => Object.fromEntries(layers.map((l) => [l.id, pins.filter((p) => kindsOf(l.id).includes(p.kind)).length])), [pins, connect]);
   const mine = wall.find((s) => s.mine) || null;
   const others = wall.filter((s) => !s.mine);
 
@@ -117,7 +126,7 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
       <div className="absolute inset-x-0 top-0 z-10 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6 bg-gradient-to-b from-ink via-ink/80 to-transparent pointer-events-none">
         <div className="px-4 flex items-center gap-2 pointer-events-auto">
           <label className="relative flex items-center gap-1 pr-1">
-            <span className="font-display text-[28px] leading-none">{city}</span>
+            <span className="font-display text-[28px] leading-none">{connect ? `Connect · ${city}` : city}</span>
             <ChevronDown className="w-5 h-5 opacity-80" />
             <select value={city} onChange={(e) => onCity(e.target.value)} aria-label="City" className="absolute inset-0 opacity-0 cursor-pointer">
               {cities.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -136,7 +145,7 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
           </div>
         </div>
 
-        <div className="mt-3 flex gap-3 overflow-x-auto no-scrollbar px-4 pointer-events-auto" aria-label={`Free now in ${city}`}>
+        {connect && <div className="mt-3 flex gap-3 overflow-x-auto no-scrollbar px-4 pointer-events-auto" aria-label={`Free now in ${city}`}>
           <button type="button" onClick={onStatus} className="shrink-0 w-16 flex flex-col items-center gap-1 active:scale-95 transition-transform">
             <span className="relative">
               <span className={`block rounded-full p-[3px] ${mine ? "bg-signal" : "bg-white/20"}`}>
@@ -158,13 +167,13 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
           {others.length === 0 && (
             <p className="self-center text-sm text-white/80 max-w-[14rem]">Nobody's on the wall yet. Be the first to say you're free.</p>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* Bottom: filters, then the cards for what's on the map. */}
       <div className="absolute inset-x-0 z-10 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] md:bottom-4 pointer-events-none">
         <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 pb-2 pointer-events-auto">
-          {LAYERS.map((l) => (
+          {layers.map((l) => (
             <button key={l.id} type="button" onClick={() => onLayer(l.id)} aria-pressed={layer === l.id}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold shadow-lg active:scale-95 transition ${layer === l.id ? "bg-white text-ink" : "bg-ink text-white"}`}>
               {l.label}{counts[l.id] ? <span className={layer === l.id ? "text-ink/60" : "text-white/60"}> {counts[l.id]}</span> : null}
@@ -183,7 +192,7 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
         )}
         {loaded && shown.length === 0 && (
           <div className="mx-4 rounded-2xl bg-ink p-4 text-sm pointer-events-auto shadow-lg">
-            Nothing here in {city} yet{layer !== "all" ? ` under ${LAYERS.find((l) => l.id === layer)?.label}` : ""}.
+            Nothing here in {city} yet{layer !== "all" ? ` under ${layers.find((l) => l.id === layer)?.label}` : ""}.
           </div>
         )}
       </div>

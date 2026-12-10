@@ -480,6 +480,9 @@
 
 /* Open plans as posts */
 .hp { padding-top: 140px; padding-bottom: 140px; }
+.hc-free { margin: 8px 0 24px; color: hsl(var(--foreground)); }
+.hc-free .hx-face { border-color: hsl(var(--background)); }
+.hp .hw-row { padding-top: 48px; }
 .hp-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 40px; }
 .hp-grid { display: grid; gap: 16px; }
 @media (min-width: 768px) { .hp-grid { grid-template-columns: repeat(3, 1fr); } }

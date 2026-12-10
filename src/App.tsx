@@ -29,13 +29,13 @@ import NotFound from "./pages/NotFound.tsx";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 
 // The city pages carry the 3D map library, so they load on demand.
-const Chats      = lazy(() => import("./pages/Chats.tsx"));
+const Connect    = lazy(() => import("./pages/Connect.tsx"));
 const CityPlan   = lazy(() => import("./pages/CityPlan.tsx"));
 const CityRoom   = lazy(() => import("./pages/CityRoom.tsx"));
 const CityPerson = lazy(() => import("./pages/CityPerson.tsx"));
 function CityRedirect() {
   const tab = new URLSearchParams(window.location.search).get("tab");
-  return <Navigate replace to={tab === "rooms" ? "/chats" : tab === "feed" ? "/start/explore?tab=plans&view=list" : tab === "wall" ? "/start/explore?tab=people&view=list" : "/start/explore"} />;
+  return <Navigate replace to={tab === "feed" ? "/connect?tab=plans" : tab === "wall" ? "/connect?tab=free" : "/connect"} />;
 }
 const cityLoading = <main className="kj-dark min-h-screen bg-ink grid place-items-center"><div className="w-8 h-8 rounded-full border-2 border-signal border-t-transparent animate-spin" /></main>;
 
@@ -72,9 +72,10 @@ const App = () => (
             <Route path="/pro/trips/:tripId" element={<ProTripDetail />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/events/:eventId" element={<EventPage />} />
-            {/* Karije City lives inside Explore now; old links still land. */}
+            {/* Karije Connect: chats, open plans and who's free. Old links still land. */}
+            <Route path="/connect"          element={<Suspense fallback={cityLoading}><Connect /></Suspense>} />
             <Route path="/city"             element={<CityRedirect />} />
-            <Route path="/chats"            element={<Suspense fallback={cityLoading}><Chats /></Suspense>} />
+            <Route path="/chats"            element={<Navigate to="/connect" replace />} />
             <Route path="/city/plans/:id"   element={<Suspense fallback={cityLoading}><CityPlan /></Suspense>} />
             <Route path="/city/rooms/:id"   element={<Suspense fallback={cityLoading}><CityRoom /></Suspense>} />
             <Route path="/u/:handle"        element={<Suspense fallback={cityLoading}><CityPerson /></Suspense>} />

@@ -64,7 +64,7 @@ export type MapPin = {
 export type WallStatus = { person: Person; text: string; area: string | null; at: number; expiresAt: number; mine: boolean };
 
 export type RoomSummary = {
-  id: string; kind: "plan" | "area" | "dm"; city: string | null; area: string | null; name: string;
+  id: string; kind: "plan" | "area" | "dm" | "trip"; city: string | null; area: string | null; name: string; tripId?: string | null;
   with: Person | null; request: "sent" | "received" | null; lastMessage: string | null; lastAt: number | null; unread: boolean;
 };
 export type AreaRoom = { id: string; name: string; area: string | null; city: string; recentMessages: number; joined: boolean };
@@ -73,7 +73,7 @@ export type ChatMessage = {
   image?: string | null; sticker?: string | null;
 };
 export type RoomDetail = {
-  id: string; kind: "plan" | "area" | "dm"; name: string; postId: string | null; with: Person | null; joined: boolean;
+  id: string; kind: "plan" | "area" | "dm" | "trip"; name: string; postId: string | null; tripId?: string | null; with: Person | null; joined: boolean;
   request: "sent" | "received" | null;
 };
 export type Notification = { id: number; kind: string; title: string; body: string | null; link: string | null; at: number; read: boolean };

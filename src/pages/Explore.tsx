@@ -1450,6 +1450,13 @@ export default function Explore() {
   const [tab, setTab] = useState<ExploreTab>(() => fromLink(searchParams).tab);
   const [view, setView] = useState<"map" | "list">(() => fromLink(searchParams).view);
   const [layer, setLayer] = useState<Layer>(() => tabToLayer(fromLink(searchParams).tab));
+  // ?map=connect is Karije Connect's map (plans and who's free); the rest of
+  // the people side lives on /connect, so its old list tabs forward there.
+  const connectMap = searchParams.get("map") === "connect";
+  useEffect(() => {
+    if (tab === "plans") navigate("/connect?tab=plans", { replace: true });
+    else if (tab === "people") navigate("/connect?tab=free", { replace: true });
+  }, [tab, navigate]);
   // Follow a new link while already on this page (e.g. Nav → Events).
   const linkKey = searchParams.toString();
   const firstLink = useRef(true);
@@ -1683,7 +1690,7 @@ export default function Explore() {
     if (p.kind === "event") { const ev = events.find(e => e.id === p.id); if (ev) setOpenEvent(ev); else navigate(`/events/${p.id}`); return; }
     if (p.kind === "nightlife") { const v = nightlifeCurated.find(x => x.id === p.id); if (v) setOpenVenue(v); return; }
     if (p.kind === "plan") { navigate(`/city/plans/${p.id}`); return; }
-    if (p.kind === "people") { setTab("people"); setView("list"); }
+    if (p.kind === "people") navigate("/connect?tab=free");
   }
 
   const totalCost       = selected ? selected.pricePerPersonPerDay * days * squadSize : 0;
@@ -1700,9 +1707,10 @@ export default function Explore() {
             city={city} cities={ALL_EXPLORE_CITIES} onCity={setCity}
             layer={layer} onLayer={setLayer}
             onOpen={openPin}
-            onList={() => { setTab(layerToTab(layer)); setView("list"); }}
+            onList={() => (connectMap ? navigate(layer === "people" ? "/connect?tab=free" : "/connect?tab=plans") : (setTab(layerToTab(layer)), setView("list")))}
             onStatus={() => needProfile(() => setComposing("status"))}
             reload={cityReload}
+            connect={connectMap}
           />
         </Suspense>
         {communitySheets}
@@ -1761,8 +1769,6 @@ export default function Explore() {
                 { id: "ours",      label: "Trips" },
                 { id: "nightlife", label: "Nightlife" },
                 { id: "events",    label: "Events" },
-                { id: "plans",     label: "Plans" },
-                { id: "people",    label: "People" },
                 { id: "own",       label: "Build your own" },
               ] as const).map(({ id, label }) => (
                 <button

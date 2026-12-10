@@ -110,7 +110,7 @@ export default function CityRoom() {
   }
   async function accept(ok: boolean) {
     await community.acceptDm(id, ok).catch(() => {});
-    if (ok) load(true); else navigate("/chats");
+    if (ok) load(true); else navigate("/connect");
   }
 
   const photos = useMemo(() => msgs.filter((m) => m.kind === "photo" && m.image).map((m) => pic(m.image)!), [msgs]);
@@ -122,7 +122,7 @@ export default function CityRoom() {
   return (
     <main className="kj-dark fixed inset-0 z-[55] bg-ink text-foreground flex flex-col">
       <header className="flex items-center gap-3 px-3 pt-[max(0.6rem,env(safe-area-inset-top))] pb-2.5">
-        <button type="button" onClick={() => navigate("/chats")} aria-label="Back" className="w-10 h-10 rounded-full grid place-items-center hover:bg-white/10"><ArrowLeft className="w-5 h-5" /></button>
+        <button type="button" onClick={() => navigate("/connect")} aria-label="Back" className="w-10 h-10 rounded-full grid place-items-center hover:bg-white/10"><ArrowLeft className="w-5 h-5" /></button>
         {room?.with ? (
           room.with.handle ? <Link to={`/u/${room.with.handle}`} aria-label={`${room.with.name}'s profile`}><Avatar person={room.with} size={42} /></Link> : <Avatar person={room.with} size={42} />
         ) : (
@@ -132,12 +132,13 @@ export default function CityRoom() {
           <h1 className="font-display text-xl leading-tight truncate">{room?.with ? <Name person={room.with} /> : room?.name || "Chat"}</h1>
           <div className="text-[13px] text-white/60 truncate">
             {room?.kind === "plan" ? <Link to={`/city/plans/${room.postId}`} className="underline underline-offset-2">Open the plan</Link>
+              : room?.kind === "trip" ? <Link to={`/plan/${room.tripId}`} className="underline underline-offset-2">Open the trip</Link>
               : room?.kind === "area" ? "Open to everyone nearby. Be kind." : room?.with?.handle ? `@${room.with.handle}` : ""}
           </div>
         </div>
-        {room?.with && <SafetyMenu kind="user" id={room.with.id} person={room.with} onBlocked={() => navigate("/chats")} />}
+        {room?.with && <SafetyMenu kind="user" id={room.with.id} person={room.with} onBlocked={() => navigate("/connect")} />}
         {room?.kind === "area" && room.joined && (
-          <button type="button" onClick={() => community.joinRoom(id, true).then(() => navigate("/chats"))} className="text-sm text-white/60 px-2">Leave</button>
+          <button type="button" onClick={() => community.joinRoom(id, true).then(() => navigate("/connect"))} className="text-sm text-white/60 px-2">Leave</button>
         )}
       </header>
 
@@ -249,7 +250,7 @@ export default function CityRoom() {
 
       {viewing !== null && viewing >= 0 && <Lightbox photos={photos} start={viewing} onClose={() => setViewing(null)} />}
       <FaceMaker open={making} onClose={() => setMaking(false)} start={myFace} seed={me?.id || "you"} onSaved={() => { refresh(); setTray(true); }} />
-      <ProfileSetup open={setup} onClose={() => { setSetup(false); if (!me?.ready) navigate("/chats"); }} onReady={() => { refresh(); }} me={me} />
+      <ProfileSetup open={setup} onClose={() => { setSetup(false); if (!me?.ready) navigate("/connect"); }} onReady={() => { refresh(); }} me={me} />
     </main>
   );
 }

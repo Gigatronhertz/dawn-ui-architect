@@ -132,7 +132,7 @@ export default function Pricing() {
           <article data-rise className="pr-field is-card">
             <h3>Planning and joining</h3>
             <p className="pr-price">Free</p>
-            <p>The map, open plans, chats, saying you're free, building your own day out, and your first AI trip plan.</p>
+            <p>The map, building your own day out, Karije Connect (trip chats, open plans, who's free) and your first AI trip plan.</p>
             <Link to="/start/explore" className="home-link">Open the map</Link>
           </article>
           <article data-rise className="pr-field is-yellow">
@@ -200,7 +200,7 @@ export default function Pricing() {
             <tbody>
               {([
                 ["AI trip plans", "1", "3 for ₦500", "", "Free"],
-                ["Plans, chats and the map", true, true, true, true],
+                ["The map and Karije Connect", true, true, true, true],
                 ["Each person pays Karije their own share", false, "If Karije books it", true, true],
                 ["Pay monthly", false, "If Karije books it", "2–6 months", "Up to 12"],
                 ["Payment reminders", "₦1,000 a trip", "₦1,000 a trip", true, true],

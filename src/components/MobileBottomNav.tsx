@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Home, Compass, Plus, ClipboardList, MessageCircle, Sparkles, Wand2, Megaphone, Smile } from "lucide-react";
+import { Home, Compass, Plus, ClipboardList, Users, Sparkles, Wand2, Megaphone, Smile } from "lucide-react";
 import { Sheet } from "@/components/city/bits";
 
 /**
@@ -17,12 +17,14 @@ const ITEMS = [
   { to: "/",               label: "Home",     icon: Home,          primary: false },
   { to: "/start/explore",  label: "Explore",  icon: Compass,       primary: false },
   { to: "/start",          label: "New",      icon: Plus,          primary: true  },
-  { to: "/chats",          label: "Chats",    icon: MessageCircle, primary: false },
+  { to: "/connect",        label: "Connect",  icon: Users,         primary: false },
   { to: "/my-plans",       label: "My Plans", icon: ClipboardList, primary: false },
 ] as const;
 
 const isActive = (pathname: string, to: string) =>
-  to === "/" ? pathname === "/" : pathname.startsWith(to);
+  to === "/" ? pathname === "/"
+  : to === "/connect" ? /^\/(connect|city\/|u\/)/.test(pathname)
+  : pathname.startsWith(to);
 
 export const MobileBottomNav = () => {
   const { pathname } = useLocation();
@@ -78,8 +80,8 @@ export const MobileBottomNav = () => {
           {[
             { to: "/start", icon: Sparkles, t: "Plan a trip with AI", d: "A full itinerary your friends can pay into" },
             { to: "/start/explore?tab=own", icon: Wand2, t: "Build your own on the map", d: "Tap places in the city, we add up the cost" },
-            { to: "/start/explore?compose=plan", icon: Megaphone, t: "Post a plan", d: '"Karaoke at Insomnia, Friday — looking for 3"' },
-            { to: "/start/explore?compose=status", icon: Smile, t: "Set your status", d: '"free now", "need a +1 for a gig" — for 24 hours' },
+            { to: "/start/explore?map=connect&compose=plan", icon: Megaphone, t: "Post a plan on Connect", d: '"Karaoke at Insomnia, Friday — looking for 3"' },
+            { to: "/start/explore?map=connect&compose=status", icon: Smile, t: "Say you're free on Connect", d: '"free now", "need a +1 for a gig" — for 24 hours' },
           ].map(({ to, icon: I, t, d }) => (
             <button key={to} type="button" onClick={() => go(to)} className="w-full text-left rounded-xl bg-secondary px-4 py-3 flex items-start gap-3">
               <I className="w-5 h-5 text-signal mt-0.5 shrink-0" />

@@ -46,7 +46,7 @@ function FeedCard({ item, signedIn, needProfile, onChange }: { item: FeedItem; s
   const [saved, setSaved] = useState(!!item.saved);
   const href = item.kind === "plan" ? `/city/plans/${item.id}` : item.kind === "event" ? `/events/${item.id}` : `/plan/${item.id}`;
   async function toggleSave() {
-    if (!signedIn) { navigate(`/login?next=${encodeURIComponent("/start/explore?tab=plans&view=list")}`); return; }
+    if (!signedIn) { navigate(`/login?next=${encodeURIComponent("/connect?tab=plans")}`); return; }
     setSaved(!saved);
     await community.save(item.kind, item.id, saved).catch(() => setSaved(saved));
   }
@@ -218,7 +218,10 @@ export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me
     community.rooms(city).then((r) => { setMine(r.mine); setAreaRooms(r.areas); }).catch(() => setMine([]));
   }, [city, me, load]);
   const requests = useMemo(() => (mine || []).filter((r) => r.request === "received"), [mine]);
-  const chats = useMemo(() => (mine || []).filter((r) => r.request !== "received" && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()))), [mine, q]);
+  // Trip chats first: the people you're actually travelling with.
+  const chats = useMemo(() => (mine || [])
+    .filter((r) => r.request !== "received" && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase())))
+    .sort((a, b) => Number(b.kind === "trip") - Number(a.kind === "trip")), [mine, q]);
   const rooms = [...areaRooms].sort((a, b) => Number(!a.joined) - Number(!b.joined) || b.recentMessages - a.recentMessages);
 
   return (
@@ -244,9 +247,9 @@ export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me
 
       {!me ? (
         <div className="px-4 pt-8 text-center space-y-3">
-          <p className="font-display text-2xl">Chat with your plans and your area</p>
-          <p className="text-sm text-muted-foreground">Every plan has its own chat for the people going, and each area has an open room.</p>
-          <button type="button" className="kj-btn" onClick={onSetup}>Join the city</button>
+          <p className="font-display text-2xl">Chat with the people you're going with</p>
+          <p className="text-sm text-muted-foreground">Every trip you book and every plan you join has its own chat, and each area has an open room.</p>
+          <button type="button" className="kj-btn" onClick={onSetup}>Join Karije Connect</button>
         </div>
       ) : (
         <>
@@ -267,7 +270,7 @@ export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me
             {(showRequests ? requests : chats).map((r) => <RoomRow key={r.id} r={r} />)}
           </ul>
           {!showRequests && chats.length === 0 && (
-            <p className="px-4 py-6 text-[15px] text-muted-foreground">{q ? "No chats match that." : "Join a plan or an area room and it shows up here."}</p>
+            <p className="px-4 py-6 text-[15px] text-muted-foreground">{q ? "No chats match that." : "Book a trip or join a plan, and its chat shows up here."}</p>
           )}
 
           <h2 className="font-semibold text-lg px-4 pt-6 pb-3">Rooms in {city}</h2>
@@ -291,12 +294,12 @@ export function ChatsList({ city, me, needProfile, onSetup }: { city: string; me
 }
 
 function RoomRow({ r }: { r: RoomSummary }) {
-  const preview = r.request === "received" ? "Wants to chat" : r.request === "sent" ? "Request sent" : r.lastMessage || "No messages yet";
+  const preview = r.request === "received" ? "Wants to chat" : r.request === "sent" ? "Request sent" : r.lastMessage || (r.kind === "trip" ? "Trip chat · say hi to your group" : "No messages yet");
   return (
     <li>
       <Link to={`/city/rooms/${encodeURIComponent(r.id)}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-secondary/60 active:bg-secondary transition-colors">
         {r.with ? <Avatar person={r.with} size={56} /> : (
-          <span className={`w-14 h-14 rounded-full grid place-items-center font-display text-xl shrink-0 ${r.kind === "plan" ? "bg-signal text-ink" : "bg-ink text-white"}`}>
+          <span className={`w-14 h-14 rounded-full grid place-items-center font-display text-xl shrink-0 ${r.kind === "plan" || r.kind === "trip" ? "bg-signal text-ink" : "bg-ink text-white"}`}>
             {(r.area || r.name).trim()[0]?.toUpperCase()}
           </span>
         )}

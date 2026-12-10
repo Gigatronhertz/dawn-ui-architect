@@ -720,7 +720,42 @@ async function ensureAreaRoom(city, area) {
 }
 
 /** May this user read/post in this room? Returns the room or answers and returns null. */
+// ── Trip chats ────────────────────────────────────────────────────────────
+// Everyone on a trip gets its chat in Karije Connect: travellers with a
+// place (not released), the organiser, and the agency running it. Nobody
+// joins these by hand; membership follows the booking, and a chat closes to
+// newcomers two weeks after the trip.
+const TRIP_CHAT_STATUSES = ['awaiting_group', 'curated', 'custom', 'completed'];
+function tripChatName(t) {
+  const plan = parseJsonSafe(t.plan);
+  return clean(t.title || plan?.curated?.name || (t.destination ? `Trip to ${t.destination}` : 'Your trip'), 80);
+}
+function parseJsonSafe(v) { try { return v ? JSON.parse(v) : null; } catch { return null; } }
+async function tripsFor(userId, tripId = null) {
+  return db.rawAll(
+    `SELECT t.id, t.title, t.plan, t.destination FROM trips t
+      WHERE t.status IN (${TRIP_CHAT_STATUSES.map(() => '?').join(',')})
+        AND (t.selected_date IS NULL OR t.selected_date >= date('now', '-14 day'))
+        AND (EXISTS (SELECT 1 FROM participants p WHERE p.trip_id = t.id AND p.user_id = ? AND p.released_at IS NULL)
+             OR t.user_id = ?
+             OR t.agent_id IN (SELECT id FROM agents WHERE user_id = ?))
+        ${tripId ? 'AND t.id = ?' : ''}`,
+    [...TRIP_CHAT_STATUSES, userId, userId, userId, ...(tripId ? [tripId] : [])]);
+}
+/** Make sure this person is in the chat of every trip they're on, and in no other trip chat. */
+async function syncTripRooms(userId) {
+  const trips = await tripsFor(userId);
+  for (const t of trips) {
+    const id = `trip:${t.id}`;
+    await db.raw(`INSERT OR IGNORE INTO rooms (id, kind, name) VALUES (?, 'trip', ?)`, [id, tripChatName(t)]);
+    await db.raw('INSERT OR IGNORE INTO room_members (room_id, user_id) VALUES (?, ?)', [id, userId]);
+  }
+  const keep = trips.map((t) => `trip:${t.id}`);
+  await db.raw(`DELETE FROM room_members WHERE user_id = ? AND room_id LIKE 'trip:%'${keep.length ? ` AND room_id NOT IN (${keep.map(() => '?').join(',')})` : ''}`, [userId, ...keep]);
+}
+
 async function roomFor(req, res, u) {
+  if (String(req.params.id).startsWith('trip:')) await syncTripRooms(u.id);
   const room = await db.raw('SELECT * FROM rooms WHERE id = ?', [req.params.id]);
   if (!room) { res.status(404).json({ error: 'Room not found.' }); return null; }
   if (room.kind === 'area') return room;   // open to every community member
@@ -732,6 +767,7 @@ async function roomFor(req, res, u) {
 router.get('/rooms', requireAuth, async (req, res) => {
   const u = await me(req);
   if (!u) return res.status(401).json({ error: 'Sign in first.' });
+  await syncTripRooms(u.id);
   const city = cityParam(req);
   // Area rooms for this city always exist.
   await ensureAreaRoom(city, null);
@@ -755,7 +791,7 @@ router.get('/rooms', requireAuth, async (req, res) => {
   const view = (r) => {
     const other = dmOthers.get(r.id);
     return {
-      id: r.id, kind: r.kind, city: r.city, area: r.area,
+      id: r.id, kind: r.kind, city: r.city, area: r.area, tripId: r.kind === 'trip' ? r.id.slice(5) : null,
       name: r.kind === 'dm' ? (card(people.get(other), verified)?.name || 'Chat') : r.name,
       with: r.kind === 'dm' ? card(people.get(other), verified) : null,
       request: r.kind === 'dm' && !r.dm_accepted ? (r.dm_from === u.id ? 'sent' : 'received') : null,
@@ -807,6 +843,7 @@ router.get('/rooms/:id', requireAuth, async (req, res) => {
   res.json({
     room: {
       id: room.id, kind: room.kind, name: room.kind === 'dm' ? (other?.name || 'Chat') : room.name, postId: room.post_id,
+      tripId: room.kind === 'trip' ? room.id.slice(5) : null,
       with: other, joined,
       request: room.kind === 'dm' && !room.dm_accepted ? (room.dm_from === u.id ? 'sent' : 'received') : null,
     },

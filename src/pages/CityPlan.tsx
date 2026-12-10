@@ -88,11 +88,11 @@ export default function CityPlan() {
       <Nav />
       <div aria-hidden="true" className="h-[70px]" />
       <div className="mx-auto max-w-xl px-4 pt-4 pb-40 space-y-5">
-        <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/start/explore?tab=plans&view=list"))} className="inline-flex items-center gap-2 text-sm font-semibold">
+        <button type="button" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/connect?tab=plans"))} className="inline-flex items-center gap-2 text-sm font-semibold">
           <ArrowLeft className="w-5 h-5" /> Plans
         </button>
 
-        {err && !plan && <div className="rounded-2xl bg-card p-6 text-center"><p className="mb-3">{err}</p><Link to="/start/explore?tab=plans&view=list" className="kj-btn">See other plans</Link></div>}
+        {err && !plan && <div className="rounded-2xl bg-card p-6 text-center"><p className="mb-3">{err}</p><Link to="/connect?tab=plans" className="kj-btn">See other plans</Link></div>}
         {!plan && !err && <div className="py-16 grid place-items-center"><div className="w-8 h-8 rounded-full border-2 border-signal border-t-transparent animate-spin" /></div>}
 
         {plan && (
@@ -108,7 +108,7 @@ export default function CityPlan() {
                   </span>
                 </Link>
                 <button type="button" onClick={share} aria-label="Share" className="w-9 h-9 grid place-items-center rounded-full hover:bg-secondary"><Share2 className="w-5 h-5" /></button>
-                {plan.myStatus !== "host" && <SafetyMenu light kind="post" id={plan.id} person={plan.host} onBlocked={() => navigate("/start/explore?tab=plans&view=list")} />}
+                {plan.myStatus !== "host" && <SafetyMenu light kind="post" id={plan.id} person={plan.host} onBlocked={() => navigate("/connect?tab=plans")} />}
               </header>
 
               <Photos plan={plan} />
