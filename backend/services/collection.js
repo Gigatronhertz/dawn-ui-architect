@@ -43,6 +43,13 @@ function perPersonPrice(trip, plan) {
   return Number(p?.cost_breakdown?.per_person) || 0;
 }
 
+/** What this traveller pays: the trip's price less any discount code they used. */
+function priceFor(trip, participant) {
+  const base = perPersonPrice(trip);
+  const off = Number(participant?.discount_amount) || 0;
+  return off > 0 ? Math.max(0, base - off) : base;
+}
+
 /** Does Karije chase this trip's travellers? */
 function remindersOn(trip) {
   if (tripKind(trip) !== 'friend') return true;
@@ -75,4 +82,4 @@ function installmentSettings(trip, now = Date.now()) {
   };
 }
 
-module.exports = { TIERS, tripKind, collects, managedAccepted, perPersonPrice, remindersOn, installmentSettings, parseJson };
+module.exports = { TIERS, tripKind, collects, managedAccepted, perPersonPrice, priceFor, remindersOn, installmentSettings, parseJson };

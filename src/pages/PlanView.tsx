@@ -4,7 +4,7 @@
  * Squad members can view the full confirmed plan, say "I'm in!",
  * pay their per-person share via Paystack, and print the itinerary.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Check } from "lucide-react";
 import { api, imageUrl, session, type PublicPlanResponse, type PlanDay } from "@/lib/api";
@@ -15,6 +15,10 @@ import { TripCollectionPanel } from "@/components/TripCollectionPanel";
 import { HERO_PHOTO as PLAN_HERO_PHOTO } from "@/lib/photos";
 import { KarijeLogo } from "@/components/Nav";
 import { useAuth } from "@/contexts/AuthContext";
+import PlanTogether from "@/components/trip/PlanTogether";
+import ReviewsBlock from "@/components/trip/ReviewsBlock";
+import SignupExtras from "@/components/trip/SignupExtras";
+import { fromNaira, money } from "@/lib/together";
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -1092,13 +1096,30 @@ export default function PlanView() {
     return () => { live = false; };
   }, [toClaim, tripId, user, getIdToken]);
 
+  // Offline: the last copy of this plan is kept on the phone, so the
+  // itinerary still opens with no signal on the road.
+  const [offline, setOffline] = useState<number | null>(null);
+  const cacheKey = `karije_plan_cache_${tripId}`;
+  const reload = useCallback(() => {
+    if (!tripId) return;
+    api.getPublicPlan(tripId)
+      .then((d) => {
+        setData(d); setOffline(null); setError(null);
+        try { localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), d })); } catch { /* storage full or private */ }
+      })
+      .catch((err) => {
+        let cached: { at: number; d: PublicPlanResponse } | null = null;
+        try { cached = JSON.parse(localStorage.getItem(cacheKey) || "null"); } catch { /* */ }
+        if (cached?.d) { setData((cur) => cur || cached!.d); setOffline(cached.at); }
+        else setError(err.message);
+      })
+      .finally(() => setLoad(false));
+  }, [tripId, cacheKey]);
+
   useEffect(() => {
     if (!tripId) { setError("Invalid plan link."); setLoad(false); return; }
-    api.getPublicPlan(tripId)
-      .then(setData)
-      .catch(err => setError(err.message))
-      .finally(() => setLoad(false));
-  }, [tripId]);
+    reload();
+  }, [tripId, reload]);
 
   useEffect(() => {
     const name = data?.curated?.name || data?.destination;
@@ -1241,6 +1262,11 @@ export default function PlanView() {
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-8 lg:items-start print:block">
             {/* The trip itself — what they're being invited to */}
             <div className="space-y-4 print:space-y-3">
+            {offline && (
+              <div role="status" className="rounded-2xl bg-secondary px-4 py-3 text-sm print:hidden">
+                You're offline. This is the copy saved on this phone on {new Date(offline).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.
+              </div>
+            )}
             {/* Countdown — shown when organiser set a trip date */}
             {data.selectedDate && (
               <div className="print:hidden">
@@ -1254,6 +1280,9 @@ export default function PlanView() {
                 <div className="text-xs font-semibold text-muted-foreground mb-2 print:hidden">Your share</div>
                 <div className="font-display text-3xl md:text-4xl font-semibold text-foreground mb-1 print:text-2xl print:text-center">{fmtNGN(cb.per_person)}</div>
                 <div className="text-sm text-muted-foreground print:hidden">per person</div>
+                {data.currency && data.currency !== "NGN" && data.currencies && (
+                  <div className="text-sm print:hidden">About <b>{money(fromNaira(cb.per_person, data.currency, data.currencies), data.currency)}</b>{data.paymentsEnabled ? ", charged in naira" : ""}</div>
+                )}
                 {data.payBy && (
                   <div className="text-xs text-muted-foreground text-center mt-1">Pay by {fmtDate(data.payBy)}</div>
                 )}
@@ -1363,6 +1392,16 @@ export default function PlanView() {
               </Card>
             )}
 
+            {/* Planning together: group chat, polls, split costs, comments, co-editing */}
+            {tripId && !offline && (
+              <PlanTogether tripId={tripId} days={data.days_plan || []} version={data.planVersion ?? 0} past={!!data.past} onPlanChanged={reload} />
+            )}
+
+            {/* Ratings: open to read; only people who went can write one */}
+            {data.experienceId && <ReviewsBlock kind="experience" id={data.experienceId} title="What people say about this trip" />}
+            {data.agentId && <ReviewsBlock kind="agency" id={data.agentId} title={`Reviews of ${data.agency?.name || "this agency"}`} />}
+            {!data.experienceId && !data.agentId && tripId && data.past && <ReviewsBlock kind="trip" id={tripId} title="How did it go?" />}
+
             </div>
 
             {/* Joining and paying. Sticky on desktop: on a long itinerary the
@@ -1407,6 +1446,9 @@ export default function PlanView() {
                 past={!!data.past}
               />
             )}
+
+            {/* An agency's sign-up questions and discount codes, once you've joined */}
+            {tripId && !data.past && data.agentId && <SignupExtras tripId={tripId} form={data.form || null} paymentsEnabled={data.paymentsEnabled} />}
 
             {/* Actions row — share + print */}
             <div className="space-y-3 print:hidden">

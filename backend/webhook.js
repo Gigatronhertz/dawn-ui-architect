@@ -90,6 +90,12 @@ async function processPayment(reference) {
     return false;
   }
 
+  // Book now: an instant booking of a Karije trip. Confirmed here, once.
+  if (reference.startsWith('BOOK-')) {
+    const bk = await require('./routes/tripTools').confirmBooking(reference, result);
+    return !!bk && bk.status === 'confirmed';
+  }
+
   // ── Phase 6: web squad payments (participants table) ──────────────────────
   // References starting with WEBSQ- belong to web squad members.
   if (reference.startsWith('WEBSQ-')) {

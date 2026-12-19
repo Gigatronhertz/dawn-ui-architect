@@ -431,6 +431,14 @@ router.get('/public/plan/:tripId', async (req, res) => {
     // and a minimum headcount the squad has to clear for the trip to run.
     curated:          plan.curated || null,
     groupMin:         plan.curated?.groupMin ?? null,
+    // The questions an agency asks everyone joining (Pro: attendee forms).
+    form:             (() => { try { return trip.form_json ? JSON.parse(trip.form_json) : null; } catch (_) { return null; } })(),
+    // The currency the squad plans in. Karije still charges in naira.
+    currency:         require('../services/currency').norm(trip.currency),
+    currencies:       require('../services/currency').list(),
+    planVersion:      Number(trip.plan_version || 0),
+    agentId:          trip.agent_id || null,
+    experienceId:     plan.curated?.experienceId || null,
     // Whether — and how — this specific trip can be paid off monthly. Only
     // ever true on an agency trip; the trip's own creator opts in.
     ...(() => {
@@ -556,8 +564,8 @@ router.post('/public/plan/:tripId/subscribe', premium.premiumOnly, async (req, r
     return res.status(400).json({ error: 'This person has already paid in full.' });
   }
 
-  // Karije's quoted price on a trip it books, else the plan's.
-  const amount = collection.perPersonPrice(trip);
+  // Karije's quoted price on a trip it books, else the plan's, less any code they used.
+  const amount = collection.priceFor(trip, participant);
   if (!amount || amount <= 0) {
     return res.status(400).json({ error: 'Could not determine the trip price.' });
   }
@@ -620,7 +628,8 @@ router.get('/public/plan/:tripId/participant/:participantId', async (req, res) =
   try {
     const rows = await db.rawAll(
       `SELECT id, paid, amount, paid_at, paystack_ref, email, wa_number, payment_plan, installment_months, next_due_at,
-              autopay, autopay_card, autopay_failures, released_at, created_at
+              autopay, autopay_card, autopay_failures, released_at, created_at,
+              discount_code, discount_amount, form_answers
          FROM participants WHERE id = ? AND trip_id = ?`,
       [req.params.participantId, req.params.tripId]
     );
@@ -674,6 +683,9 @@ router.get('/public/plan/:tripId/participant/:participantId', async (req, res) =
       // Reserved until the first payment; released if nobody paid in time.
       confirmed:         !!row.paid || (paidTotal ?? await db.participants.paidTotal(row.id)) > 0,
       released:          !!row.released_at,
+      discountCode:      row.discount_code || null,
+      discountAmount:    Number(row.discount_amount) || 0,
+      formAnswered:      !!row.form_answers,
       reservedUntil:     row.created_at ? reservations.reservedUntil(row.created_at, await db.trips.get(req.params.tripId)) : null,
     });
   } catch (err) {
@@ -736,7 +748,7 @@ router.post('/public/plan/:tripId/pay', async (req, res) => {
   }
 
   const { targetAmount, chargeAmount } = await db.participants.computeCharge(
-    participant, collection.perPersonPrice(trip), { payInFull: !!req.body.payInFull }
+    participant, collection.priceFor(trip, participant), { payInFull: !!req.body.payInFull }
   );
   if (!chargeAmount || chargeAmount <= 0) {
     return res.status(400).json({ error: 'Could not determine payment amount from this plan.' });
@@ -1929,7 +1941,7 @@ router.patch('/auth/profile', requireAuth, async (req, res) => {
 async function myPlace(p, trip) {
   const paidRow = await db.raw('SELECT COALESCE(SUM(amount), 0) AS total FROM participant_payments WHERE participant_id = ?', [p.id]);
   const paidAmount = Number(paidRow?.total || 0);
-  const price = collection.perPersonPrice(trip) || Number(p.amount) || 0;
+  const price = collection.priceFor(trip, p) || Number(p.amount) || 0;
   const status = p.paid ? 'paid'
     : p.released_at ? 'released'
     : paidAmount > 0 ? (p.payment_plan === 'installment' ? 'paying_monthly' : 'part_paid')

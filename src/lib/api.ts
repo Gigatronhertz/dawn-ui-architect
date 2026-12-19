@@ -157,6 +157,15 @@ export type PublicPlanResponse = {
   installmentMinAmount: number | null;
   /** What the price covers — set by the agency, or a curated trip's own list. */
   included: string[];
+  /** Questions an agency asks everyone joining. */
+  form?: { id: string; label: string; type: "text" | "choice" | "yesno"; options?: string[]; required: boolean }[] | null;
+  /** The currency the squad plans in (Karije still charges naira), and the rates. */
+  currency?: string;
+  currencies?: { code: string; symbol: string; name: string; where: string; nairaPerUnit: number }[];
+  /** Goes up each time someone saves an edit to the plan. */
+  planVersion?: number;
+  agentId?: string | null;
+  experienceId?: string | null;
   /** YYYY-MM-DD date payment closes, when the agency set one. */
   payBy: string | null;
 };

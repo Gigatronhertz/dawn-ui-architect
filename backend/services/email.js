@@ -30,7 +30,7 @@ function unescapeHtml(v) {
     ? v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
     : v;
 }
-const TEXT_FIELDS = ['name', 'tripName', 'destination', 'origin', 'agencyName', 'card', 'note', 'dueDate', 'payBy', 'detail'];
+const TEXT_FIELDS = ['name', 'tripName', 'destination', 'origin', 'agencyName', 'card', 'note', 'dueDate', 'payBy', 'detail', 'item'];
 function escapeArgs(opts) {
   if (!opts || typeof opts !== 'object') return opts;
   const out = { ...opts };
@@ -443,7 +443,29 @@ async function sendManagedQuoteEmail({ to, name, tripName, price, payBy, note, l
   });
 }
 
+/** Book now: the booking is paid and confirmed. This email is the confirmation. */
+async function sendBookingConfirmedEmail({ to, name, item, date, quantity, total, code, link }) {
+  const resend = getResend();
+  if (!resend || !to) return;
+  const when = date ? new Date(`${date}T12:00:00`).toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `Booked: ${item}`,
+    html: shell({
+      heading: `You're booked`,
+      body: `<p style="margin:0 0 12px;">${name ? name + ', y' : 'Y'}our booking for <strong style="color:#22321f;">${item}</strong> is confirmed${when ? ` for <strong style="color:#22321f;">${when}</strong>` : ''}.</p>
+             <p style="margin:0 0 12px;">${quantity} ${Number(quantity) === 1 ? 'person' : 'people'} · ${fmtNGN(total)} paid</p>
+             <p style="margin:0;">Confirmation code: <strong style="color:#22321f;font-size:18px;">${code}</strong></p>`,
+      ctaLabel: 'See your booking',
+      ctaUrl: link,
+      footnote: 'Show the confirmation code on the day. Keep this email.',
+    }),
+  });
+}
+
 module.exports = {
+  sendBookingConfirmedEmail: safe(sendBookingConfirmedEmail),
   sendPaymentAlertEmail: safe(sendPaymentAlertEmail),
   sendAutopayNoticeEmail: safe(sendAutopayNoticeEmail),
   sendManagedQuoteEmail: safe(sendManagedQuoteEmail),

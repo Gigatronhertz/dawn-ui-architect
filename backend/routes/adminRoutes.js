@@ -944,4 +944,23 @@ router.delete('/attractions/:id', requireAdmin, async (req, res) => {
   }
 });
 
+// ── Flight requests ──────────────────────────────────────────────────────────
+// Travellers ask for a flight; Karije prices it with its ticketing partner
+// and records the price here. Booking the ticket itself happens outside
+// Karije until a flight supplier is connected.
+router.get('/flights', requireAdmin, async (_req, res) => {
+  const rows = await db.rawAll(
+    `SELECT f.*, u.email, u.name FROM flight_requests f LEFT JOIN users u ON u.id = f.user_id ORDER BY f.created_at DESC LIMIT 200`);
+  res.json({ requests: rows });
+});
+
+router.post('/flights/:id/quote', requireAdmin, async (req, res) => {
+  const quote = Math.round(Number(req.body?.quote));
+  if (!(quote > 0)) return res.status(400).json({ error: 'Enter the price in naira.' });
+  const note = String(req.body?.note || '').slice(0, 300) || null;
+  const n = await db.exec(`UPDATE flight_requests SET quote = ?, quote_note = ?, status = 'quoted' WHERE id = ?`, [quote, note, req.params.id]);
+  if (!n) return res.status(404).json({ error: 'Not found.' });
+  res.json({ ok: true });
+});
+
 module.exports = { router };

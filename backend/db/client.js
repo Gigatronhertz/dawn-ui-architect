@@ -650,6 +650,148 @@ const MIGRATIONS = [
     position    INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (post_id, image_id)
   )`,
+
+  // ── Planning together (routes/tripTools.js) ─────────────────────────────
+  // Who may edit a trip's plan. The creator is always the owner; everyone
+  // else on the trip is a viewer unless the owner makes them an editor.
+  `CREATE TABLE IF NOT EXISTS trip_roles (
+    trip_id    TEXT NOT NULL,
+    member_key TEXT NOT NULL,
+    role       TEXT NOT NULL DEFAULT 'viewer',
+    PRIMARY KEY (trip_id, member_key)
+  )`,
+  `ALTER TABLE trips ADD COLUMN plan_version INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE trips ADD COLUMN currency TEXT NOT NULL DEFAULT 'NGN'`,
+  `CREATE TABLE IF NOT EXISTS trip_polls (
+    id         TEXT PRIMARY KEY,
+    trip_id    TEXT NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'other',
+    question   TEXT NOT NULL,
+    options    TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    closed_at  INTEGER,
+    winner     INTEGER,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
+  `CREATE TABLE IF NOT EXISTS trip_poll_votes (
+    poll_id    TEXT NOT NULL,
+    member_key TEXT NOT NULL,
+    option_idx INTEGER NOT NULL,
+    PRIMARY KEY (poll_id, member_key)
+  )`,
+  // Money spent during the trip, outside Karije: who paid, split among whom.
+  // amount_trip is the amount in the trip's own currency, fixed when added.
+  `CREATE TABLE IF NOT EXISTS trip_expenses (
+    id          TEXT PRIMARY KEY,
+    trip_id     TEXT NOT NULL,
+    kind        TEXT NOT NULL DEFAULT 'expense',
+    description TEXT NOT NULL,
+    amount      INTEGER NOT NULL,
+    currency    TEXT NOT NULL DEFAULT 'NGN',
+    amount_trip INTEGER NOT NULL,
+    paid_by     TEXT NOT NULL,
+    split_among TEXT NOT NULL,
+    created_by  TEXT NOT NULL,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
+  `CREATE TABLE IF NOT EXISTS trip_comments (
+    id         TEXT PRIMARY KEY,
+    trip_id    TEXT NOT NULL,
+    target     TEXT NOT NULL,
+    member_key TEXT NOT NULL,
+    name       TEXT,
+    body       TEXT NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
+  // Ratings for a Karije trip (experience), a Pro agency, or one trip.
+  `CREATE TABLE IF NOT EXISTS reviews (
+    id          TEXT PRIMARY KEY,
+    target_kind TEXT NOT NULL,
+    target_id   TEXT NOT NULL,
+    user_id     TEXT NOT NULL,
+    trip_id     TEXT,
+    rating      INTEGER NOT NULL,
+    body        TEXT,
+    hidden      INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
+    UNIQUE (target_kind, target_id, user_id)
+  )`,
+  // Book now: a Karije experience or an event ticket, paid and confirmed at once.
+  `CREATE TABLE IF NOT EXISTS bookings (
+    id           TEXT PRIMARY KEY,
+    reference    TEXT UNIQUE NOT NULL,
+    kind         TEXT NOT NULL,
+    item_id      TEXT NOT NULL,
+    item_name    TEXT NOT NULL,
+    user_id      TEXT,
+    name         TEXT NOT NULL,
+    email        TEXT NOT NULL,
+    phone        TEXT,
+    on_date      TEXT,
+    quantity     INTEGER NOT NULL DEFAULT 1,
+    unit_price   INTEGER NOT NULL,
+    total        INTEGER NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'pending',
+    code         TEXT,
+    paid_at      INTEGER,
+    created_at   INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
+  // A traveller's own bookings and papers: tickets, stays, visas, passports.
+  // Private to that traveller; files live in trip_images under a doc_ id,
+  // which the public image route refuses to serve.
+  `CREATE TABLE IF NOT EXISTS wallet_items (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    kind        TEXT NOT NULL DEFAULT 'booking',
+    title       TEXT NOT NULL,
+    provider    TEXT,
+    reference   TEXT,
+    starts_on   TEXT,
+    ends_on     TEXT,
+    trip_id     TEXT,
+    notes       TEXT,
+    file_id     TEXT,
+    file_mime   TEXT,
+    booking_id  TEXT,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
+  // Pro organiser tools: discount codes and the questions on a trip's sign-up.
+  `CREATE TABLE IF NOT EXISTS discount_codes (
+    id          TEXT PRIMARY KEY,
+    agent_id    TEXT NOT NULL,
+    trip_id     TEXT,
+    code        TEXT NOT NULL,
+    percent_off INTEGER,
+    amount_off  INTEGER,
+    max_uses    INTEGER,
+    used        INTEGER NOT NULL DEFAULT 0,
+    expires_on  TEXT,
+    active      INTEGER NOT NULL DEFAULT 1,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
+    UNIQUE (agent_id, code)
+  )`,
+  `ALTER TABLE participants ADD COLUMN discount_code   TEXT`,
+  `ALTER TABLE participants ADD COLUMN discount_amount INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE participants ADD COLUMN form_answers    TEXT`,
+  `ALTER TABLE trips ADD COLUMN form_json TEXT`,
+  // Flights: a request Karije's team prices with a ticketing partner.
+  `CREATE TABLE IF NOT EXISTS flight_requests (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    origin      TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    depart_on   TEXT NOT NULL,
+    return_on   TEXT,
+    adults      INTEGER NOT NULL DEFAULT 1,
+    cabin       TEXT NOT NULL DEFAULT 'economy',
+    pay_plan    TEXT NOT NULL DEFAULT 'full',
+    months      INTEGER,
+    trip_id     TEXT,
+    status      TEXT NOT NULL DEFAULT 'requested',
+    quote       INTEGER,
+    quote_note  TEXT,
+    created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
 ];
 
 const ready = (async () => {

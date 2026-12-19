@@ -244,8 +244,28 @@ async function initializeTripFee({ tripId, email, amountNGN, callbackUrl }) {
   return { reference, authorization_url: res.data.data.authorization_url };
 }
 
+/**
+ * Checkout for an instant booking (Book now). The reference is made by the
+ * caller and starts with BOOK-, so the shared webhook can route it.
+ */
+async function initializeBooking({ reference, email, amountNGN, bookingId, callbackUrl }) {
+  const res = await axios.post(
+    `${BASE}/transaction/initialize`,
+    {
+      email,
+      amount:       Math.round(amountNGN * 100),
+      reference,
+      callback_url: callbackUrl,
+      currency:     'NGN',
+      metadata: { payment_type: 'booking', booking_id: bookingId },
+    },
+    { headers: headers() }
+  );
+  return { reference, authorization_url: res.data.data.authorization_url };
+}
+
 module.exports = {
-  listBanks, resolveAccount, initializeTripFee,
+  listBanks, resolveAccount, initializeTripFee, initializeBooking,
   available, initializeAiCreditsPayment, initializeWebPayment, verifyPayment, fmtNGN,
   initializeSubscriptionSetup, chargeAuthorization, chargeInstalment,
 };
