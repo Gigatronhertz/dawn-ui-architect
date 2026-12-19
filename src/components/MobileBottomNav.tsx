@@ -79,7 +79,7 @@ export const MobileBottomNav = () => {
         <div className="space-y-2 pointer-events-auto">
           {[
             { to: "/start", icon: Sparkles, t: "Plan a trip with AI", d: "A full itinerary your friends can pay into" },
-            { to: "/start/explore?tab=own", icon: Wand2, t: "Build your own on the map", d: "Tap places in the city, we add up the cost" },
+            { to: "/start/explore?tab=own", icon: Wand2, t: "Build your own day out", d: "Pick places in the city, we add up the cost" },
             { to: "/start/explore?map=connect&compose=plan", icon: Megaphone, t: "Post a plan on Connect", d: '"Karaoke at Insomnia, Friday — looking for 3"' },
             { to: "/start/explore?map=connect&compose=status", icon: Smile, t: "Say you're free on Connect", d: '"free now", "need a +1 for a gig" — for 24 hours' },
           ].map(({ to, icon: I, t, d }) => (

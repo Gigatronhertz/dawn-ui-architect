@@ -5,7 +5,6 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // The map draws tiles in a background worker. The bundler renames the
 // library's own files, so tell it exactly where its worker ended up.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { beaconLayer, type BeaconLayer } from "@/components/city/beacons";
 import { LocateFixed } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { art, pic, type MapPin } from "@/lib/community";
@@ -86,14 +85,12 @@ function pinEl(p: MapPin, onClick: () => void, added = false) {
 
 maplibregl.setWorkerUrl(workerUrl);
 
-export function CityMap({ center, pins, onSelect, added, topOffset = 76, bottomOffset = 190, fit = true, selectedId, beaconFor, pitch = 58 }: {
+export function CityMap({ center, pins, onSelect, added, topOffset = 76, bottomOffset = 190, fit = true, selectedId, pitch = 58 }: {
   center: [number, number]; pins: MapPin[]; onSelect: (p: MapPin) => void;
   /** Room left at the bottom for a tray (px). */
   bottomOffset?: number;
   /** The pin to bring forward and move to. */
   selectedId?: string | null;
-  /** Which pins get a column of light (default: all). */
-  beaconFor?: (p: MapPin) => boolean;
   /** Camera tilt in degrees. */
   pitch?: number;
   /** Ids of venue pins already in the day being built — shown ticked. */
@@ -106,13 +103,9 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, bottomO
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const markers = useRef<Marker[]>([]);
-  const beacons = useRef<BeaconLayer | null>(null);
   const latest = useRef<{ pins: MapPin[]; added?: Set<string> }>({ pins: [] });
   const byId = useRef(new Map<string, HTMLElement>());
   const selRef = useRef<string | null | undefined>(selectedId);
-  const glowFor = useRef(beaconFor);
-  glowFor.current = beaconFor;
-  const lit = (ps: MapPin[], sel?: string | null) => ps.filter((p) => p.id === sel || !glowFor.current || glowFor.current(p));
   const select = useRef(onSelect);
   select.current = onSelect;
 
@@ -128,13 +121,6 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, bottomO
       attributionControl: { compact: true },
     });
     m.on("load", () => {
-      // three.js: glowing columns of light at every pin, among the buildings.
-      try {
-        const layer = beaconLayer();
-        m.addLayer(layer);
-        beacons.current = layer;
-        layer.setPins(lit(latest.current.pins, selRef.current), latest.current.added);
-      } catch { /* no WebGL2 — the photo pins still work */ }
       // 3D buildings, if the style doesn't already draw them.
       if (!m.getLayer("karije-3d") && m.getSource("openmaptiles")) {
         try {
@@ -154,7 +140,7 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, bottomO
     const far = () => box.current?.classList.toggle("kj-far", m.getZoom() < 13.4);
     m.on("zoom", far); m.on("load", far);
     map.current = m;
-    return () => { m.remove(); map.current = null; beacons.current = null; };
+    return () => { m.remove(); map.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -165,7 +151,6 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, bottomO
     if (!m) return;
     markers.current.forEach((mk) => mk.remove());
     latest.current = { pins, added };
-    beacons.current?.setPins(lit(pins, selRef.current), added);
     byId.current.clear();
     markers.current = pins.map((p) => {
       const el = pinEl(p, () => select.current(p), !!added?.has(p.id));
@@ -175,7 +160,7 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, bottomO
     });
   }, [pins, added]);
 
-  // The chosen pin comes forward, gets its light, and the map moves to it.
+  // The chosen pin comes forward and the map moves to it.
   useEffect(() => {
     selRef.current = selectedId;
     byId.current.forEach((el, id) => {
@@ -184,7 +169,6 @@ export function CityMap({ center, pins, onSelect, added, topOffset = 76, bottomO
       const wrap = el.parentElement?.classList.contains("maplibregl-marker") ? el.parentElement : el;
       wrap.style.zIndex = on ? "5" : "";
     });
-    beacons.current?.setPins(lit(latest.current.pins, selectedId), latest.current.added);
     const p = latest.current.pins.find((x) => x.id === selectedId);
     const m = map.current;
     if (p && m) m.easeTo({ center: [p.lng, p.lat], zoom: Math.max(m.getZoom(), 14), padding: { top: topOffset, bottom: bottomOffset, left: 0, right: 0 }, duration: 650 });

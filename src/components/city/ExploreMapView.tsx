@@ -33,7 +33,6 @@ const KINDS: Record<Layer, MapPin["kind"][]> = {
 
 // People first: plans and who's free lead the cards, then what's on, then trips.
 const ORDER: Record<MapPin["kind"], number> = { plan: 0, people: 1, event: 2, nightlife: 3, trip: 4, agency: 5, place: 6 };
-const social = (p: MapPin) => p.kind === "plan" || p.kind === "people";
 
 /**
  * Explore's map, made social: who's free across the top, faces on the map
@@ -119,7 +118,7 @@ export default function ExploreMapView({ city, cities, onCity, layer, onLayer, o
 
   return (
     <div className="kj-dark kj-explore-map fixed inset-x-0 bottom-0 top-0 md:top-[70px] bg-ink text-foreground z-10">
-      <CityMap center={center} pins={shown} onSelect={pickPin} selectedId={selId} beaconFor={social}
+      <CityMap center={center} pins={shown} onSelect={pickPin} selectedId={selId}
         topOffset={164} bottomOffset={230} pitch={48} />
 
       {/* Top: the city, your alerts and face, then who's free right now. */}

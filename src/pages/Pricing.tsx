@@ -133,7 +133,7 @@ export default function Pricing() {
             <h3>Planning and joining</h3>
             <p className="pr-price">Free</p>
             <p>The map, building your own day out, Karije Connect (trip chats, open plans, who's free) and your first AI trip plan.</p>
-            <Link to="/start/explore" className="home-link">Open the map</Link>
+            <Link to="/start/explore" className="home-link">Explore Lagos</Link>
           </article>
           <article data-rise className="pr-field is-yellow">
             <h3>AI trip plans</h3>

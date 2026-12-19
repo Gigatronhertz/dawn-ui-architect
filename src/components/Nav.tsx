@@ -118,7 +118,7 @@ export const Eyebrow = ({ children, className = "" }: { children: React.ReactNod
 
 // ── Nav links ──────────────────────────────────────────────────────────────
 const navLinks = [
-  { label: "Explore",        href: "/start/explore" },
+  { label: "Explore Lagos",  href: "/start/explore" },
   { label: "Build your own", href: "/start/explore?tab=own" },
   { label: "Connect",        href: "/connect" },
   { label: "Pricing",        href: "/pricing" },
@@ -165,7 +165,7 @@ export const Nav = () => {
             )}
 
             <Link to="/start" onClick={close} className="kj-btn text-[15px] px-5 py-2.5 hidden sm:inline-flex">
-              Plan a trip →
+              Build your trip →
             </Link>
 
             {/* Search — straight to Explore, which has the search box */}
@@ -246,7 +246,7 @@ export const Nav = () => {
 
         <div className="px-5 pb-12 pt-6 shrink-0">
           <Link to="/start" onClick={close} className="kj-btn w-full text-lg py-4">
-            Plan a trip →
+            Build your trip →
           </Link>
           <p className="text-center kj-eyebrow text-xs mt-5">
             We connect · We travel · We make memories

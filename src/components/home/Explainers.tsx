@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Check, Plus } from "lucide-react";
-import { LAGOS_BRIDGE_PHOTO } from "@/lib/photos";
+import { BALOGUN_PHOTO, FREEDOM_PARK_PHOTO, LAGOS_BEACH_PHOTO, LAGOS_BRIDGE_PHOTO, LAGOS_SKYLINE_PHOTO, NIKE_GALLERY_PHOTO } from "@/lib/photos";
 
 /**
  * Short looping explainers for the homepage, one per feature, each acted out
@@ -151,9 +151,9 @@ const AI_ASK = "Beach weekend for 6, about ₦50k each";
 export function AiExplainer({ step }: { step: number }) {
   const typed = useTyped(AI_ASK, step >= 1, step >= 2);
   const days = [
-    ["Day 1", "Boat to Tarkwa Bay", "₦12,000"],
-    ["Day 1", "Beach hut, one night", "₦25,000"],
-    ["Day 2", "Lekki Conservation Centre", "₦8,000"],
+    ["Day 1", "Elegushi Beach cabana", "₦15,000", LAGOS_BEACH_PHOTO],
+    ["Day 1", "A night in Lekki", "₦25,000", LAGOS_SKYLINE_PHOTO],
+    ["Day 2", "Live music, Freedom Park", "₦5,000", FREEDOM_PARK_PHOTO],
   ];
   return (
     <div>
@@ -170,8 +170,8 @@ export function AiExplainer({ step }: { step: number }) {
           </div>
         )}
         <ul className="xp-days">
-          {days.map(([d, t, p], i) => (
-            <li key={t} className={cx("xp-rise", step >= i + 3 && "is-on")}><small>{d}</small><b>{t}</b><span>{p}</span></li>
+          {days.map(([d, t, p, img], i) => (
+            <li key={t} className={cx("xp-rise", step >= i + 3 && "is-on")}><img src={img} alt="" loading="lazy" /><small>{d}</small><b>{t}</b><span>{p}</span></li>
           ))}
         </ul>
         <div className={cx("xp-total xp-pop", step >= 6 && "is-on")}><span>Each person</span><b>₦45,000</b></div>
@@ -191,7 +191,7 @@ export function PayExplainer({ step }: { step: number }) {
   return (
     <div>
       <Phone label="Ada pays in full, Bola pays monthly, Chidi's place is held: ₦120,000 of ₦270,000 in">
-        <div className="xp-pay-head"><b>Tarkwa weekend</b><span>3 people · ₦90,000 each</span></div>
+        <div className="xp-photo-head"><img src={LAGOS_BEACH_PHOTO} alt="" loading="lazy" /><span><b>Beach weekend</b>3 people · ₦90,000 each</span></div>
         <ul className="xp-pay">
           {rows.map((r) => (
             <li key={r.n}>
@@ -212,21 +212,25 @@ export function PayExplainer({ step }: { step: number }) {
 // ── 5. Build your own day out ─────────────────────────────────────────────
 export function BuildExplainer({ step }: { step: number }) {
   const spots = [
-    { name: "Freedom Park", cost: 2000, x: 60, y: 70 },
-    { name: "Nike Art Gallery", cost: 0, x: 160, y: 110 },
-    { name: "Tarkwa Bay boat", cost: 6000, x: 100, y: 175 },
+    { name: "Freedom Park", cost: 2000, img: FREEDOM_PARK_PHOTO },
+    { name: "Nike Art Gallery", cost: 0, img: NIKE_GALLERY_PHOTO },
+    { name: "Balogun Market, with a guide", cost: 5000, img: BALOGUN_PHOTO },
   ];
   const picked = spots.filter((_, i) => step >= i + 1);
   const total = picked.reduce((a, s) => a + s.cost, 0);
   return (
     <div>
-      <Phone dark label="Tap Freedom Park, Nike Art Gallery and the Tarkwa Bay boat on the map; the day costs ₦8,000 each">
-        <MiniMap />
-        {spots.map((s, i) => (
-          <span key={s.name} className={cx("xp-spot", step >= i + 1 && "is-on")} style={{ left: s.x, top: s.y }}>
-            <b>{step >= i + 1 ? <Check className="w-4 h-4" strokeWidth={3} /> : <Plus className="w-4 h-4" strokeWidth={3} />}</b><small>{s.name}</small>
-          </span>
-        ))}
+      <Phone label="Tap Freedom Park, Nike Art Gallery and Balogun Market to add them to your day; it costs ₦7,000 each">
+        <div className="xp-ai-head"><b>Your day in Lagos</b><span>Tap a place to add it</span></div>
+        <div className="xp-places">
+          {spots.map((s, i) => (
+            <span key={s.name} className={cx("xp-place", step >= i + 1 && "is-on")}>
+              <img src={s.img} alt="" loading="lazy" />
+              <b>{step >= i + 1 ? <Check className="w-4 h-4" strokeWidth={3} /> : <Plus className="w-4 h-4" strokeWidth={3} />}</b>
+              <small>{s.name}</small>
+            </span>
+          ))}
+        </div>
         <div className="xp-tray">
           <ul>{picked.map((s) => <li key={s.name} className="xp-rise is-on"><span>{s.name}</span><span>{s.cost ? `₦${s.cost.toLocaleString("en-NG")}` : "Free"}</span></li>)}</ul>
           <div className="xp-tray-foot"><span>Day 1 · each</span><b>₦{total.toLocaleString("en-NG")}</b></div>
@@ -323,7 +327,7 @@ export const WALKTHROUGHS: Record<string, Walkthrough> = {
   build: {
     Demo: BuildExplainer, times: [1700, 1400, 1400, 1800, 2000],
     steps: [
-      { at: 0, text: "Open the map and look around: parks, galleries, beaches, food." },
+      { at: 0, text: "Look through places around Lagos: parks, galleries, markets, beaches." },
       { at: 1, text: "Tap a place to add it to your day. Tap again to take it off." },
       { at: 3, text: "The total updates as you go, so you see what the day costs each person." },
       { at: 4, text: "Share the day with the squad, and everyone can see the plan and the price." },

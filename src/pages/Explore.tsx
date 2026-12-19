@@ -942,10 +942,18 @@ export function BuildYourOwn({
 
   // Venues already in the plan, by library id (stop ids start with the venue id).
   const addedIds = new Set(days.flatMap(d => (stops[d] ?? []).map(s => s.id.replace(/-\d+$/, ""))));
+  // The places list does the work; the map is there for anyone who wants it.
+  const [showMap, setShowMap] = useState(false);
 
   return (
     <>
     {withMap && (
+      <button type="button" onClick={() => setShowMap((v) => !v)} aria-expanded={showMap}
+        className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3.5 py-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
+        <MapPin className="w-4 h-4" /> {showMap ? "Hide the map" : "Show places on the map"}
+      </button>
+    )}
+    {withMap && showMap && (
       <Suspense fallback={<div className="h-[56vh] min-h-[360px] md:h-[480px] rounded-2xl bg-ink mb-6" />}>
         <BuildMap city={city} venues={venues} days={dayCount} addedIds={addedIds} onAdd={(d, v) => addStop(d, v)} />
       </Suspense>
@@ -1436,14 +1444,16 @@ export default function Explore() {
   // "ours" = trips Karije picked and runs. "nightlife"/"events" = curated
   // after-dark content for the city. "own" = build your own day out.
   // Pre-selected via ?tab= (or ?category=nightlife, which has its own tab).
-  // Explore opens on the map; ?view=list, a trip category or Build your own open the list.
+  // Explore opens on the list; ?view=map opens the map.
   const fromLink = (params: URLSearchParams) => {
     const cat = params.get("category");
     const t = params.get("tab");
     const tab: ExploreTab =
       t === "nightlife" || t === "events" || t === "own" || t === "plans" || t === "people" ? t : cat === "nightlife" ? "nightlife" : "ours";
     const vibe = cat !== "nightlife" && TRIP_CATEGORIES.some(c => c.value === cat) ? cat! : "all";
-    const view: "map" | "list" = params.get("view") === "list" || vibe !== "all" || tab === "own" ? "list" : "map";
+    // The service comes first: Explore opens on the list of trips and places.
+    // The map is an extra, opened with ?view=map (or Karije Connect's ?map=connect).
+    const view: "map" | "list" = tab !== "own" && (params.get("view") === "map" || params.get("map") === "connect") ? "map" : "list";
     return { tab, vibe, view };
   };
   const [vibe, setVibe] = useState(() => fromLink(searchParams).vibe);
@@ -1785,8 +1795,8 @@ export default function Explore() {
               ))}
               {tab !== "own" && (
                 <button type="button" onClick={() => { setLayer(tabToLayer(tab)); setView("map"); }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-signal text-ink px-4 py-2 text-[15px] font-semibold">
-                  <MapPin className="w-4 h-4" /> See on the map
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3.5 py-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground" aria-label="See these on the map">
+                  <MapPin className="w-4 h-4" /> Map
                 </button>
               )}
             </div>

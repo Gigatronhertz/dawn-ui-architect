@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Nav } from "@/components/Nav";
 import { Avatar } from "@/components/city/bits";
@@ -8,15 +8,26 @@ import { useReveal } from "@/lib/reveal";
 import { api } from "@/lib/api";
 import { art, community, pic, when, type FeedItem, type Plan, type WallStatus } from "@/lib/community";
 import type { Experience, EventItem } from "@/lib/experienceTypes";
-import { CARNIVAL_PHOTO, BADAGRY_CLIP, BADAGRY_POSTER, LAGOS_SKYLINE_PHOTO, PHOTO_CREDITS } from "@/lib/photos";
+import {
+  BADAGRY_CLIP, BADAGRY_POSTER, BALOGUN_PHOTO, CARNIVAL_PHOTO, FREEDOM_PARK_PHOTO, HERO_PHOTO, LAGOS_BEACH_PHOTO,
+  LAGOS_BRIDGE_PHOTO, LAGOS_SKYLINE_PHOTO, NIKE_GALLERY_PHOTO, OBUDU_PHOTO,
+} from "@/lib/photos";
 
 /**
- * The homepage, made like the apps people already live in: a bright first
- * screen with the live map of Lagos on a phone and the faces of who's free
- * right now, then each feature acted out in a short loop, trips as reels and
- * open plans as posts.
+ * The homepage, led by pictures and by the service: build your own trip,
+ * explore Lagos, join a trip we run. The map is one small extra, not the
+ * first screen. Each "how it works" loop is acted out on a phone with real
+ * photos of the places in it; trips are reels; Connect has one section.
  */
-const HomeStage = lazy(() => import("@/components/home/HomeStage"));
+
+/** Places to put in a day out, with honest photos of each. */
+const PLACES = [
+  { name: "Freedom Park", note: "Live music and food on weekends", img: FREEDOM_PARK_PHOTO, alt: "Palm trees in Freedom Park, Lagos Island" },
+  { name: "Nike Art Gallery", note: "Four floors of Nigerian art, free to visit", img: NIKE_GALLERY_PHOTO, alt: "A metal horse sculpture at Nike Art Gallery, Lekki" },
+  { name: "Balogun Market", note: "Fabric, shoes and everything else", img: BALOGUN_PHOTO, alt: "Stalls and shoppers at Balogun Market, Lagos Island" },
+  { name: "Elegushi Beach", note: "Cabanas, music and the Atlantic", img: LAGOS_BEACH_PHOTO, alt: "Elegushi Beach, Lagos, at sunset" },
+  { name: "Third Mainland Bridge", note: "The city across the lagoon", img: LAGOS_BRIDGE_PHOTO, alt: "Third Mainland Bridge over the Lagos lagoon" },
+];
 
 const CITY = "Lagos";
 const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
@@ -45,8 +56,8 @@ const FEATURES: { id: string; title: string; text: string; cta: string; to: stri
     text: "One sentence in, a whole trip out, with real places and real prices." },
   { id: "pay", title: "Everyone pays their own share", cta: "How paying works", to: "/pricing",
     text: "Nobody fronts the money for the group. Each person pays for their own place, in full or monthly." },
-  { id: "build", title: "Build your own day out", cta: "Build on the map", to: "/start/explore?tab=own",
-    text: "Pick the places yourself on the map and see the cost per person add up." },
+  { id: "build", title: "Build your own day out", cta: "Build your day", to: "/start/explore?tab=own",
+    text: "Pick the places yourself and see what the day costs each person." },
 ];
 
 export default function Index() {
@@ -69,27 +80,52 @@ export default function Index() {
     <main className="home bg-background text-foreground">
       <Nav />
 
-      {/* First screen: bright, the live city on a phone, and the faces of who's free */}
-      <section className="hx" aria-labelledby="h-top">
-        <div className="hx-text">
-          <h1 id="h-top" className="home-h1 home-load">Where we dey go?</h1>
-          <p className="home-lead home-load">Group trips from Lagos where everyone pays their own share, in full or monthly. Pick one of our trips, plan your own with AI, or build a day out on the map.</p>
-          <div className="flex flex-wrap items-center gap-3 mt-8 home-load">
-            <Link to="/start/explore" className="home-btn is-ink">See the trips</Link>
-            <Link to="/start" className="home-btn is-light">Plan a trip with AI</Link>
+      {/* First screen: a Lagos photograph, what Karije does, and two ways in */}
+      <section className="ih" aria-labelledby="h-top">
+        <img src={LAGOS_BEACH_PHOTO} alt="Elegushi Beach, Lagos, at sunset" className="ih-bg" fetchPriority="high" />
+        <div className="ih-in">
+          <div className="ih-text">
+            <h1 id="h-top" className="home-h1 home-load">Where we dey go?</h1>
+            <p className="home-lead home-load">Build your own trip or join one of ours, from a day out in Lagos to a weekend in Obudu. Everyone pays their own share, in full or monthly.</p>
+            <div className="flex flex-wrap items-center gap-3 mt-8 home-load">
+              <Link to="/start" className="home-btn">Build your trip</Link>
+              <Link to="/start/explore" className="home-btn is-light">Explore Lagos</Link>
+            </div>
           </div>
+          <ul className="ih-cards" aria-label="Places people go">
+            <li className="home-load"><img src={FREEDOM_PARK_PHOTO} alt="" /><span><b>Freedom Park</b>Live music on weekends</span></li>
+            <li className="home-load"><img src={NIKE_GALLERY_PHOTO} alt="" /><span><b>Nike Art Gallery</b>Free to visit</span></li>
+            <li className="home-load"><img src={OBUDU_PHOTO} alt="" /><span><b>Obudu Mountains</b>A weekend away</span></li>
+          </ul>
         </div>
-        <div className="hx-phone kj-dark" data-ui aria-label="The live map of Lagos">
-          <div className="hx-screen">
-            <Suspense fallback={null}><HomeStage city={CITY} layer="all" label="Live in Lagos" /></Suspense>
-          </div>
+      </section>
+
+      {/* The service: three ways to go, each carried by its picture */}
+      <section className="home-wrap doors" aria-labelledby="h-ways">
+        <h2 data-rise id="h-ways" className="home-h2">Three ways to go</h2>
+        <div className="doors-grid">
+          <Link data-rise to="/start" className="door is-big">
+            <img src={HERO_PHOTO} alt="The view over Idanre Hills, Ondo" loading="lazy" />
+            <span className="door-text"><b>Build your own trip</b><span>Say where, how many and what each person can spend. Karije plans the days and the prices, Lagos or anywhere in Nigeria.</span><i>Build your trip</i></span>
+          </Link>
+          <Link data-rise to="/start/explore" className="door">
+            <img src={BALOGUN_PHOTO} alt="Balogun Market, Lagos Island" loading="lazy" />
+            <span className="door-text"><b>Explore Lagos</b><span>Beaches, galleries, markets and nights out, picked and priced.</span><i>Explore Lagos</i></span>
+          </Link>
+          <Link data-rise to="/start/explore?view=list&tab=ours" className="door">
+            <video ref={reel} src={BADAGRY_CLIP} poster={BADAGRY_POSTER} muted loop playsInline preload="none" aria-label="The First Storey Building in Badagry" />
+            <span className="door-text"><b>Join a trip we run</b><span>Badagry, Tarkwa Bay and more. Bring your squad.</span><i>See the trips</i></span>
+          </Link>
+          <Link data-rise to="/start/explore?view=map" className="door-map">
+            <span><b>Prefer a map?</b> See Lagos on the map</span><span aria-hidden="true">→</span>
+          </Link>
         </div>
       </section>
 
       {/* Each feature, acted out */}
       <section className="home-wrap hw" aria-labelledby="h-how">
         <h2 data-rise id="h-how" className="home-h2 hw-title">How Karije works</h2>
-        {FEATURES.filter((f) => f.id !== "plan" && f.id !== "free").map((f, i) => <WalkthroughRow key={f.id} id={f.id} title={f.title} text={f.text} cta={f.cta} to={f.to} flip={i % 2 === 1} />)}
+        {FEATURES.filter((f) => f.id === "ai" || f.id === "pay" || f.id === "build").map((f, i) => <WalkthroughRow key={f.id} id={f.id} title={f.title} text={f.text} cta={f.cta} to={f.to} flip={i % 2 === 1} />)}
       </section>
 
       {/* Trips, as reels */}
@@ -100,10 +136,6 @@ export default function Index() {
           <p data-rise className="home-p !text-white/85">Picked, priced and run by Karije. Bring your squad; each person pays for their own place.</p>
         </div>
         <div className="home-wrap"><div className="hr-rail" aria-label="Trips">
-          <figure className="hr-tile">
-            <video ref={reel} src={BADAGRY_CLIP} poster={BADAGRY_POSTER} muted loop playsInline preload="none" aria-label="The First Storey Building in Badagry" />
-            <figcaption className="hr-cap"><b>Badagry</b><span>An hour from the city, a day out</span></figcaption>
-          </figure>
           {trips.slice(0, 10).map((t) => (
             <Link key={t.id} to={`/start/explore?view=list&trip=${encodeURIComponent(t.id)}`} className="hr-tile">
               <span className="hr-fallback" aria-hidden="true">{t.name[0]}</span>
@@ -112,6 +144,24 @@ export default function Index() {
             </Link>
           ))}
         </div></div>
+      </section>
+
+      {/* Places to put in a day */}
+      <section className="home-wrap pl" aria-labelledby="h-places">
+        <div className="pl-head">
+          <h2 data-rise id="h-places" className="home-h2">Put these in your day</h2>
+          <Link data-rise to="/start/explore?tab=own" className="home-link">Build a day out</Link>
+        </div>
+        <ul className="pl-row">
+          {PLACES.map((pl) => (
+            <li key={pl.name} data-rise>
+              <Link to="/start/explore?tab=own" className="pl-card">
+                <img src={pl.img} alt={pl.alt} loading="lazy" />
+                <span><b>{pl.name}</b>{pl.note}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* Karije Connect: the people side, mentioned once */}
@@ -161,6 +211,7 @@ export default function Index() {
             {events.slice(0, 4).map((e) => (
               <li key={e.id}>
                 <Link to={`/events/${e.id}`} className="home-event">
+                  {art(e.imageId, 240, 240) ? <img src={art(e.imageId, 240, 240)!} alt="" loading="lazy" className="home-event-pic" onError={(ev) => { ev.currentTarget.style.visibility = "hidden"; }} /> : null}
                   <span className="home-event-date">{day(e.eventDate)}</span>
                   <span className="min-w-0"><span className="home-menu-name">{e.name}</span><span className="home-menu-note">{e.location}</span></span>
                   <span className="home-link">Make a plan</span>
@@ -179,11 +230,11 @@ export default function Index() {
           <p data-rise className="home-field-who">Join trips, post plans, chat and pay your share. Planning with AI is free for your first trip, then ₦500 for three.</p>
           <p data-rise className="home-field-price">Free</p>
           <p data-rise className="home-field-per">to join, plan and pay your share</p>
-          <Link data-rise to="/start/explore" className="home-btn">Open the map</Link>
+          <Link data-rise to="/start" className="home-btn">Build your trip</Link>
         </div>
         <div className="home-field home-field-pro kj-dark">
           <h3 data-rise className="home-field-name">For agencies</h3>
-          <p data-rise className="home-field-who">Your trips on the Lagos map, monthly payment plans for travellers, reminders and bookkeeping. We pay you after each trip.</p>
+          <p data-rise className="home-field-who">Your trips on Karije, monthly payment plans for travellers, reminders and bookkeeping. We pay you after each trip.</p>
           <p data-rise className="home-field-price">₦10,000</p>
           <p data-rise className="home-field-per">a month, cancel any time</p>
           <Link data-rise to="/pro" className="home-btn">See Karije Pro</Link>

@@ -96,7 +96,7 @@ export default function MyPlans() {
           <div className="text-center py-10 space-y-3">
             <p className="font-display text-2xl">Nothing coming up yet</p>
             <p className="text-sm text-muted-foreground">Join a plan, book a trip or post your own, and it shows up here.</p>
-            <Link to="/start/explore" className="kj-post-btn">Open the map</Link>
+            <Link to="/start/explore" className="kj-post-btn">Explore Lagos</Link>
           </div>
         ))}
 

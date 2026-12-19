@@ -12,6 +12,10 @@ export const LAGOS_BEACH_PHOTO   = "/images/lagos-elegushi-beach.jpg";
 export const LAGOS_SKYLINE_PHOTO = "/images/lagos-skyline-marina.jpg";
 export const BADAGRY_CLIP        = "/video/badagry-first-storey.webm";
 export const BADAGRY_POSTER      = "/images/badagry-first-storey-poster.jpg";
+export const FREEDOM_PARK_PHOTO  = "/images/lagos-freedom-park-garden.jpg";
+export const FREEDOM_PARK_SIGN   = "/images/lagos-freedom-park.jpg";
+export const NIKE_GALLERY_PHOTO  = "/images/lagos-nike-art-gallery.jpg";
+export const BALOGUN_PHOTO       = "/images/lagos-balogun-market.jpg";
 
 export const PHOTO_CREDITS: { title: string; artist: string; license: string; page: string }[] = [
   { title: "Idanre Hills, Ondo", artist: "Ayobami Macaulay", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Idanre_Hills_Great_Vista.jpg" },
@@ -21,4 +25,8 @@ export const PHOTO_CREDITS: { title: string; artist: string; license: string; pa
   { title: "Elegushi Beach, Lagos", artist: "S.aderogba", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=82743469" },
   { title: "Lagos skyline with marina", artist: "kopee15", license: "CC BY-SA 2.5", page: "https://commons.wikimedia.org/w/index.php?curid=144655462" },
   { title: "First Storey Building, Badagry (video)", artist: "Tolulope Sanusi", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:First_Storey_Building_Badagry_Hyperlapse.webm" },
+  { title: "Freedom Park sign, Lagos", artist: "Solasly", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=79641841" },
+  { title: "Nike Art Gallery, Lekki", artist: "FrankvEck", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=198182795" },
+  { title: "Balogun Market, Lagos Island", artist: "Yellowcrunchy", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=63542538" },
+  { title: "Freedom Park, Lagos", artist: "Folu Oyefeso", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=93818835" },
 ];
