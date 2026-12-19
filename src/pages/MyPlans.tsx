@@ -92,6 +92,11 @@ export default function MyPlans() {
       </div>
 
       <div id="trips" className="mx-auto max-w-5xl px-6 pt-6 md:pt-8 pb-32 space-y-6 scroll-mt-20">
+        <nav aria-label="Your things" className="flex flex-wrap gap-2">
+          <Link to="/wallet" className="kj-chip">Bookings and papers</Link>
+          <Link to="/flights" className="kj-chip">Flights</Link>
+          <Link to="/connect" className="kj-chip">Chats</Link>
+        </nav>
         {tab === "coming" && (trips.length + cityPlans.length > 0 ? <JoinedTrips trips={trips} plans={cityPlans} /> : !fetching && (
           <div className="text-center py-10 space-y-3">
             <p className="font-display text-2xl">Nothing coming up yet</p>
@@ -344,6 +349,11 @@ function TripPlace({ t }: { t: MyTrip }) {
       <Link to={`/plan/${t.tripId}`} className={owes ? "kj-btn rounded-full text-xs px-4 py-2 self-start" : "text-sm font-semibold underline underline-offset-4 self-start"}>
         {owes ? (t.status === "reserved" ? "Pay to confirm your place →" : "Pay the next part →") : t.status === "released" ? "Join again →" : "View trip →"}
       </Link>
+      {t.status !== "released" && (
+        <Link to={`/city/rooms/${encodeURIComponent(`trip:${t.tripId}`)}`} className="text-sm font-semibold inline-flex items-center gap-1.5 self-start">
+          <MessageCircle className="w-4 h-4" /> Group chat
+        </Link>
+      )}
     </li>
   );
 }

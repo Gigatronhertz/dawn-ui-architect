@@ -10,3 +10,8 @@ import "@fontsource/nunito/800.css";
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+// Offline: keep the app on the phone so a trip still opens with no signal.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("/offline-sw.js").catch(() => {}); });
+}

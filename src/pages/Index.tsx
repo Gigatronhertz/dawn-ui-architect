@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Nav } from "@/components/Nav";
-import { Avatar } from "@/components/city/bits";
 import { WalkthroughRow } from "@/components/home/Explainers";
 import { SiteFooter } from "@/components/home/SiteFooter";
 import { useReveal } from "@/lib/reveal";
 import { api } from "@/lib/api";
-import { art, community, pic, when, type FeedItem, type Plan, type WallStatus } from "@/lib/community";
+import { art } from "@/lib/community";
 import type { Experience, EventItem } from "@/lib/experienceTypes";
 import {
-  BADAGRY_CLIP, BADAGRY_POSTER, BALOGUN_PHOTO, CARNIVAL_PHOTO, FREEDOM_PARK_PHOTO, HERO_PHOTO, LAGOS_BEACH_PHOTO,
+  BADAGRY_CLIP, BADAGRY_POSTER, BALOGUN_PHOTO, CARNIVAL_PHOTO, FREEDOM_PARK_PHOTO, FREEDOM_PARK_SIGN, HERO_PHOTO, LAGOS_BEACH_PHOTO,
   LAGOS_BRIDGE_PHOTO, LAGOS_SKYLINE_PHOTO, NIKE_GALLERY_PHOTO, OBUDU_PHOTO,
 } from "@/lib/photos";
 
@@ -62,17 +61,13 @@ const FEATURES: { id: string; title: string; text: string; cta: string; to: stri
 
 export default function Index() {
   const [trips, setTrips] = useState<Experience[]>([]);
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [free, setFree] = useState<WallStatus[]>([]);
   const [events, setEvents] = useState<EventItem[]>([]);
   const reel = useInViewPlay();
-  useReveal([trips.length, plans.length, events.length]);
+  useReveal([trips.length, events.length]);
 
   useEffect(() => {
     document.title = "Karije · Group trips and plans in Lagos";
     api.getListings(CITY).then((d) => setTrips((d.experiences ?? []).filter((e) => !e.state || e.state === CITY))).catch(() => {});
-    community.feed(CITY).then((r) => setPlans(r.items.filter((i): i is FeedItem & Plan => i.kind === "plan"))).catch(() => {});
-    community.wall(CITY).then((r) => setFree(r.statuses)).catch(() => {});
     api.getEvents(CITY).then((r) => setEvents(r.events ?? [])).catch(() => {});
   }, []);
 
@@ -164,44 +159,20 @@ export default function Index() {
         </ul>
       </section>
 
-      {/* Karije Connect: the people side, mentioned once */}
-      <section className="home-wrap hp" aria-labelledby="h-connect">
-        <div className="hp-head">
-          <div>
-            <h2 data-rise id="h-connect" className="home-h2">Karije Connect</h2>
-            <p data-rise className="home-p">Early access in Lagos. Everyone on a trip you book is in its group chat, and you can tag along on open plans or see who's free tonight.</p>
-          </div>
-          <Link data-rise to="/connect" className="home-btn">Open Karije Connect</Link>
+      {/* Planning together: what the group gets once a trip has people on it */}
+      <section className="home-wrap tg" aria-labelledby="h-together">
+        <div className="tg-text">
+          <h2 data-rise id="h-together" className="home-h2">Plan it together</h2>
+          <p data-rise className="home-p">Everyone who joins your trip gets its group chat. The rest you decide together, on the trip's own page.</p>
+          <dl data-rise className="tg-list">
+            <div><dt>Vote on it</dt><dd>Dates, places, hotels, what to do. Close the poll and the date is set.</dd></div>
+            <div><dt>Split what you spend</dt><dd>Fuel, suya, tickets on the day. Karije keeps the count and says who pays whom.</dd></div>
+            <div><dt>Edit the plan together</dt><dd>Let friends change it, or keep them view-only. Everyone sees the latest.</dd></div>
+            <div><dt>Bookings in one place</dt><dd>Tickets, stays and your visa on your phone, even with no signal.</dd></div>
+          </dl>
+          <Link data-rise to="/start" className="home-btn">Start a trip</Link>
         </div>
-        {free.length > 0 && (
-          <Link data-rise to="/connect?tab=free" className="hx-free hc-free" aria-label={`${free.length} free in Lagos right now`}>
-            <span className="hx-faces">
-              {free.slice(0, 5).map((s) => <span key={s.person.id} className="hx-face"><Avatar person={s.person} size={44} /></span>)}
-            </span>
-            <span><strong>{free.length} free</strong> in Lagos right now</span>
-          </Link>
-        )}
-        {FEATURES.filter((f) => f.id === "plan").map((f) => <WalkthroughRow key={f.id} id={f.id} title={f.title} text={f.text} cta={f.cta} to={f.to} flip={false} />)}
-        {plans.length === 0 ? (
-          <p data-rise className="home-p">No open plans this minute. Post the first one: it takes thirty seconds.</p>
-        ) : (
-          <ul className="hp-grid">
-            {plans.slice(0, 3).map((p) => (
-              <li key={p.id} data-rise>
-                <Link to={`/city/plans/${p.id}`} className="hp-post" data-ui>
-                  <span className="hp-post-head"><Avatar person={p.host} size={32} ring /><span><b>{p.host.name.split(" ")[0]}</b> is hosting</span></span>
-                  {p.image ? <img src={pic(p.image)!} alt="" loading="lazy" className="hp-post-pic" />
-                    : <span className="hp-post-pic hp-post-type">{p.title}</span>}
-                  <span className="hp-post-body">
-                    {p.image && <b>{p.title}</b>}
-                    <span>{when(p.startsAt)}{p.area ? ` · ${p.area}` : ""}</span>
-                    <span className="hp-post-act">{p.spotsLeft > 0 ? `${p.spotsLeft} spot${p.spotsLeft === 1 ? "" : "s"} left · Ask to join` : "Full"}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        <img data-rise src={FREEDOM_PARK_SIGN} alt="The entrance sign at Freedom Park, Lagos Island" loading="lazy" className="tg-pic" />
       </section>
 
       {events.length > 0 && (

@@ -32,7 +32,7 @@ function headers(tripId?: string, json = true): Record<string, string> {
 
 async function call<T>(method: string, path: string, body?: unknown, tripId?: string): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, { method, headers: headers(tripId), body: body === undefined ? undefined : JSON.stringify(body) });
-  let data: any = null; try { data = await res.json(); } catch { /* empty */ }
+  let data: { error?: string; code?: string } | null = null; try { data = await res.json(); } catch { /* empty */ }
   if (!res.ok) throw new TogetherError(data?.error || "Something went wrong. Try again.", res.status, data?.code, data);
   return data as T;
 }
@@ -99,7 +99,7 @@ export const wallet = {
   parse: (text: string) => call<{ draft: WalletDraft }>("POST", "/api/wallet/parse", { text }),
   upload: async (id: string, file: File) => {
     const res = await fetch(`${API_URL}/api/wallet/${id}/file`, { method: "POST", headers: { ...headers(undefined, false), "Content-Type": file.type }, body: file });
-    if (!res.ok) { let d: any = null; try { d = await res.json(); } catch { /* */ } throw new TogetherError(d?.error || "Upload failed.", res.status); }
+    if (!res.ok) { let d: { error?: string } | null = null; try { d = await res.json(); } catch { /* */ } throw new TogetherError(d?.error || "Upload failed.", res.status); }
   },
   /** A private file can't be a plain link (it needs the sign-in header), so fetch it and open the blob. */
   open: async (id: string) => {

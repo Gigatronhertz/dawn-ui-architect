@@ -17,6 +17,7 @@ const BuildMap = lazy(() => import("@/components/city/BuildMap").then((m) => ({ 
 const ExploreMapView = lazy(() => import("@/components/city/ExploreMapView"));
 const mapLoading = <div className="kj-dark fixed inset-0 md:top-[70px] bg-ink grid place-items-center"><div className="w-8 h-8 rounded-full border-2 border-signal border-t-transparent animate-spin" /></div>;
 import { useAuth } from "@/contexts/AuthContext";
+import BookNow from "@/components/trip/BookNow";
 import { tripImageUrl } from "@/lib/tripImage";
 import { toVenue, VENUE_VIBES, VIBE_EMOJI, type VenueItem } from "@/lib/attractions";
 import type { NightlifeVenue, EventItem } from "@/lib/experienceTypes";
@@ -2167,6 +2168,9 @@ export default function Explore() {
                 >
                   Share with squad →
                 </button>
+
+                {/* No squad to wait on: book it now and get a confirmation code */}
+                {selected && <BookNow experienceId={selected.id} />}
 
                 {/* Save it for later — needs an account, since it persists */}
                 {savedId ? (

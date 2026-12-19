@@ -26,6 +26,11 @@ import EventPage from "./pages/EventPage.tsx";
 import Privacy from "./pages/Privacy.tsx";
 import Terms from "./pages/Terms.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import Wallet from "./pages/Wallet.tsx";
+import Flights from "./pages/Flights.tsx";
+import BookingStatus from "./pages/BookingStatus.tsx";
+import Marketplace from "./pages/Marketplace.tsx";
+import ProFlyer from "./pages/ProFlyer.tsx";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 
 // The city pages carry the 3D map library, so they load on demand.
@@ -70,6 +75,11 @@ const App = () => (
             <Route path="/pro/dashboard" element={<ProDashboard />} />
             <Route path="/pro/trips/new" element={<ProTripBuilder />} />
             <Route path="/pro/trips/:tripId" element={<ProTripDetail />} />
+            <Route path="/pro/trips/:tripId/flyer" element={<ProFlyer />} />
+            <Route path="/wallet" element={<Wallet />} />
+            <Route path="/flights" element={<Flights />} />
+            <Route path="/bookings/:reference" element={<BookingStatus />} />
+            <Route path="/trips/organisers" element={<Marketplace />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/events/:eventId" element={<EventPage />} />
             {/* Karije Connect: chats, open plans and who's free. Old links still land. */}

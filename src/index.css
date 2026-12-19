@@ -889,3 +889,14 @@
 .home-event:has(.home-event-pic) > :not(.home-event-pic) { grid-column: 2; justify-self: start; }
 .home-event:has(.home-event-pic) .home-event-date { padding: 4px 10px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .door img, .door video, .pl-card img { transition: none; } }
+
+/* Homepage: Plan it together (the group side, inside each trip) */
+.tg { display: grid; gap: 28px; align-items: center; padding-block: 72px; }
+.tg-list { display: grid; gap: 18px; margin: 24px 0 28px; }
+.tg-list dt { font: 500 20px/1.2 'Fredoka', 'Nunito', system-ui, sans-serif; }
+.tg-list dd { margin-top: 4px; font-size: 16px; line-height: 1.5; max-width: 34rem; }
+.tg-pic { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 22px; }
+@media (min-width: 1024px) {
+  .tg { grid-template-columns: minmax(0, 1fr) 440px; gap: 64px; padding-block: 120px; }
+  .tg-list { grid-template-columns: 1fr 1fr; column-gap: 32px; row-gap: 24px; }
+}

@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, imageUrl, session, type AgencySquadMember, type AgencyTripDetail } from "@/lib/api";
 import ProShell from "@/components/ProShell";
+import ProTripTools from "@/components/trip/ProTripTools";
 import { Premium } from "@/lib/premium";
 
 /**
@@ -763,6 +764,8 @@ export default function ProTripDetail() {
           Reminders go out by email. WhatsApp check-ins switch on automatically once
           the WhatsApp provider is configured — no change needed here.
         </p>
+
+        <ProTripTools tripId={trip.id} />
     </ProShell>
   );
 }

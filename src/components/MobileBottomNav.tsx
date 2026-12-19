@@ -52,7 +52,7 @@ export const MobileBottomNav = () => {
           const active = isActive(pathname, to);
           if (primary) {
             return (
-              <button key={to} type="button" onClick={() => setPlusOpen(true)} aria-label="New: plan a trip, post a plan or set your status" className="flex flex-col items-center justify-center py-1">
+              <button key={to} type="button" onClick={() => setPlusOpen(true)} aria-label="New: plan a trip or build a day out" className="flex flex-col items-center justify-center py-1">
                 <span className="w-14 h-14 -mt-1 rounded-full bg-signal text-ink grid place-items-center active:scale-95 transition-transform">
                   <Icon className="w-6 h-6" strokeWidth={2.5} />
                 </span>

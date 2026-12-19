@@ -649,7 +649,12 @@ function parseConfirmation(text) {
   const t = String(text || '').slice(0, 20000);
   const lower = t.toLowerCase();
   const provider = PROVIDERS.find((p) => lower.includes(p.toLowerCase())) || null;
-  const ref = t.match(/(?:confirmation|booking|reservation|reference|ref\.?|pnr|record locator|ticket)\s*(?:number|code|no\.?|id|#)?\s*[:#-]?\s*([A-Z0-9][A-Z0-9-]{4,19})\b/i);
+  // The code after a label like "Booking reference:". A real code has a digit
+  // in it; that skips the label's own words ("Booking reference").
+  let ref = null;
+  for (const m of t.matchAll(/(?:confirmation|booking|reservation|reference|ref\.?|pnr|record locator|ticket)(?:\s+(?:number|code|no\.?|id|reference|#))*\s*[:#-]?\s*([A-Z0-9][A-Z0-9-]{4,19})\b/gi)) {
+    if (/\d/.test(m[1])) { ref = m; break; }
+  }
   const dates = [];
   for (const m of t.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) dates.push(`${m[1]}-${m[2]}-${m[3]}`);
   for (const m of t.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(\d{4})\b/gi)) {
@@ -659,8 +664,9 @@ function parseConfirmation(text) {
     dates.push(`${m[3]}-${String(MONTHS.indexOf(m[1].toLowerCase()) + 1).padStart(2, '0')}-${m[2].padStart(2, '0')}`);
   }
   const valid = [...new Set(dates.filter(isDate))].sort();
+  const AIRLINES = PROVIDERS.slice(0, PROVIDERS.indexOf('Booking.com'));
   let kind = 'booking';
-  if (/\b(flight|boarding|pnr|airline|departure terminal|e-?ticket)\b/i.test(t)) kind = 'flight';
+  if (/\b(flight|boarding|pnr|airline|departure terminal|e-?ticket)\b/i.test(t) || AIRLINES.includes(provider)) kind = 'flight';
   else if (/\b(check-?in|check-?out|hotel|nights?|room|apartment|stay)\b/i.test(t)) kind = 'stay';
   else if (/\b(bus|coach|terminal|seat no)\b/i.test(t)) kind = 'bus';
   else if (/\b(visa)\b/i.test(t)) kind = 'visa';
@@ -746,9 +752,10 @@ router.post('/public/plan/:tripId/discount', limit({ name: 'discount', max: 20, 
   const d = await db.raw(
     `SELECT * FROM discount_codes WHERE agent_id = ? AND code = ? AND active = 1 AND (trip_id IS NULL OR trip_id = ?)`,
     [trip.agent_id, code, trip.id]);
-  if (!d || (d.expires_on && d.expires_on < todayLagos()) || (d.max_uses != null && Number(d.used) >= Number(d.max_uses))) {
+  if (!d || (d.expires_on && d.expires_on < todayLagos())) {
     return res.status(404).json({ error: "That code doesn't work on this trip." });
   }
+  if (d.max_uses != null && Number(d.used) >= Number(d.max_uses)) return res.status(409).json({ error: 'That code has been used up.' });
   const price = collection.perPersonPrice(trip);
   const off = Math.min(price - 100, d.percent_off != null ? Math.round(price * Number(d.percent_off) / 100) : Number(d.amount_off));
   if (!(off > 0)) return res.status(409).json({ error: "That code doesn't work on this trip." });

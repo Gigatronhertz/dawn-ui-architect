@@ -2028,7 +2028,7 @@ router.get('/listings', async (req, res) => {
     // show here; only 'suspended' doesn't.
     const agencyRows = await db.rawAll(
       `SELECT t.id, t.title, t.summary, t.destination, t.days, t.squad_size,
-              t.selected_date, t.plan, t.created_at, t.cover_image_id,
+              t.selected_date, t.plan, t.created_at, t.cover_image_id, t.agent_id,
               a.agency_name, a.color, a.logo_image_id
          FROM trips t
          JOIN agents a ON a.id = t.agent_id
@@ -2057,6 +2057,7 @@ router.get('/listings', async (req, res) => {
         imageId:     r.cover_image_id || null,
         colorFallback: r.color || '#0B0B0B',
         agency:      r.agency_name,
+        agentId:     r.agent_id,
         agencyLogo:  r.logo_image_id ? `/api/trip-image/${r.logo_image_id}` : null,
         href:        `/plan/${r.id}`,
       };

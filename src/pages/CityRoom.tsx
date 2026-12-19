@@ -122,7 +122,7 @@ export default function CityRoom() {
   return (
     <main className="kj-dark fixed inset-0 z-[55] bg-ink text-foreground flex flex-col">
       <header className="flex items-center gap-3 px-3 pt-[max(0.6rem,env(safe-area-inset-top))] pb-2.5">
-        <button type="button" onClick={() => navigate("/connect")} aria-label="Back" className="w-10 h-10 rounded-full grid place-items-center hover:bg-white/10"><ArrowLeft className="w-5 h-5" /></button>
+        <button type="button" onClick={() => navigate(id.startsWith("trip:") ? `/plan/${id.slice(5)}` : "/connect")} aria-label="Back" className="w-10 h-10 rounded-full grid place-items-center hover:bg-white/10"><ArrowLeft className="w-5 h-5" /></button>
         {room?.with ? (
           room.with.handle ? <Link to={`/u/${room.with.handle}`} aria-label={`${room.with.name}'s profile`}><Avatar person={room.with} size={42} /></Link> : <Avatar person={room.with} size={42} />
         ) : (

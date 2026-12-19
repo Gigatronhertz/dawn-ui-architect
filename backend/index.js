@@ -50,7 +50,7 @@ app.use((req, res, next) => {
   // entirely, which is exactly why this tested fine from the command line
   // while failing every time from an actual browser.
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Admin-Key');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Admin-Key,X-Owner-Key,X-Participant');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
 });

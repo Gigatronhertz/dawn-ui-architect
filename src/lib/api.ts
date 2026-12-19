@@ -537,6 +537,7 @@ export type AgencyListing = {
   days: number; groupMax: number | null; date: string | null;
   perPerson: number; imageId: string | null; colorFallback: string;
   agency: string; href: string;
+  agentId?: string;
   /** Relative image path, or null when the agency has not uploaded one. */
   agencyLogo: string | null;
 };
