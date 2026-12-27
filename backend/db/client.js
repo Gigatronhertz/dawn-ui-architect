@@ -792,6 +792,23 @@ const MIGRATIONS = [
     quote_note  TEXT,
     created_at  INTEGER NOT NULL DEFAULT (unixepoch())
   )`,
+  // Organiser public profiles: a public slug, a short bio, an Instagram
+  // handle, and a gallery of photos from trips they've run.
+  `ALTER TABLE agents ADD COLUMN handle    TEXT`,
+  `ALTER TABLE agents ADD COLUMN bio       TEXT`,
+  `ALTER TABLE agents ADD COLUMN instagram TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_agents_handle ON agents(handle)`,
+  `CREATE TABLE IF NOT EXISTS agent_gallery (
+    id         TEXT PRIMARY KEY,
+    agent_id   TEXT NOT NULL,
+    image_id   TEXT NOT NULL,
+    caption    TEXT,
+    trip_id    TEXT,
+    taken_on   TEXT,
+    position   INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_agent_gallery_agent ON agent_gallery(agent_id, position)`,
 ];
 
 const ready = (async () => {

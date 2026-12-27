@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { LayoutGrid, Compass, CheckCircle2, LayoutTemplate, Settings, Menu, LogOut, ArrowLeft, Wallet, X } from "lucide-react";
+import { LayoutGrid, Compass, CheckCircle2, LayoutTemplate, Settings, Menu, LogOut, ArrowLeft, Wallet, X, Images } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, imageUrl, session, type AgentProfile } from "@/lib/api";
 import { PREMIUM_LOCKED, PremiumTag } from "@/lib/premium";
@@ -26,8 +26,9 @@ export const IconCompleted = CheckCircle2;
 export const IconTemplates = LayoutTemplate;
 export const IconSettings = Settings;
 export const IconMoney = Wallet;
+export const IconProfile = Images;
 
-export type ProNav = "overview" | "trips" | "completed" | "money" | "templates" | "settings";
+export type ProNav = "overview" | "trips" | "completed" | "money" | "templates" | "profile" | "settings";
 
 /** The agent shape both /api/pro/me and /api/pro/dashboard return. */
 export type ProAgent = AgentProfile & {
@@ -41,6 +42,7 @@ const NAV: { id: ProNav; label: string; icon: ComponentType<{ className?: string
   { id: "completed", label: "Completed", icon: IconCompleted },
   { id: "money",     label: "Money",     icon: IconMoney     },
   { id: "templates", label: "Templates", icon: IconTemplates },
+  { id: "profile",   label: "Public page", icon: IconProfile },
   { id: "settings",  label: "Settings",  icon: IconSettings  },
 ];
 

@@ -1317,7 +1317,11 @@ export default function PlanView() {
                     <OrganiserMark agency={data.agency} />
                     <div className="leading-tight">
                       <div className="text-sm text-white/80">Organised by</div>
-                      <div className="font-bold text-white">{data.agency.name}</div>
+                      <div className="font-bold text-white">
+                        {data.agency.handle
+                          ? <Link to={`/o/${data.agency.handle}`} className="underline decoration-2 underline-offset-4 decoration-white/50 hover:decoration-white">{data.agency.name}</Link>
+                          : data.agency.name}
+                      </div>
                     </div>
                     {data.agency.waNumber && (
                       <a href={waLink(data.agency.waNumber)} target="_blank" rel="noreferrer"
