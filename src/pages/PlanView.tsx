@@ -91,6 +91,7 @@ function installmentQuote(opts: {
 /** A photo for trips that don't carry their own, matched to where they go. */
 function placePhoto(data: PublicPlanResponse): string {
   if (data.curated?.imageId) return tripImageUrl(data.curated.imageId, 1800, 1200);
+  if (data.coverUrl) return imageUrl(data.coverUrl) || HERO_PHOTO;
   const where = `${data.destination || ""} ${data.origin || ""}`.toLowerCase();
   if (/obudu/.test(where)) return OBUDU_PHOTO;
   if (/calabar|cross river/.test(where)) return CARNIVAL_PHOTO;
@@ -102,6 +103,7 @@ function placePhoto(data: PublicPlanResponse): string {
 /** The trip's name: a Karije trip's own, else where it goes and for how long. */
 function tripTitle(data: PublicPlanResponse): string {
   if (data.curated?.name) return data.curated.name;
+  if (data.title) return data.title;
   const dest = data.destination || data.origin;
   if (!dest) return "Group trip";
   if (data.days && data.days > 1) return `${data.days} days in ${dest}`;
@@ -1178,7 +1180,7 @@ export default function PlanView() {
   }, [tripId, reload]);
 
   useEffect(() => {
-    const name = data?.curated?.name || data?.destination;
+    const name = data?.curated?.name || data?.title || data?.destination;
     document.title = name ? `${name} Squad Trip · Karije` : "Squad Trip · Karije";
   }, [data]);
 

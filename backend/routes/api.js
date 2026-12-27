@@ -390,6 +390,9 @@ router.get('/public/plan/:tripId', async (req, res) => {
   return res.json({
     agency,
     tripId:           trip.id,
+    // An organiser's own name and cover photo for the trip, when they set them.
+    title:            trip.title || null,
+    coverUrl:         trip.cover_image_id ? `/api/trip-image/${trip.cover_image_id}` : null,
     origin:           trip.origin,
     destination:      trip.destination,
     days:             trip.days,
@@ -887,6 +890,7 @@ async function requireAgent(req, res, next) {
 function buildAgencyPlan(days, squad, pricePerPerson) {
   const planDays = (Array.isArray(days) ? days : []).map((d, i) => ({
     day: i + 1,
+    title: String(d.title || '').slice(0, 80) || `Day ${i + 1}`,
     activities: (Array.isArray(d.activities) ? d.activities : []).map(a => ({
       time:            String(a.time || '').slice(0, 10),
       title:           String(a.title || '').slice(0, 140),

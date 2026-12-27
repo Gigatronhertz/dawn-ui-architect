@@ -162,6 +162,9 @@ export type PublicPlanResponse = {
   /** The currency the squad plans in (Karije still charges naira), and the rates. */
   currency?: string;
   currencies?: { code: string; symbol: string; name: string; where: string; nairaPerUnit: number }[];
+  /** The organiser's own trip name and cover photo, when set. */
+  title?: string | null;
+  coverUrl?: string | null;
   /** Goes up each time someone saves an edit to the plan. */
   planVersion?: number;
   agentId?: string | null;
