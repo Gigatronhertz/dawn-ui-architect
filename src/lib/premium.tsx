@@ -2,7 +2,7 @@
  * Premium features — on.
  *
  * Paid features (AI drafting and suggestions, AI plan packs, pay-monthly
- * instalments, the bookkeeping/money tab, Pro subscription billing) are live.
+ * instalments, the bookkeeping/money tab) are live.
  * Setting VITE_PREMIUM_LOCKED=true dims them again, tagged "Premium"; the
  * backend has its own matching switch (PREMIUM_LOCKED) so a locked feature
  * can't be reached by calling the API directly.

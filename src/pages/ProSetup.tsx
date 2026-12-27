@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, imageUrl, type ProBilling } from "@/lib/api";
+import { api, imageUrl } from "@/lib/api";
 import { KarijeLogo } from "@/components/Nav";
-import { Premium, PREMIUM_LOCKED } from "@/lib/premium";
 import { BankAccountForm } from "@/components/BankAccountForm";
+import ProShell from "@/components/ProShell";
+import { Pill } from "@/components/pro/kit";
+import { feeSentence, fmtNGN, useFeePercent } from "@/lib/organiser";
 
 
 // ── Colour swatches ───────────────────────────────────────────────────────────
 const COLORS = [
-  { name: "Indigo",  value: "#6366f1" },
+  { name: "Ink",     value: "#161412" },
   { name: "Emerald", value: "#10b981" },
   { name: "Rose",    value: "#f43f5e" },
   { name: "Amber",   value: "#f59e0b" },
@@ -28,7 +30,7 @@ const ProSetup = () => {
     tagline: "",
     phone: "",
     waNumber: "",
-    color: "#6366f1",
+    color: "#161412",
   });
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = useState("");
@@ -40,6 +42,8 @@ const ProSetup = () => {
   // ── Verification (KYC) — only meaningful once the agency record exists,
   // so it only shows once getProMe below actually finds one.
   const [hasAgent, setHasAgent] = useState(false);
+  // Until the profile lookup answers, don't guess which layout to show.
+  const [meLoaded, setMeLoaded] = useState(false);
   const [verificationStatus, setVerificationStatus] = useState<"pending" | "verified" | "rejected">("pending");
   const [nin, setNin]           = useState("");
   const [instagram, setInstagram] = useState("");
@@ -62,16 +66,14 @@ const ProSetup = () => {
   const [payoutErr, setPayoutErr]     = useState("");
   const [payoutNote, setPayoutNote]   = useState("");
 
-  // ── Billing — Karije's own ₦10k/month Pro subscription.
-  const [billing, setBilling]     = useState<ProBilling | null>(null);
-  const [billingBusy, setBillingBusy] = useState(false);
-  const [billingErr, setBillingErr]   = useState("");
+  // How Karije is paid: a share of each payout, no subscription.
+  const feePercent = useFeePercent();
 
   useEffect(() => {
     // Load any existing agency profile for this user
     if (!user) return;
     const token = getIdToken();
-    if (!token) return;
+    if (!token) { setMeLoaded(true); return; }
     api.getProMe(token)
       .then(({ agent }) => {
         setForm({
@@ -79,7 +81,7 @@ const ProSetup = () => {
           tagline:    agent.tagline                          || "",
           phone:      agent.phone                           || "",
           waNumber:   agent.waNumber    || agent.wa_number  || "",
-          color:      agent.color                           || "#6366f1",
+          color:      agent.color                           || "#161412",
         });
         if (agent.logo_image_id) {
           setLogoPreview(imageUrl(`/api/trip-image/${agent.logo_image_id}`));
@@ -93,27 +95,10 @@ const ProSetup = () => {
         setBankCode(agent.payout_bank_code || "");
         setAccountNo(agent.payout_account_no || "");
         setAccountName(agent.payout_account_name || "");
-        api.getBilling(token).then(setBilling).catch(() => { /* card matches the "coming back from Paystack" case below */ });
       })
-      .catch(() => { /* first time — no profile yet */ });
+      .catch(() => { /* first time — no profile yet */ })
+      .finally(() => setMeLoaded(true));
   }, [user, getIdToken, searchParams]);
-
-  // Coming back from the billing-setup Paystack checkout (?billing=1) —
-  // the webhook may land a moment after the redirect, so re-check briefly
-  // rather than trusting the query param alone.
-  useEffect(() => {
-    if (searchParams.get("billing") !== "1" || !user) return;
-    const token = getIdToken();
-    if (!token) return;
-    let tries = 0;
-    const check = () => {
-      api.getBilling(token).then((b) => {
-        setBilling(b);
-        if (b.status !== "active" && ++tries < 8) setTimeout(check, 2000);
-      }).catch(() => {});
-    };
-    check();
-  }, [searchParams, user, getIdToken]);
 
   const initials = form.agencyName
     .trim().split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
@@ -163,19 +148,6 @@ const ProSetup = () => {
     } finally { setPayoutBusy(false); }
   }
 
-  async function startBillingSetup() {
-    const token = getIdToken();
-    if (!token) return;
-    setBillingBusy(true); setBillingErr("");
-    try {
-      const { authorization_url } = await api.setupBilling(token);
-      window.location.href = authorization_url;
-    } catch (e) {
-      setBillingErr(e instanceof Error ? e.message : "Could not start billing setup.");
-      setBillingBusy(false);
-    }
-  }
-
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.phone.trim() || !form.agencyName.trim()) return;
@@ -212,7 +184,7 @@ const ProSetup = () => {
           return;
         }
       }
-      navigate("/pro/dashboard");
+      navigate(hasAgent ? "/pro/dashboard?tab=settings" : "/pro/dashboard");
     } catch (err: unknown) {
       setStatus("error");
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -220,7 +192,7 @@ const ProSetup = () => {
   };
 
   // ── Loading ────────────────────────────────────────────────────────────────
-  if (loading) {
+  if (loading || (user && !meLoaded)) {
     return (
       <main className="min-h-screen bg-background grid place-items-center">
         <div className="w-8 h-8 rounded-full border-2 border-signal border-t-transparent animate-spin" />
@@ -231,452 +203,252 @@ const ProSetup = () => {
   // ── Not signed in — send to the dedicated login page ─────────────────────
   if (!user) return <Navigate to="/pro/login" replace />;
 
-  // ── Setup form ─────────────────────────────────────────────────────────────
-  return (
-    <main className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 glass border-b-[3px] border-line">
-        <div className="mx-auto max-w-5xl px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <KarijeLogo size="sm" />
-            <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-foreground text-background">Pro</span>
+  // ── The form ───────────────────────────────────────────────────────────────
+  const example = 250000;
+  const exampleFee = Math.round(example * feePercent / 100);
+  const fileBtn = "kp-btn-ghost kp-btn-sm cursor-pointer";
+
+  const body = (
+    <form onSubmit={submit}>
+      <div className="kp-settings-row">
+        <div>
+          <h2 className="kp-h2">Your organisation</h2>
+          <p className="kp-help">The name travellers see on every trip link, flyer and receipt.</p>
+        </div>
+        <div className="kp-well grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="org-name" className="kp-label">Name</label>
+            <input id="org-name" required value={form.agencyName} onChange={(e) => set("agencyName", e.target.value)} placeholder="Lagos Weekenders Club" className="kp-input" />
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:block text-xs text-muted-foreground truncate max-w-[200px]">{user.email}</span>
-            <Link
-              to="/pro/dashboard"
-              className="text-xs font-bold bg-signal text-ink px-3.5 py-1.5 hover:-translate-y-0.5 transition-transform"
-            >
-              Dashboard →
-            </Link>
+          <div>
+            <label htmlFor="org-tagline" className="kp-label">Tagline <span className="font-normal text-muted-foreground">(optional)</span></label>
+            <input id="org-tagline" value={form.tagline} onChange={(e) => set("tagline", e.target.value)} placeholder="Small-group weekends out of Lagos" maxLength={80} className="kp-input" />
+          </div>
+          <div>
+            <label htmlFor="org-phone" className="kp-label">Your phone number</label>
+            <input id="org-phone" required type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="0803 123 4567" className="kp-input" />
+            <p className="kp-help">How Karije reaches you. Not used to sign in: you sign in with {user.email}.</p>
+          </div>
+          <div>
+            <label htmlFor="org-wa" className="kp-label">WhatsApp for travellers <span className="font-normal text-muted-foreground">(optional)</span></label>
+            <input id="org-wa" type="tel" value={form.waNumber} onChange={(e) => set("waNumber", e.target.value)} placeholder="Same as your phone" className="kp-input" />
+            <p className="kp-help">The number travellers message about a trip.</p>
           </div>
         </div>
-      </header>
+      </div>
 
-      <div className="mx-auto max-w-3xl px-6 py-16">
-        <div className="text-center mb-12">
-          <div
-            className="w-16 h-16 rounded-2xl border border-line-strong grid place-items-center text-white font-display font-bold text-xl mx-auto mb-4 transition-all"
-            style={{ backgroundColor: form.color }}
-          >
-            {initials}
-          </div>
-          <h1 className="font-display text-3xl md:text-4xl font-semibold tracking-tight">Set up your agency</h1>
-          <p className="mt-2 text-muted-foreground text-sm">Takes 2 minutes. Your clients never see Karije.</p>
+      <div className="kp-settings-row">
+        <div>
+          <h2 className="kp-h2">Logo and colour</h2>
+          <p className="kp-help">Shown on your dashboard, on every trip you build, and on the page travellers open. JPEG, PNG or WebP, up to 2MB.</p>
         </div>
-
-        <form onSubmit={submit} className="space-y-5">
-
-          {/* Agency + Contact — paired on desktop, stacked on mobile */}
-          <div className="grid sm:grid-cols-2 gap-5">
-          <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
-            <div className="font-semibold text-sm">Your agency</div>
-            <div>
-              <label className="text-xs text-muted-foreground block mb-1.5">Agency name *</label>
-              <input
-                required
-                value={form.agencyName}
-                onChange={(e) => set("agencyName", e.target.value)}
-                placeholder="Chioma Travels"
-                className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
-              />
+        <div className="kp-well space-y-5">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="w-16 h-16 rounded-xl grid place-items-center overflow-hidden shrink-0 bg-white border border-border" style={logoPreview ? undefined : { backgroundColor: form.color }}>
+              {logoPreview ? <img src={logoPreview} alt="" className="w-full h-full object-contain" /> : <span className="text-white font-display text-lg">{initials}</span>}
             </div>
-            <div>
-              <label className="text-xs text-muted-foreground block mb-1.5">
-                Tagline <span className="opacity-50">(optional · shown on your public profile)</span>
-              </label>
-              <input
-                value={form.tagline}
-                onChange={(e) => set("tagline", e.target.value)}
-                placeholder="West Africa's favourite squad trip planner"
-                maxLength={80}
-                className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
-              />
-            </div>
-          </div>
-
-          {/* WhatsApp contact */}
-          <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
-            <div className="font-semibold text-sm">Contact number</div>
-            <p className="text-xs text-muted-foreground -mt-1">
-              How we reach you about your agency, and the number that identifies it. <strong>Not used for sign-in</strong> — you sign in with {user.email}.
-            </p>
-            <div>
-              <label className="text-xs text-muted-foreground block mb-1.5">Your phone number *</label>
-              <input
-                required
-                type="tel"
-                value={form.phone}
-                onChange={(e) => set("phone", e.target.value)}
-                placeholder="+234 801 234 5678"
-                className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-muted-foreground block mb-1.5">
-                WhatsApp number <span className="opacity-50">(optional — for check-ins once WhatsApp is live)</span>
-              </label>
-              <input
-                type="tel"
-                value={form.waNumber}
-                onChange={(e) => set("waNumber", e.target.value)}
-                placeholder="Same as above"
-                className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
-              />
-            </div>
-          </div>
-          </div>
-
-          {/* Verification (KYC) — only shows once the agency record exists,
-              which it does immediately for an admin-created account. */}
-          {hasAgent && (
-            <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="font-semibold text-sm">Verification</div>
-                <span className={`text-xs font-semibold px-2.5 py-1 ${
- verificationStatus === "verified" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
- : verificationStatus === "rejected" ? "bg-destructive/10 text-destructive"
- : "bg-signal/20 text-foreground"
- }`}>
-                  {verificationStatus}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground -mt-1">
-                Your trips only show up in the Karije catalog once this is verified. Submit these once — a person
-                reviews them, not an algorithm, so it isn't instant.
-              </p>
-
-              <div>
-                <label className="text-xs text-muted-foreground block mb-1.5">NIN (National Identification Number)</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className={fileBtn}>
+                {logoPreview ? "Choose a different file" : "Choose a logo"}
                 <input
-                  value={nin}
-                  onChange={(e) => setNin(e.target.value)}
-                  placeholder="11-digit NIN"
-                  maxLength={11}
-                  className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 2 * 1024 * 1024) { setError("That logo is over 2MB. Pick a smaller file."); return; }
+                    setError("");
+                    setLogoFile(file);
+                    setLogoPreview(URL.createObjectURL(file));
+                  }}
                 />
-              </div>
-
-              <div>
-                <label className="text-xs text-muted-foreground block mb-1.5">
-                  Instagram <span className="opacity-50">(optional — shown on your public agency page)</span>
-                </label>
-                <input
-                  value={instagram}
-                  onChange={(e) => setInstagram(e.target.value)}
-                  placeholder="https://instagram.com/youragency"
-                  className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={saveVerificationInfo}
-                disabled={verifyBusy}
-                className="text-xs font-bold bg-signal text-ink px-4 py-2 hover:-translate-y-0.5 transition-transform disabled:opacity-40 disabled:hover:translate-y-0"
-              >
-                Save NIN & Instagram
-              </button>
-
-              <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-border">
-                <div>
-                  <label className="text-xs text-muted-foreground block mb-1.5">ID or passport photo</label>
-                  <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer rounded-lg bg-secondary/60 ring-hairline px-3 py-2 hover:bg-secondary transition">
-                      {hasIdDoc ? "Replace" : "Upload"}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={(e) => { uploadVerificationDoc("id", e.target.files?.[0]); e.target.value = ""; }}
-                      />
-                    </label>
-                    {hasIdDoc && <span className="text-xs text-emerald-700 dark:text-emerald-400">on file</span>}
-                  </div>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground block mb-1.5">Business registration doc</label>
-                  <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer rounded-lg bg-secondary/60 ring-hairline px-3 py-2 hover:bg-secondary transition">
-                      {hasBusinessDoc ? "Replace" : "Upload"}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={(e) => { uploadVerificationDoc("business", e.target.files?.[0]); e.target.value = ""; }}
-                      />
-                    </label>
-                    {hasBusinessDoc && <span className="text-xs text-emerald-700 dark:text-emerald-400">on file</span>}
-                  </div>
-                </div>
-              </div>
-
-              {verifyNote && <p className="text-xs text-emerald-700 dark:text-emerald-400">{verifyNote}</p>}
-              {verifyErr && <p className="text-xs text-destructive">{verifyErr}</p>}
-            </div>
-          )}
-
-          {/* Payout account — where collected money is actually sent */}
-          {hasAgent && (
-            <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
-              <div className="font-semibold text-sm">Payout account</div>
-              {bankLookup ? (
-                <>
-                  <p className="text-xs text-muted-foreground -mt-1">
-                    Karije pays you here for each trip after it runs, as set out in your supplier agreement. We check the
-                    account with your bank, so the name below is the one on the account.
-                  </p>
-                  <BankAccountForm
-                    initial={bankCode && accountNo ? { bankCode, accountNumber: accountNo, accountName } : null}
-                    onSave={async ({ bankCode: code, bankName, accountNumber }) => {
-                      const token = getIdToken();
-                      if (!token) throw new Error("Please sign in again.");
-                      const { agent } = await api.updatePayout({ bankCode: code, bankName, accountNo: accountNumber }, token);
-                      const a = agent as unknown as { payout_bank_code?: string; payout_account_no?: string; payout_account_name?: string };
-                      setBankCode(a.payout_bank_code || code);
-                      setAccountNo(a.payout_account_no || accountNumber);
-                      setAccountName(a.payout_account_name || "");
-                    }}
-                  />
-                </>
-              ) : (
-              <>
-              <p className="text-xs text-muted-foreground -mt-1">
-                Karije pays you here for each trip after it runs, as set out in your supplier agreement. New trips you
-                create use whatever's saved here at the time.
-              </p>
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs text-muted-foreground block mb-1.5">Bank</label>
-                  <input
-                    value={bankCode}
-                    onChange={(e) => setBankCode(e.target.value)}
-                    placeholder="e.g. GTBank, Access, Kuda…"
-                    className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground block mb-1.5">Account number</label>
-                  <input
-                    value={accountNo}
-                    onChange={(e) => setAccountNo(e.target.value)}
-                    placeholder="10-digit account number"
-                    className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="text-xs text-muted-foreground block mb-1.5">Account name</label>
-                  <input
-                    value={accountName}
-                    onChange={(e) => setAccountName(e.target.value)}
-                    placeholder="Exactly as it reads on the account"
-                    className="w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={savePayoutAccount}
-                disabled={payoutBusy}
-                className="text-xs font-bold bg-signal text-ink px-4 py-2 hover:-translate-y-0.5 transition-transform disabled:opacity-40 disabled:hover:translate-y-0"
-              >
-                {payoutBusy ? "Saving…" : "Save payout account"}
-              </button>
-              {payoutNote && <p className="text-xs text-emerald-700 dark:text-emerald-400">{payoutNote}</p>}
-              {payoutErr && <p className="text-xs text-destructive">{payoutErr}</p>}
-              </>
+              </label>
+              {logoPreview && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setLogoFile(null);
+                    setLogoPreview(null);
+                    const token = getIdToken();
+                    // Only meaningful if one was already saved; harmless otherwise.
+                    if (token) { try { await api.removeAgencyLogo(token); } catch { /* nothing saved yet */ } }
+                  }}
+                  className="kp-btn-ghost kp-btn-sm"
+                >
+                  Remove
+                </button>
               )}
             </div>
-          )}
-
-          {/* Billing — Karije's own ₦10k/month Pro subscription. Premium: shown
-              dimmed and locked while Karije is free in beta. */}
-          {hasAgent && billing && (
-            <Premium>
-            <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="font-semibold text-sm">Billing</div>
-                  <span className={`text-xs font-bold px-2 py-1 border ${
- billing.status === "active" ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-300" :
- billing.status === "past_due" ? "bg-signal/20 text-ink border-signal" :
- billing.status === "suspended" ? "bg-destructive/10 text-destructive border-destructive/30" :
- "bg-secondary text-muted-foreground border-border"
- }`}>
-                    {billing.status === "exempt" ? "Free pilot" : billing.status.replace("_", " ")}
-                  </span>
-                </div>
-  
-                {billing.status === "exempt" && (
-                  <p className="text-xs text-muted-foreground -mt-1">
-                    You're on Karije's free pilot — nothing is being charged. We'll let you know before that ever changes.
-                  </p>
-                )}
-                {billing.status === "active" && (
-                  <p className="text-xs text-muted-foreground -mt-1">
-                    ₦{billing.amount.toLocaleString()}/month, unlimited trips.
-                    {billing.nextChargeAt && ` Next charge ${new Date(billing.nextChargeAt * 1000).toLocaleDateString()}.`}
-                  </p>
-                )}
-                {billing.status === "past_due" && (
-                  <p className="text-xs text-muted-foreground -mt-1">
-                    We couldn't charge your card this month — we'll keep retrying for a bit.
-                    Your trips are still fully live in the meantime; update your card to stop the retries.
-                  </p>
-                )}
-                {billing.status === "suspended" && (
-                  <p className="text-xs text-destructive -mt-1">
-                    Billing lapsed after a few failed attempts — your trips have come off the public catalog.
-                    Share links, payments and payouts are completely unaffected. Add a card to get relisted right away.
-                  </p>
-                )}
-  
-                {billing.status !== "exempt" && (
-                  <button
-                    type="button"
-                    onClick={startBillingSetup}
-                    disabled={billingBusy}
-                    className="text-xs font-bold bg-signal text-ink px-4 py-2 hover:-translate-y-0.5 transition-transform disabled:opacity-40 disabled:hover:translate-y-0"
-                  >
-                    {billingBusy ? "Redirecting…" : billing.status === "active" ? "Update card" : "Add card"}
-                  </button>
-                )}
-                {billingErr && <p className="text-xs text-destructive">{billingErr}</p>}
-  
-                {billing.charges.length > 0 && (
-                  <div className="pt-3 border-t border-border space-y-1.5">
-                    <div className="text-xs text-muted-foreground">Charge history</div>
-                    {billing.charges.slice(0, 5).map((c) => (
-                      <div key={c.reference} className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">{new Date(c.createdAt * 1000).toLocaleDateString()}</span>
-                        <span className={c.status === "success" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
-                          ₦{c.amount.toLocaleString()} · {c.status}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Premium>
-          )}
-
-          {/* Logo */}
-          <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
-            <div className="font-semibold text-sm">Your logo</div>
-            <p className="text-xs text-muted-foreground -mt-1">
-              Shown on your dashboard, on every trip you build, and on the plan page
-              your travellers open. JPEG, PNG or WebP, up to 2MB.
-            </p>
-
-            <div className="flex items-center gap-4">
-              <div
-                className="w-16 h-16 rounded-xl grid place-items-center overflow-hidden shrink-0 ring-hairline bg-secondary/40"
-                style={logoPreview ? undefined : { backgroundColor: form.color }}
-              >
-                {logoPreview ? (
-                  <img src={logoPreview} alt="" className="w-full h-full object-contain" />
-                ) : (
-                  <span className="text-white font-display font-bold text-sm">{initials}</span>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer rounded-lg bg-secondary/60 ring-hairline px-4 py-2 hover:bg-secondary transition">
-                  {logoPreview ? "Choose a different file" : "Choose a file"}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (file.size > 2 * 1024 * 1024) {
-                        setError("That logo is over 2MB — pick a smaller file.");
-                        return;
-                      }
-                      setError("");
-                      setLogoFile(file);
-                      setLogoPreview(URL.createObjectURL(file));
-                    }}
-                  />
-                </label>
-                {logoPreview && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setLogoFile(null);
-                      setLogoPreview(null);
-                      const token = getIdToken();
-                      // Only meaningful if one was already saved; harmless otherwise.
-                      if (token) { try { await api.removeAgencyLogo(token); } catch { /* nothing saved yet */ } }
-                    }}
-                    className="text-xs text-muted-foreground hover:text-foreground transition text-left"
-                  >
-                    Remove logo
-                  </button>
-                )}
-              </div>
-            </div>
           </div>
-
-          {/* Brand color */}
-          <div className="rounded-2xl border border-line bg-card p-6 space-y-4">
-            <div className="font-semibold text-sm">Brand color</div>
-            <div className="flex flex-wrap gap-3">
+          <fieldset>
+            <legend className="kp-label">Colour, when there's no logo</legend>
+            <div className="flex flex-wrap gap-2.5">
               {COLORS.map((c) => (
                 <button
                   key={c.value}
                   type="button"
                   onClick={() => set("color", c.value)}
                   title={c.name}
-                  className={`w-9 h-9 rounded-full transition-all ${form.color === c.value ? "ring-2 ring-offset-2 ring-foreground/40 scale-110" : "hover:scale-105"}`}
+                  aria-label={c.name}
+                  aria-pressed={form.color === c.value}
+                  className={`w-9 h-9 rounded-full transition-transform ${form.color === c.value ? "ring-2 ring-offset-2 ring-foreground" : "hover:scale-105"}`}
                   style={{ backgroundColor: c.value }}
                 />
               ))}
             </div>
-            <div className="flex items-center gap-3 mt-1 p-3 rounded-xl bg-secondary/40">
-              <div
-                className="w-9 h-9 rounded-lg grid place-items-center text-white font-display font-bold text-xs shrink-0 overflow-hidden"
-                style={logoPreview ? undefined : { backgroundColor: form.color }}
-              >
-                {logoPreview
-                  ? <img src={logoPreview} alt="" className="w-full h-full object-contain" />
-                  : initials}
+          </fieldset>
+        </div>
+      </div>
+
+      {/* Verification (KYC) — only once the agency record exists. */}
+      {hasAgent && (
+        <div className="kp-settings-row">
+          <div>
+            <h2 className="kp-h2 flex items-center gap-2.5">
+              Verification
+              <Pill tone={verificationStatus === "verified" ? "good" : verificationStatus === "rejected" ? "bad" : "warn"}>
+                {verificationStatus === "verified" ? "Verified" : verificationStatus === "rejected" ? "Not approved" : "Pending"}
+              </Pill>
+            </h2>
+            <p className="kp-help">Your trips show in Karije's public listings once you're verified. A person reviews these, so it isn't instant. Share links work in the meantime.</p>
+          </div>
+          <div className="kp-well space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="kyc-nin" className="kp-label">NIN</label>
+                <input id="kyc-nin" value={nin} onChange={(e) => setNin(e.target.value)} placeholder="11-digit National Identification Number" maxLength={11} inputMode="numeric" className="kp-input" />
               </div>
               <div>
-                <div className="font-semibold text-sm">{form.agencyName || "Your Agency"}</div>
-                {form.tagline && <div className="text-xs text-muted-foreground">{form.tagline}</div>}
+                <label htmlFor="kyc-ig" className="kp-label">Instagram <span className="font-normal text-muted-foreground">(optional)</span></label>
+                <input id="kyc-ig" value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="https://instagram.com/yourpage" className="kp-input" />
               </div>
             </div>
-          </div>
+            <button type="button" onClick={saveVerificationInfo} disabled={verifyBusy} className="kp-btn-ink kp-btn-sm">Save NIN and Instagram</button>
 
-          {/* Plan — one plan, so there is nothing to choose */}
-          <div className="rounded-2xl border border-line bg-card p-6">
-            <div className="flex items-baseline justify-between gap-4 flex-wrap">
-              <div>
-                <div className="font-semibold text-sm">Karije Pro</div>
-                <div className="text-xs text-muted-foreground mt-0.5">
-                  Unlimited trips · keep 100% of what you collect
+            <ul className="kp-rows border-t border-border pt-1">
+              {([
+                ["id", "ID or passport photo", hasIdDoc],
+                ["business", "Business registration (CAC), if you have one", hasBusinessDoc],
+              ] as const).map(([kind, label, onFile]) => (
+                <li key={kind} className="flex items-center justify-between gap-3 py-3">
+                  <span className="text-sm">
+                    <span className="font-bold block">{label}</span>
+                    <span className={`text-[13px] ${onFile ? "text-[#247b50]" : "text-muted-foreground"}`}>{onFile ? "On file" : "Not uploaded"}</span>
+                  </span>
+                  <label className={fileBtn}>
+                    {onFile ? "Replace" : "Upload"}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { uploadVerificationDoc(kind, e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {verifyNote && <p role="status" className="text-[13px] text-[#247b50]">{verifyNote}</p>}
+            {verifyErr && <p role="alert" className="text-[13px] text-destructive">{verifyErr}</p>}
+          </div>
+        </div>
+      )}
+
+      {/* Payout account — where collected money is actually sent. */}
+      {hasAgent && (
+        <div className="kp-settings-row">
+          <div>
+            <h2 className="kp-h2">Payout account</h2>
+            <p className="kp-help">
+              Karije pays your share of each trip here.{bankLookup ? " We check the account with your bank, so the name is the one on the account." : " New trips use whatever is saved here at the time."}
+            </p>
+          </div>
+          <div className="kp-well">
+            {bankLookup ? (
+              <BankAccountForm
+                initial={bankCode && accountNo ? { bankCode, accountNumber: accountNo, accountName } : null}
+                onSave={async ({ bankCode: code, bankName, accountNumber }) => {
+                  const token = getIdToken();
+                  if (!token) throw new Error("Please sign in again.");
+                  const { agent } = await api.updatePayout({ bankCode: code, bankName, accountNo: accountNumber }, token);
+                  const a = agent as unknown as { payout_bank_code?: string; payout_account_no?: string; payout_account_name?: string };
+                  setBankCode(a.payout_bank_code || code);
+                  setAccountNo(a.payout_account_no || accountNumber);
+                  setAccountName(a.payout_account_name || "");
+                }}
+              />
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="po-bank" className="kp-label">Bank</label>
+                  <input id="po-bank" value={bankCode} onChange={(e) => setBankCode(e.target.value)} placeholder="GTBank, Access, Kuda…" className="kp-input" />
+                </div>
+                <div>
+                  <label htmlFor="po-no" className="kp-label">Account number</label>
+                  <input id="po-no" value={accountNo} onChange={(e) => setAccountNo(e.target.value)} placeholder="10 digits" inputMode="numeric" className="kp-input" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="po-name" className="kp-label">Account name</label>
+                  <input id="po-name" value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="Exactly as it reads on the account" className="kp-input" />
+                </div>
+                <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+                  <button type="button" onClick={savePayoutAccount} disabled={payoutBusy} className="kp-btn-ink kp-btn-sm">{payoutBusy ? "Saving…" : "Save payout account"}</button>
+                  {payoutNote && <p role="status" className="text-[13px] text-[#247b50]">{payoutNote}</p>}
+                  {payoutErr && <p role="alert" className="text-[13px] text-destructive">{payoutErr}</p>}
                 </div>
               </div>
-              {PREMIUM_LOCKED
-                ? <div className="font-display text-2xl tabular-nums">Free<span className="text-sm font-sans normal-case text-muted-foreground"> in beta</span></div>
-                : <div className="font-display text-2xl font-semibold tabular-nums">₦10,000<span className="text-sm font-normal text-muted-foreground">/mo</span></div>}
-            </div>
+            )}
           </div>
+        </div>
+      )}
 
-          {error && <p className="text-sm text-destructive text-center">{error}</p>}
+      {/* How Karije is paid — no plans, no card. */}
+      <div className="kp-settings-row">
+        <div>
+          <h2 className="kp-h2">How Karije is paid</h2>
+          <p className="kp-help">{feeSentence(feePercent)}</p>
+        </div>
+        <div className="kp-well">
+          <p className="text-[15px]">A trip that collects <b className="tabular-nums">{fmtNGN(example)}</b>:</p>
+          <dl className="mt-3 grid gap-1.5 text-sm max-w-sm">
+            <div className="flex justify-between"><dt className="text-muted-foreground">Travellers pay you, through Karije</dt><dd className="tabular-nums">{fmtNGN(example)}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted-foreground">Karije keeps {feePercent}%</dt><dd className="tabular-nums">−{fmtNGN(exampleFee)}</dd></div>
+            <div className="flex justify-between border-t border-border pt-1.5 font-bold"><dt>Karije pays you</dt><dd className="tabular-nums">{fmtNGN(example - exampleFee)}</dd></div>
+          </dl>
+          <p className="kp-help mt-3">Nothing to pay before a trip collects money. No card on file.</p>
+        </div>
+      </div>
 
-          <button
-            type="submit"
-            disabled={status === "loading" || !form.phone.trim() || !form.agencyName.trim()}
-            className="w-full rounded-full bg-signal text-ink py-4 text-sm font-bold hover:-translate-y-0.5 transition-transform disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
-          >
-            {status === "loading" ? "Saving…" : "Launch my agency →"}
-          </button>
+      <div className="border-t border-border pt-6 pb-4 flex flex-col sm:flex-row sm:items-center gap-3">
+        <button type="submit" disabled={status === "loading" || !form.phone.trim() || !form.agencyName.trim()} className="kp-btn !h-12 !px-6 !text-[15px]">
+          {status === "loading" ? "Saving…" : hasAgent ? "Save changes" : "Start selling trips"}
+        </button>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </div>
+    </form>
+  );
 
-          <p className="text-center text-xs text-muted-foreground pb-8">
-            {PREMIUM_LOCKED ? "Free while we're in beta — no card needed." : "No card charged today. Billed at the start of your first month."}
+  if (hasAgent) {
+    return (
+      <ProShell active="settings" title="Profile and verification" subtitle="How you show up to travellers, and where Karije pays you.">
+        {body}
+      </ProShell>
+    );
+  }
+
+  // First time: no sidebar yet, just the form on the sheet.
+  return (
+    <main className="kp-app !block">
+      <header className="max-w-5xl mx-auto px-4 sm:px-7 h-16 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <KarijeLogo size="sm" className="text-foreground" />
+          <span className="text-[13px] font-semibold text-muted-foreground">for organisers</span>
+        </div>
+        <span className="hidden sm:block text-[13px] text-muted-foreground truncate max-w-[240px]">{user.email}</span>
+      </header>
+      <div className="max-w-5xl mx-auto sm:px-4 pb-10">
+        <div className="bg-card sm:border sm:border-border sm:rounded-2xl px-4 sm:px-8 py-7 sm:py-9">
+          <h1 className="kp-h1">Set up your organisation</h1>
+          <p className="mt-1.5 text-[15px] text-muted-foreground max-w-[60ch]">
+            Two minutes. Then build a trip, share one link, and let Karije collect and hold the money. Already set up? <Link to="/pro/dashboard" className="kp-link">Go to your dashboard</Link>
           </p>
-        </form>
+          <div className="mt-6">{body}</div>
+        </div>
       </div>
     </main>
   );

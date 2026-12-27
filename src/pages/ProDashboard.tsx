@@ -1,151 +1,158 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, Fragment } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Wallet, Clock, Eye, Users, CreditCard, Trophy, RefreshCw, Plus, Check } from "lucide-react";
+import { RefreshCw, Plus, Check, ChevronDown, Search, Link2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, imageUrl, type DashboardData, type TripRow, type TripTemplate, type ProMoneyTrip, type ProPayout } from "@/lib/api";
-import ProShell, { IconOverview, IconTrips, IconCompleted, IconTemplates, IconMoney, type ProNav } from "@/components/ProShell";
+import {
+  api, imageUrl,
+  type AgencyTripDetail, type DashboardData, type TripRow, type TripTemplate, type ProMoneyTrip, type ProPayout,
+} from "@/lib/api";
+import ProShell, { type ProNav } from "@/components/ProShell";
 import { PREMIUM_LOCKED, PremiumTag } from "@/lib/premium";
-
-const fmtNGN = (n: number) =>
-  new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(n);
+import { Cover, MoneyBar, MoneyStrip, Panel, PlacesStrip, Pill, Spinner, type PillTone } from "@/components/pro/kit";
+import { daysUntil, feeSentence, fmtDate, fmtNGN, fmtTripDate, moneySplit, timeLeft, useFeePercent, type Places } from "@/lib/organiser";
 
 /**
- * How a trip's status reads on the dashboard.
- *
- * `custom` is the status every agency-authored trip carries, and it had no
- * entry here at all — so the trips this dashboard exists to show rendered a
- * raw "custom" chip and an empty next-action cell. The voting statuses below
- * it belong to the retired group flow; nothing sets them any more, and they
- * stay only so an old row does not render a bare string.
+ * The organiser's home: what needs them today, the money Karije holds for
+ * them, and every trip with its photo and how full it is. Tabs (trips,
+ * completed, money, templates, settings) live in the URL so the sidebar can
+ * link straight to each one and a reload keeps its place.
  */
-const STATUS_MAP: Record<string, { label: string; tone: "default" | "warn" | "good" | "brand" }> = {
+
+/** The /api/pro/money rows, with Karije's fee the ledger now returns. */
+type MoneyTrip = ProMoneyTrip & { karijeFee?: number; feePercent?: number };
+type MoneyTotals = { collected: number; paidOut: number; outstanding: number; karijeFee?: number };
+
+/**
+ * How a trip's status reads. `custom` is the status every organiser-built
+ * trip carries; the voting statuses belong to the retired group flow and stay
+ * only so an old row does not render a bare string.
+ */
+const STATUS_MAP: Record<string, { label: string; tone: PillTone }> = {
   custom:         { label: "Collecting",     tone: "warn"    },
-  intake:         { label: "Intake",         tone: "default" },
-  generating:     { label: "AI Planning",    tone: "brand"   },
-  plan_review:    { label: "Review",         tone: "brand"   },
+  intake:         { label: "Intake",         tone: "neutral" },
+  generating:     { label: "Planning",       tone: "neutral" },
+  plan_review:    { label: "Review",         tone: "neutral" },
   payment:        { label: "Collecting",     tone: "warn"    },
-  active:         { label: "Active",         tone: "good"    },
-  error:          { label: "Error",          tone: "default" },
-  // Legacy — the group flow that no longer runs.
-  awaiting_group: { label: "Awaiting squad", tone: "warn"    },
-  voting_dates:   { label: "Voting Dates",   tone: "brand"   },
-  voting_hotel:   { label: "Voting Hotel",   tone: "brand"   },
+  active:         { label: "Confirmed",      tone: "good"    },
+  error:          { label: "Error",          tone: "bad"     },
+  awaiting_group: { label: "Awaiting group", tone: "warn"    },
+  voting_dates:   { label: "Voting dates",   tone: "neutral" },
+  voting_hotel:   { label: "Voting hotel",   tone: "neutral" },
 };
 
-/** Fixed, sensible order for the status filter pills — not alphabetical, not
- *  discovery order, so the list doesn't reshuffle as trips change status. */
+/** Fixed order for the status filter, so it doesn't reshuffle as trips change. */
 const STATUS_ORDER = [
   "generating", "plan_review", "intake", "custom", "payment",
   "awaiting_group", "voting_dates", "voting_hotel", "active", "error",
 ];
 
-/** Unpaid people who actually joined — seats nobody claimed are not a chase. */
-const unpaidOf = (t: TripRow) =>
-  Math.max(0, Number(t.total_members ?? 0) - Number(t.paid_count ?? 0));
+/** Unpaid people who actually joined — places nobody claimed are not a chase. */
+const unpaidOf = (t: TripRow) => Math.max(0, Number(t.total_members ?? 0) - Number(t.paid_count ?? 0));
 
-const chaseText = (t: TripRow) => {
-  const n = unpaidOf(t);
-  if (n > 0) return `${n} ${n === 1 ? "person has" : "people have"}n't paid`;
-  return Number(t.total_members ?? 0) > 0 ? "Everyone has paid" : "Waiting for the first join";
-};
-
-const ACTION_MAP: Record<string, (t: TripRow) => string> = {
-  custom:         chaseText,
-  intake:         () => "Collecting trip details",
-  generating:     () => "AI building the plan…",
-  plan_review:    () => "Review plan → /start",
-  payment:        chaseText,
-  active:         () => "Confirmed — everyone paid",
-  error:          () => "Something went wrong",
-  // Legacy — the group flow that no longer runs.
-  awaiting_group: chaseText,
-  voting_dates:   () => "Legacy trip — group voting",
-  voting_hotel:   () => "Legacy trip — group voting",
-};
-
-/** "3d ago" / "2mo ago" — coarse on purpose, this labels a trip that's
- *  already done, not something anyone needs to the minute. */
 function timeAgo(unixSeconds: number): string {
   const days = Math.floor((Date.now() / 1000 - unixSeconds) / 86400);
   if (days <= 0) return "today";
   if (days === 1) return "yesterday";
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return `${days} days ago`;
   const months = Math.floor(days / 30);
-  if (months < 12) return `${months}mo ago`;
-  return `${Math.floor(months / 12)}y ago`;
+  if (months < 12) return `${months} mo ago`;
+  return `${Math.floor(months / 12)} y ago`;
 }
 
-// ── Sub-components ────────────────────────────────────────────────────────────
+const tripName = (t: TripRow) => t.title || t.destination || "Untitled trip";
 
-const Chip = ({ children, tone = "default" }: { children: React.ReactNode; tone?: "default" | "warn" | "good" | "brand" }) => {
-  const tones = {
-    default: "bg-secondary text-muted-foreground",
-    warn:    "bg-yellow-100 text-yellow-900 dark:bg-yellow-900/40 dark:text-yellow-300",
-    good:    "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-300",
-    brand:   "bg-primary/10 text-foreground",
-  };
-  const dots = {
-    default: "bg-muted-foreground",
-    warn:    "bg-yellow-500",
-    good:    "bg-emerald-500",
-    brand:   "bg-primary",
-  };
-  return (
-    <span className={`inline-flex items-center gap-1.5 border border-line-strong px-2 py-0.5 text-xs font-semibold ${tones[tone]}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${dots[tone]}`} />
-      {children}
-    </span>
-  );
-};
-
-/** `solid` fills the icon well with the accent instead of a 10% tint — used
- *  only for the signal-yellow headline tile, since signal reads as a fill,
- *  never as type or a stroke (see tailwind.config.ts's brand-color comment;
- *  a yellow glyph on a pale-yellow tint fails contrast the same way a
- *  yellow KPI value once did). */
-/** `to` makes the whole tile a link — every KPI that has an obvious detail
- *  view to drill into gets one, rather than sitting there as a dead end. */
-const KPI = ({ icon, label, value, sub, accent, solid, to }: { icon: React.ReactNode; label: string; value: string; sub?: string; accent: string; solid?: boolean; to?: string }) => {
-  const body = (
-    <>
-      <div
-        className="w-10 h-10 rounded-xl grid place-items-center shrink-0"
-        style={solid ? { backgroundColor: accent, color: "#0B0B0B" } : { backgroundColor: `${accent}1a`, color: accent }}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <div className="text-xs font-medium text-muted-foreground">{label}</div>
-        <div className="font-display text-2xl font-semibold mt-0.5 tabular-nums truncate">{value}</div>
-        {sub && <div className="text-xs text-muted-foreground mt-0.5 truncate">{sub}</div>}
-      </div>
-    </>
-  );
-  const cls = "rounded-2xl border border-line bg-card p-5 flex items-start gap-4";
-  return to
-    ? <Link to={to} className={`${cls} hover:-translate-y-0.5 transition-transform`}>{body}</Link>
-    : <div className={cls}>{body}</div>;
-};
-
-/** A stable colour + initial for a trip's identity badge, derived from its id
- *  so the same trip always gets the same colour rather than one that shifts
- *  on every reload. */
-const ROW_COLORS = ["#6366f1", "#ec4899", "#10b981", "#f59e0b", "#06b6d4", "#8b5cf6"];
-function rowAccent(id: string) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return ROW_COLORS[h % ROW_COLORS.length];
+/** Places on a trip: from the trip's own traveller list when loaded, else from the dashboard row. */
+function placesOf(t: TripRow, d?: AgencyTripDetail): Places {
+  if (d) {
+    const live = d.squad.filter(s => s.status !== "released");
+    const paid = live.filter(s => s.paid).length;
+    const paying = live.filter(s => !s.paid && s.status === "confirmed").length;
+    const holding = live.filter(s => !s.paid && s.status !== "confirmed").length;
+    return { paid, paying, holding, size: Number(d.trip.squadSize) || Number(t.squad_size) || 0 };
+  }
+  const paid = Number(t.paid_count) || 0;
+  return { paid, paying: 0, holding: unpaidOf(t), size: Number(t.squad_size) || 0 };
 }
 
-// A fixed column template shared by the header and every row in both the
-// Trips and Completed tables, so the two always line up. First track is the
-// complete/reopen toggle; last is the fixed-width "Manage" label.
-const ROW_GRID = "grid-cols-[40px,minmax(0,4fr),minmax(0,1fr),minmax(0,2fr),minmax(0,2fr),minmax(0,2fr),64px]";
+const filledOf = (p: Places) => p.paid + p.paying + p.holding;
 
-/** Small round toggle — an empty ring on an active trip (click to mark it
- *  done), a filled check on a completed one (click to reopen it). Lives in
- *  its own column so it never fights the row's "click anywhere to manage"
- *  behaviour — stopPropagation keeps this button from also triggering that. */
+// ── Things that need the organiser ────────────────────────────────────────────
+
+type Attention = {
+  key: string;
+  tone: "now" | "soon" | "info";
+  title: string;
+  detail: string;
+  tripId?: string;
+  action?:
+    | { kind: "remind"; tripId: string; ids?: string[]; label: string }
+    | { kind: "link"; to: string; label: string }
+    | { kind: "copy"; url: string; label: string };
+};
+
+function buildAttention(open: TripRow[], details: Record<string, AgencyTripDetail>, hasPayoutAccount: boolean): Attention[] {
+  const out: Attention[] = [];
+  const now = Date.now() / 1000;
+  for (const t of open) {
+    const d = details[t.id];
+    const name = tripName(t);
+    // Who still owes money on this trip: one line per trip, with the place
+    // that is released soonest, so the list stays short on a busy day.
+    const p = placesOf(t, d);
+    const owing = d ? d.squad.filter(s => !s.paid && s.status !== "released") : [];
+    const unpaid = d ? owing.length : unpaidOf(t);
+    if (unpaid > 0) {
+      const days = daysUntil(t.selected_date);
+      const holders = owing.filter(s => s.status !== "confirmed" && s.reservedUntil);
+      const soonest = holders.reduce<number | null>((m, s) => (m === null || s.reservedUntil! < m ? s.reservedUntil! : m), null);
+      const monthly = owing.filter(s => s.status === "confirmed").length;
+      const bits = [
+        holders.length ? `${holders.length} holding a place, first released ${timeLeft(soonest!)}` : null,
+        monthly ? `${monthly} paying monthly` : null,
+        days !== null && days >= 0 ? `leaves in ${days} ${days === 1 ? "day" : "days"}` : null,
+      ].filter(Boolean);
+      const urgent = (soonest !== null && soonest - now < 12 * 3600) || (days !== null && days <= 7);
+      out.push({
+        key: `unpaid-${t.id}`, tone: urgent ? "now" : "soon", tripId: t.id,
+        title: `${name}: ${unpaid} still to pay`,
+        detail: bits.join(" · ") || "Booked, not paid yet",
+        action: { kind: "remind", tripId: t.id, label: `Chase ${unpaid}` },
+      });
+    }
+    const filled = filledOf(p);
+    if (p.size > 0 && filled < p.size && filled / p.size >= 0.75) {
+      const left = p.size - filled;
+      out.push({
+        key: `full-${t.id}`, tone: "info", tripId: t.id,
+        title: `${name} is nearly full`,
+        detail: `${left} ${left === 1 ? "place" : "places"} left of ${p.size}`,
+        action: { kind: "copy", url: `${window.location.origin}/plan/${t.id}`, label: "Copy link" },
+      });
+    }
+    if (d && !d.trip.coverUrl) {
+      out.push({
+        key: `cover-${t.id}`, tone: "info", tripId: t.id,
+        title: `Add a cover photo to ${name}`,
+        detail: "A trip with a photo gets opened more on WhatsApp and Instagram",
+        action: { kind: "link", to: `/pro/trips/${t.id}#settings`, label: "Add photo" },
+      });
+    }
+  }
+  if (!hasPayoutAccount && open.length > 0) {
+    out.push({
+      key: "payout", tone: "soon",
+      title: "Add the bank account Karije pays you into",
+      detail: "Payouts can't be sent until one is on file",
+      action: { kind: "link", to: "/pro/setup", label: "Add account" },
+    });
+  }
+  const rank = { now: 0, soon: 1, info: 2 } as const;
+  return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
+}
+
+// ── Pieces ────────────────────────────────────────────────────────────────────
+
+/** Round toggle: an empty ring marks a trip done, a filled check reopens it. */
 const CompleteToggle = ({ done, busy, onClick }: { done: boolean; busy: boolean; onClick: () => void }) => (
   <button
     type="button"
@@ -153,280 +160,291 @@ const CompleteToggle = ({ done, busy, onClick }: { done: boolean; busy: boolean;
     disabled={busy}
     title={done ? "Move back to Trips" : "Mark as completed"}
     aria-label={done ? "Move back to Trips" : "Mark as completed"}
-    className={`w-6 h-6 rounded-full grid place-items-center transition-colors shrink-0 disabled:opacity-40 ${
- done
- ? "bg-emerald-500 text-white hover:bg-emerald-600"
- : "ring-1 ring-inset ring-border text-transparent hover:ring-primary hover:text-primary/60"
- }`}
+    className={`w-7 h-7 rounded-full grid place-items-center transition-colors shrink-0 disabled:opacity-40 ${
+      done ? "bg-ink text-white hover:bg-ink/80" : "ring-[1.5px] ring-inset ring-input text-transparent hover:ring-foreground hover:text-foreground/50"
+    }`}
   >
-    {busy ? (
-      <span className="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
-    ) : (
-      <Check className="w-3.5 h-3.5" strokeWidth={3} />
-    )}
+    {busy ? <Spinner className="w-3 h-3" /> : <Check className="w-3.5 h-3.5" strokeWidth={3} />}
   </button>
 );
 
-/**
- * One trip, and the whole row opens its management page — who joined, who
- * paid, who still needs chasing. It used to open that page only for
- * agency-authored trips and drop everything else into an inline accordion
- * whose one action ("Send reminder via WhatsApp") was a div with no handler.
- * Every trip listed here now has a real page behind it.
- */
-const TripRowItem = ({ trip, variant, pending, onToggleComplete }: {
-  trip: TripRow;
-  variant: "active" | "completed";
-  pending: boolean;
-  onToggleComplete: (trip: TripRow, completed: boolean) => void;
-}) => {
-  const statusInfo = STATUS_MAP[trip.status] ?? { label: trip.status, tone: "default" as const };
-  const actionText = variant === "completed"
-    ? `Completed ${timeAgo(trip.completed_at!)}`
-    : (ACTION_MAP[trip.status]?.(trip) ?? "");
-  const denom = Number(trip.total_members ?? 0) || trip.squad_size || 0;
-  const pct = denom ? Math.round((trip.paid_count / denom) * 100) : 0;
-  const joined  = Number(trip.total_members ?? 0);
-  const pendingCount = unpaidOf(trip);
-  const name = trip.title || trip.destination || "Unknown";
-  const accent = rowAccent(trip.id);
-
-  // The toggle has to be a sibling of the Link, never a descendant: a
-  // <button> inside an <a> is invalid HTML, and Chrome silently restructures
-  // that DOM rather than erroring, which made every click on it a no-op —
-  // the button visually updated on :hover but never actually fired. Giving
-  // the Link `display:contents` lets its children still lay out as direct
-  // items of this grid, so the row still reads and clicks as one line.
+function TripCard({ t, d }: { t: TripRow; d?: AgencyTripDetail }) {
+  const p = placesOf(t, d);
+  const date = fmtTripDate(t.selected_date);
+  const days = daysUntil(t.selected_date);
+  const collected = d?.money?.collected ?? (Number(t.total_collected) || 0);
+  const price = d?.trip.pricePerPerson ?? 0;
   return (
-    <div
-      className={`grid ${ROW_GRID} gap-3 items-center py-3.5 border-t border-border hover:bg-secondary/40 transition-colors ${
- variant === "completed" ? "opacity-80 hover:opacity-100" : ""
- }`}
-    >
-      <div className="pl-5">
-        <CompleteToggle
-          done={variant === "completed"}
-          busy={pending}
-          onClick={() => onToggleComplete(trip, variant !== "completed")}
-        />
+    <Link to={`/pro/trips/${t.id}`} className="kp-trip-card group">
+      <div className="relative aspect-[16/9] overflow-hidden">
+        <Cover src={imageUrl(d?.trip.coverUrl ?? null)} city={t.destination || ""} className="absolute inset-0 w-full h-full" />
+        {days !== null && days >= 0 && days <= 30 && (
+          <span className="absolute left-3 top-3 kp-pill kp-pill-signal">{days === 0 ? "Today" : `In ${days} ${days === 1 ? "day" : "days"}`}</span>
+        )}
       </div>
-      <Link to={`/pro/trips/${trip.id}`} className="contents group">
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            className="w-8 h-8 rounded-lg grid place-items-center text-xs font-display font-bold text-white shrink-0"
-            style={{ backgroundColor: accent }}
-          >
-            {name.slice(0, 1).toUpperCase()}
+      <div className="p-4 flex flex-col gap-3 flex-1">
+        <div className="min-w-0">
+          <h3 className="text-base font-bold leading-snug truncate">{tripName(t)}</h3>
+          <p className="text-[13px] text-muted-foreground truncate mt-0.5">
+            {[date, t.destination, price ? `${fmtNGN(price)} a person` : null].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <PlacesStrip places={p} />
+        <div className="flex items-baseline justify-between gap-3 text-sm mt-auto">
+          <span className="text-muted-foreground">
+            <b className="text-foreground tabular-nums">{p.paid}</b> of {p.size || "—"} paid
+            {p.paying + p.holding > 0 && <> · {p.paying + p.holding} still paying</>}
+          </span>
+          <span className="font-bold tabular-nums">{fmtNGN(collected)}</span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+/** One trip in the Trips and Completed lists: photo, places, money, the next thing to do. */
+function TripListRow({ t, d, variant, pending, onToggleComplete }: {
+  t: TripRow; d?: AgencyTripDetail; variant: "active" | "completed"; pending: boolean;
+  onToggleComplete: (trip: TripRow, completed: boolean) => void;
+}) {
+  const p = placesOf(t, d);
+  const status = STATUS_MAP[t.status] ?? { label: t.status, tone: "neutral" as const };
+  const unpaid = p.paying + p.holding;
+  const collected = d?.money?.collected ?? (Number(t.total_collected) || 0);
+  const next =
+    variant === "completed" ? `Completed ${timeAgo(t.completed_at!)}`
+    : unpaid > 0 ? `${unpaid} still paying`
+    : p.paid > 0 && p.paid >= p.size ? "Everyone has paid"
+    : Number(t.total_members ?? 0) > 0 ? "Everyone has paid"
+    : "Waiting for the first booking";
+  const date = fmtTripDate(t.selected_date);
+
+  // The toggle is a sibling of the link, never inside it: a button inside an
+  // <a> is invalid and the browser drops its clicks.
+  return (
+    <div className="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 kp-row-link">
+      <CompleteToggle done={variant === "completed"} busy={pending} onClick={() => onToggleComplete(t, variant !== "completed")} />
+      <Link to={`/pro/trips/${t.id}`} className="flex-1 min-w-0 grid grid-cols-[56px,minmax(0,1fr)] md:grid-cols-[72px,minmax(0,2.2fr),minmax(0,1.6fr),minmax(0,1fr)] items-center gap-x-4 gap-y-2">
+        <Cover src={imageUrl(d?.trip.coverUrl ?? null)} city={t.destination || ""} className="kp-cover-sm w-14 h-14 md:w-[72px] md:h-[54px] rounded-lg row-span-2 md:row-span-1" />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-[15px] font-bold truncate">{tripName(t)}</span>
+            {variant === "active" && <span className="hidden sm:inline-flex"><Pill tone={status.tone}>{status.label}</Pill></span>}
           </div>
-          <div className="min-w-0">
-            <div className="text-xs font-semibold truncate">{name}</div>
-            <div className="text-xs text-muted-foreground mt-0.5 truncate">
-              {trip.origin ? `${trip.origin} → ` : ""}{trip.destination}
-              {trip.days ? ` · ${trip.days}d` : ""}
-              {trip.total_collected > 0 ? ` · ${fmtNGN(trip.total_collected)}` : ""}
-            </div>
+          <div className="text-[13px] text-muted-foreground truncate mt-0.5">
+            {[date, t.destination, t.days ? `${t.days} ${t.days === 1 ? "day" : "days"}` : null].filter(Boolean).join(" · ")}
           </div>
         </div>
-        <div>
-          <Chip tone={statusInfo.tone}>{statusInfo.label}</Chip>
+        <div className="min-w-0">
+          <PlacesStrip places={p} size="sm" />
+          <div className="text-[13px] text-muted-foreground mt-1.5 tabular-nums">
+            <b className="text-foreground">{p.paid}</b> of {p.size || "—"} paid · {next}
+          </div>
         </div>
-        <div className="tabular-nums text-xs text-muted-foreground">
-          {joined > 0 ? (
-            <>
-              <span className="text-foreground font-medium">{joined}</span> joined
-              {pendingCount > 0 && <span className="block text-xs">{pendingCount} unpaid</span>}
-            </>
-          ) : trip.squad_size ? (
-            `${trip.squad_size} seats`
-          ) : "—"}
-        </div>
-        <div>
-          {trip.squad_size ? (
-            <div className="flex items-center gap-2">
-              <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
-                <div className="h-full bg-gradient-primary transition-all" style={{ width: `${pct}%` }} />
-              </div>
-              <span className="tabular-nums text-xs text-muted-foreground shrink-0">{trip.paid_count}/{denom || "—"}</span>
-            </div>
-          ) : (
-            <span className="text-muted-foreground text-xs">—</span>
-          )}
-        </div>
-        <div className={`text-xs ${variant !== "completed" && statusInfo.tone === "warn" ? "text-yellow-700 dark:text-yellow-400" : "text-muted-foreground"}`}>
-          {actionText}
-        </div>
-        <div className="pr-5 text-right text-xs font-medium text-muted-foreground group-hover:text-foreground transition-colors whitespace-nowrap">
-          Manage →
+        <div className="hidden md:block text-right">
+          <div className="text-[15px] font-bold tabular-nums">{fmtNGN(collected)}</div>
+          <div className="text-xs text-muted-foreground">collected</div>
         </div>
       </Link>
     </div>
   );
-};
+}
 
-/**
- * "Where's my money" — read-only. Recording a payout is deliberately an
- * admin-only action (backend enforces it too); this tab is the agency's
- * transparency window onto the same ledger, not a control panel.
- */
 /** Shown in place of the Money tab while bookkeeping is a locked premium feature. */
 const MoneyLocked = () => (
-  <div className="kj-card p-8 md:p-10 text-center max-w-xl mx-auto">
+  <Panel className="p-8 text-center max-w-xl">
     <PremiumTag />
-    <h2 className="font-display text-2xl md:text-3xl mt-4">Bookkeeping is coming</h2>
-    <p className="text-sm md:text-base text-muted-foreground mt-3 leading-relaxed">
-      Every naira in, every payout out, tracked and exportable — no spreadsheet. It's a Premium feature, and it's on the way.
+    <h2 className="kp-h2 mt-4">Bookkeeping is coming</h2>
+    <p className="text-[15px] text-muted-foreground mt-2 leading-relaxed">
+      Every naira in, every payout out, tracked and exportable. It's on the way.
     </p>
-  </div>
+  </Panel>
 );
 
-const MoneyTab = () => {
-  const { getIdToken } = useAuth();
-  const [trips, setTrips] = useState<ProMoneyTrip[]>([]);
-  const [totals, setTotals] = useState({ collected: 0, paidOut: 0, outstanding: 0 });
-  const [loading, setLoading] = useState(true);
+/** "Where's my money" — read-only. Payouts are recorded by Karije, not here. */
+function MoneyTab({ trips, feePercent, loading }: { trips: MoneyTrip[]; feePercent: number; loading: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
-
-  useEffect(() => {
-    const token = getIdToken();
-    if (!token) return;
-    api.getProMoney(token)
-      .then(d => { setTrips(d.trips); setTotals(d.totals); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [getIdToken]);
+  // Totals are summed from the rows as shown, so the strip and the table agree to the naira.
+  const totals = useMemo(() => trips.reduce(
+    (a, t) => {
+      const s = moneySplit({ collected: t.collected, karijeFee: t.karijeFee ?? 0, paidOut: t.paidOut });
+      return { collected: a.collected + s.collected, karijeFee: a.karijeFee + s.fee, paidOut: a.paidOut + s.paidOut, toCome: a.toCome + s.toCome, yours: a.yours + s.yours };
+    },
+    { collected: 0, karijeFee: 0, paidOut: 0, toCome: 0, yours: 0 },
+  ), [trips]);
 
   if (loading) {
-    return <div className="px-6 py-12 text-center"><div className="w-6 h-6 rounded-full border-2 border-signal border-t-transparent animate-spin mx-auto" /></div>;
+    return <div className="py-16 grid place-items-center text-muted-foreground"><Spinner className="w-6 h-6" /></div>;
   }
 
   return (
-    <>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
-        {[
-          { label: "Collected",        value: totals.collected },
-          { label: "Paid out to you",  value: totals.paidOut },
-          { label: "Held — not out yet", value: totals.outstanding, accent: totals.outstanding > 0 },
-        ].map(s => (
-          <div key={s.label} className="rounded-2xl border border-line bg-card p-5">
-            <div className="text-xs font-medium text-muted-foreground">{s.label}</div>
-            <div className={`font-display text-xl font-semibold mt-0.5 tabular-nums ${s.accent ? "text-amber-600 dark:text-amber-400" : ""}`}>{fmtNGN(s.value)}</div>
-          </div>
-        ))}
-      </div>
+    <div className="space-y-6">
+      <MoneyStrip m={totals} feePercent={feePercent} />
 
-      {trips.length === 0 ? (
-        <div className="rounded-3xl border border-line bg-card px-6 py-16 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-secondary border border-line-strong grid place-items-center mx-auto mb-4">
-            <IconMoney className="w-5 h-5 text-muted-foreground" />
-          </div>
-          <h3 className="font-display font-semibold text-lg mb-1">Nothing collected yet</h3>
-          <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-            Once a traveller pays into one of your trips, it shows up here.
+      <Panel
+        title="By trip"
+        id="h-money-trips"
+        action={<span className="text-[13px] text-muted-foreground hidden sm:inline">{trips.length} {trips.length === 1 ? "trip" : "trips"} holding money</span>}
+      >
+        {trips.length === 0 ? (
+          <p className="mx-5 mb-5 rounded-xl border border-dashed border-input px-4 py-4 text-[15px] text-muted-foreground">
+            Nothing collected yet. Once a traveller pays into one of your trips, it shows here with Karije's fee and what's yours.
           </p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {trips.map(t => (
-            <div key={t.tripId} className="rounded-2xl border border-line bg-card overflow-hidden">
-              <button
-                onClick={() => setOpen(open === t.tripId ? null : t.tripId)}
-                className="w-full flex items-center gap-4 p-4 text-left hover:bg-secondary/40 transition-colors"
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium truncate">{t.name}</span>
-                    {t.outstanding > 0 && (
-                      <span className={`shrink-0 text-xs font-medium px-2 py-0.5 border ${
- t.readyToDisburse
- ? "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300"
- : "bg-secondary text-muted-foreground border-border"
- }`}>
-                        {t.readyToDisburse ? "Ready — awaiting payout" : `Collecting — ${t.paidCount}/${t.squadSize || "?"} paid`}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-0.5">
-                    {t.paidCount} paid · {fmtNGN(t.collected)} in{t.tripDate ? ` · ${t.tripDate}` : ""}
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className={`font-semibold tabular-nums text-sm ${t.outstanding > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>
-                    {fmtNGN(t.outstanding > 0 ? t.outstanding : t.paidOut)}
-                  </div>
-                  <div className="text-xs text-muted-foreground">{t.outstanding > 0 ? "still held" : "paid to you"}</div>
-                </div>
-                <span className="text-muted-foreground text-xs">{open === t.tripId ? "▲" : "▼"}</span>
-              </button>
-              {open === t.tripId && <MoneyTripDetail tripId={t.tripId} />}
+        ) : (
+          <>
+            {/* Desktop: a real table, numbers right-aligned and summed at the foot. */}
+            <div className="hidden md:block">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-[13px] text-muted-foreground">
+                    <th className="text-left font-normal py-2 pl-5">Trip</th>
+                    <th className="text-right font-normal py-2 px-3">Collected</th>
+                    <th className="text-right font-normal py-2 px-3">Karije {feePercent}%</th>
+                    <th className="text-right font-normal py-2 px-3">Yours</th>
+                    <th className="text-right font-normal py-2 px-3">Paid out</th>
+                    <th className="text-right font-normal py-2 px-3">Still to come</th>
+                    <th className="w-10 pr-3" aria-label="Details" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {trips.map(t => {
+                    const s = moneySplit({ collected: t.collected, karijeFee: t.karijeFee ?? 0, paidOut: t.paidOut });
+                    const isOpen = open === t.tripId;
+                    return (
+                      <Fragment key={t.tripId}>
+                        <tr className="border-t border-border/70 kp-row-link cursor-pointer" onClick={() => setOpen(isOpen ? null : t.tripId)}>
+                          <td className="py-3.5 pl-5 pr-3">
+                            <div className="font-bold truncate max-w-[22rem]">{t.name}</div>
+                            <div className="text-[13px] text-muted-foreground">
+                              {t.paidCount} of {t.squadSize || "—"} paid in full{t.tripDate ? ` · ${fmtTripDate(t.tripDate)}` : ""}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-3 text-right tabular-nums">{fmtNGN(s.collected)}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums text-muted-foreground">−{fmtNGN(s.fee)}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums font-bold">{fmtNGN(s.yours)}</td>
+                          <td className={`py-3.5 px-3 text-right tabular-nums ${s.paidOut ? "" : "text-muted-foreground"}`}>{fmtNGN(s.paidOut)}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums font-bold">{fmtNGN(s.toCome)}</td>
+                          <td className="pr-4 text-right">
+                            <button
+                              type="button"
+                              aria-expanded={isOpen}
+                              aria-label={`${isOpen ? "Hide" : "Show"} payouts for ${t.name}`}
+                              onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? null : t.tripId); }}
+                              className="w-8 h-8 grid place-items-center rounded-lg hover:bg-secondary"
+                            >
+                              <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                            </button>
+                          </td>
+                        </tr>
+                        {isOpen && (
+                          <tr><td colSpan={7} className="px-5 pb-4"><MoneyTripDetail tripId={t.tripId} /></td></tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-border">
+                    <td className="py-3.5 pl-5 font-bold">All trips</td>
+                    <td className="py-3.5 px-3 text-right tabular-nums font-bold">{fmtNGN(totals.collected)}</td>
+                    <td className="py-3.5 px-3 text-right tabular-nums text-muted-foreground">−{fmtNGN(totals.karijeFee)}</td>
+                    <td className="py-3.5 px-3 text-right tabular-nums font-bold">{fmtNGN(totals.yours)}</td>
+                    <td className="py-3.5 px-3 text-right tabular-nums font-bold">{fmtNGN(totals.paidOut)}</td>
+                    <td className="py-3.5 px-3 text-right tabular-nums font-bold">{fmtNGN(totals.toCome)}</td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
             </div>
-          ))}
-        </div>
-      )}
-    </>
-  );
-};
 
-const MoneyTripDetail = ({ tripId }: { tripId: string }) => {
+            {/* Phone: each trip is a card with its five figures in a well. */}
+            <ul className="md:hidden kp-rows">
+              {trips.map(t => {
+                const s = moneySplit({ collected: t.collected, karijeFee: t.karijeFee ?? 0, paidOut: t.paidOut });
+                const isOpen = open === t.tripId;
+                return (
+                  <li key={t.tripId} className="px-4 py-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-bold truncate">{t.name}</div>
+                        <div className="text-[13px] text-muted-foreground">{t.paidCount} of {t.squadSize || "—"} paid in full</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-bold tabular-nums">{fmtNGN(s.toCome)}</div>
+                        <div className="text-xs text-muted-foreground">still to come</div>
+                      </div>
+                    </div>
+                    <MoneyBar m={{ collected: s.collected, karijeFee: s.fee, paidOut: s.paidOut }} />
+                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
+                      <dt className="text-muted-foreground">Collected</dt><dd className="text-right tabular-nums">{fmtNGN(s.collected)}</dd>
+                      <dt className="text-muted-foreground">Karije {feePercent}%</dt><dd className="text-right tabular-nums">−{fmtNGN(s.fee)}</dd>
+                      <dt className="text-muted-foreground">Yours</dt><dd className="text-right tabular-nums font-bold">{fmtNGN(s.yours)}</dd>
+                      <dt className="text-muted-foreground">Paid out</dt><dd className="text-right tabular-nums">{fmtNGN(s.paidOut)}</dd>
+                    </dl>
+                    <button type="button" onClick={() => setOpen(isOpen ? null : t.tripId)} aria-expanded={isOpen} className="kp-link mt-3 text-[13px]">
+                      {isOpen ? "Hide payouts" : "Payouts and account"}
+                    </button>
+                    {isOpen && <div className="mt-3"><MoneyTripDetail tripId={t.tripId} /></div>}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </Panel>
+
+      <p className="text-[13px] text-muted-foreground max-w-[70ch]">
+        {feeSentence(feePercent)} Karije holds what travellers pay until it pays you, so a trip that doesn't run can still be refunded.
+      </p>
+    </div>
+  );
+}
+
+function MoneyTripDetail({ tripId }: { tripId: string }) {
   const { getIdToken } = useAuth();
   const [data, setData] = useState<(ProMoneyTrip & { payouts: ProPayout[] }) | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const token = getIdToken();
     if (!token) return;
-    api.getProMoneyTrip(tripId, token).then(setData).catch(() => {});
+    api.getProMoneyTrip(tripId, token).then(setData).catch(() => setFailed(true));
   }, [tripId, getIdToken]);
 
-  if (!data) return <div className="px-4 pb-4 text-xs text-muted-foreground border-t border-border pt-3">Loading…</div>;
+  if (failed) return <p className="text-[13px] text-muted-foreground">Couldn't load the payouts for this trip.</p>;
+  if (!data) return <p className="text-[13px] text-muted-foreground">Loading payouts…</p>;
 
   return (
-    <div className="border-t border-border p-4 space-y-3 bg-secondary/20">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-        {[
-          ["Collected", data.collected],
-          ["Due to you", data.dueToOrganiser],
-          ["Paid out", data.paidOut],
-          ["Still held", data.outstanding],
-        ].map(([label, value]) => (
-          <div key={String(label)}>
-            <div className="text-muted-foreground">{label}</div>
-            <div className="tabular-nums font-medium">{fmtNGN(Number(value))}</div>
-          </div>
-        ))}
-      </div>
+    <div className="kp-well !p-4 space-y-3 text-[13px]">
       {data.payoutAccount ? (
-        <div className="text-xs text-muted-foreground">
-          Pays out to: <span className="font-medium text-foreground">{data.payoutAccount.accountName}</span> · {data.payoutAccount.accountNo}
-        </div>
+        <p>Pays out to <b>{data.payoutAccount.accountName}</b> · {data.payoutAccount.accountNo}</p>
       ) : (
-        <div className="text-xs text-amber-600 dark:text-amber-400">
-          No payout account on file for this trip — add one under Settings before it's ready to release.
-        </div>
+        <p className="text-[#7a4a06]">No payout account on this trip yet. <Link to="/pro/setup" className="font-bold underline">Add one in settings</Link> before it's ready to pay out.</p>
       )}
-      {data.payouts.length > 0 && (
-        <div>
-          <div className="text-xs text-muted-foreground mb-1.5">Payout history</div>
-          <ul className="space-y-1">
-            {data.payouts.map(p => (
-              <li key={p.id} className="flex items-center gap-3 text-xs bg-card border border-border rounded-lg px-3 py-2">
-                <span className="tabular-nums font-medium">{fmtNGN(p.amount)}</span>
-                <span className="flex-1 text-muted-foreground truncate">{p.note || "—"}</span>
-                <span className="text-muted-foreground">{p.paid_at ? new Date(p.paid_at * 1000).toLocaleDateString() : "pending"}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {data.payouts.length > 0 ? (
+        <ul className="space-y-1.5">
+          {data.payouts.map(p => (
+            <li key={p.id} className="flex items-center gap-3">
+              <span className="tabular-nums font-bold w-28">{fmtNGN(p.amount)}</span>
+              <span className="flex-1 text-muted-foreground truncate">{p.note || "Payout"}</span>
+              <span className="text-muted-foreground">{p.paid_at ? fmtDate(p.paid_at) : "Pending"}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground">No payouts yet on this trip.</p>
       )}
     </div>
   );
-};
+}
 
-const TAB_META: Record<ProNav, { title: string; subtitle: string }> = {
-  overview:  { title: "Overview",  subtitle: "How the business is doing, at a glance." },
-  trips:     { title: "Trips",     subtitle: "Every trip still in motion, and who still needs chasing." },
-  completed: { title: "Completed", subtitle: "Trips you've marked done. Reopen any of them if that changes." },
-  money:     { title: "Money",     subtitle: "What's collected, what's held, and what's already been paid out to you." },
-  templates: { title: "Templates", subtitle: "A shape you run again — the same stops, only the dates move." },
-  settings:  { title: "Settings",  subtitle: "How your agency shows up to the squads you send this to." },
+const TAB_META: Record<ProNav, { title: string }> = {
+  overview:  { title: "Overview" },
+  trips:     { title: "Trips" },
+  completed: { title: "Completed" },
+  money:     { title: "Money" },
+  templates: { title: "Templates" },
+  settings:  { title: "Settings" },
 };
 
 const isTab = (v: string | null): v is ProNav =>
@@ -437,16 +455,20 @@ const isTab = (v: string | null): v is ProNav =>
 const ProDashboard = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading, getIdToken } = useAuth();
+  const feePercent = useFeePercent();
   const [data, setData] = useState<DashboardData | null>(null);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState("");
   const [templates, setTemplates] = useState<TripTemplate[]>([]);
+  const [details, setDetails] = useState<Record<string, AgencyTripDetail>>({});
+  const [moneyTrips, setMoneyTrips] = useState<MoneyTrip[]>([]);
+  const [moneyLoading, setMoneyLoading] = useState(!PREMIUM_LOCKED);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [flash, setFlash] = useState("");
 
-  // The tab lives in the URL so the sidebar can link straight to it from the
-  // builder and the trip page, and so a reload or a back press keeps its place.
   const [params] = useSearchParams();
   const raw = params.get("tab");
   const activeTab: ProNav = isTab(raw) ? raw : "overview";
@@ -459,9 +481,15 @@ const ProDashboard = () => {
     try {
       const d = await api.getProDashboard(token);
       setData(d);
+      // Each open trip's own page data carries its photo, who is holding a
+      // place and until when, and its money — the overview is built from it.
+      const ids = d.trips.filter(t => !t.completed_at && t.agent_id).slice(0, 12).map(t => t.id);
+      const results = await Promise.allSettled(ids.map(id => api.getAgencyTrip(id, token)));
+      const next: Record<string, AgencyTripDetail> = {};
+      results.forEach((r, i) => { if (r.status === "fulfilled") next[ids[i]] = r.value; });
+      setDetails(next);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Could not load dashboard.";
-      // If no agency profile → redirect to setup
+      const msg = err instanceof Error ? err.message : "Could not load the dashboard.";
       if (msg.includes("No agency") || (err as { status?: number })?.status === 404) {
         navigate("/pro/setup");
         return;
@@ -472,8 +500,19 @@ const ProDashboard = () => {
     }
   }, [getIdToken, navigate]);
 
-  // Templates load beside the dashboard rather than inside it: a failure here
-  // is not a reason to show an error where the trips and the money are.
+  const loadMoney = useCallback(async () => {
+    if (PREMIUM_LOCKED) return;
+    const token = getIdToken();
+    if (!token) return;
+    try {
+      const d = await api.getProMoney(token) as { trips: MoneyTrip[]; totals: MoneyTotals };
+      setMoneyTrips(d.trips);
+    } catch { setMoneyTrips([]); }
+    finally { setMoneyLoading(false); }
+  }, [getIdToken]);
+
+  // Templates load beside the dashboard: a failure here is not a reason to
+  // show an error where the trips and the money are.
   const loadTemplates = useCallback(async () => {
     const token = getIdToken();
     if (!token) return;
@@ -493,13 +532,11 @@ const ProDashboard = () => {
     try {
       await api.deleteTripTemplate(t.id, token);
     } catch {
-      setTemplates(before); // put it back — the delete never landed
+      setTemplates(before);
     }
   }
 
-  /** Optimistic complete/reopen — flips the row immediately (so it jumps
-   *  tabs without waiting on the network) and puts it back if the save
-   *  fails, the same pattern removeTemplate above already uses. */
+  /** Optimistic complete/reopen; puts the row back if the save fails. */
   async function setCompleted(trip: TripRow, completed: boolean) {
     const token = getIdToken();
     if (!token) return;
@@ -507,9 +544,7 @@ const ProDashboard = () => {
     setPendingIds(prev => new Set(prev).add(trip.id));
     setData(prev => prev && {
       ...prev,
-      trips: prev.trips.map(t => t.id === trip.id
-        ? { ...t, completed_at: completed ? Math.floor(Date.now() / 1000) : null }
-        : t),
+      trips: prev.trips.map(t => t.id === trip.id ? { ...t, completed_at: completed ? Math.floor(Date.now() / 1000) : null } : t),
     });
     try {
       await api.updateAgencyTrip(trip.id, { completed }, token);
@@ -523,18 +558,45 @@ const ProDashboard = () => {
     }
   }
 
-  useEffect(() => {
-    document.title = "Pro Dashboard · Karije";
-    if (!authLoading && !user) {
-      navigate("/pro/setup");
+  async function runAction(a: Attention) {
+    if (!a.action) return;
+    if (a.action.kind === "copy") {
+      navigator.clipboard?.writeText(a.action.url);
+      setFlash("Link copied. Paste it in your WhatsApp groups.");
+      return;
     }
+    if (a.action.kind !== "remind") return;
+    const token = getIdToken();
+    if (!token) return;
+    setBusyAction(a.key);
+    setFlash("");
+    try {
+      const res = await api.remindAgencyTrip(a.action.tripId, a.action.ids, token);
+      const reason = res.results?.[0]?.reason;
+      setFlash(
+        res.message ? res.message
+        : res.sent ? `Reminder sent to ${res.sent} ${res.sent === 1 ? "person" : "people"}.`
+        : reason === "too_soon" ? "Already chased in the last hour. Give it a moment."
+        : reason === "unreachable" ? "No way to reach them yet: email delivery isn't set up."
+        : "Nothing was sent."
+      );
+    } catch (e) {
+      setFlash(e instanceof Error ? e.message : "Could not send the reminder.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  useEffect(() => {
+    document.title = "Organiser dashboard · Karije";
+    if (!authLoading && !user) navigate("/pro/setup");
   }, [authLoading, user, navigate]);
 
   useEffect(() => {
-    if (user) { load(); loadTemplates(); }
-  }, [user, load, loadTemplates]);
+    if (user) { load(); loadTemplates(); loadMoney(); }
+  }, [user, load, loadTemplates, loadMoney]);
 
-  const trips = data?.trips ?? [];
+  const trips = useMemo(() => data?.trips ?? [], [data]);
   const openTrips      = useMemo(() => trips.filter(t => !t.completed_at), [trips]);
   const completedTrips = useMemo(
     () => [...trips.filter(t => t.completed_at)].sort((a, b) => (b.completed_at ?? 0) - (a.completed_at ?? 0)),
@@ -553,14 +615,30 @@ const ProDashboard = () => {
     return openTrips.filter(t => {
       if (statusFilter !== "all" && t.status !== statusFilter) return false;
       if (!q) return true;
-      const hay = `${t.title || ""} ${t.destination || ""} ${t.origin || ""}`.toLowerCase();
-      return hay.includes(q);
+      return `${t.title || ""} ${t.destination || ""} ${t.origin || ""}`.toLowerCase().includes(q);
     });
   }, [openTrips, statusFilter, search]);
 
-  const recentTrips = useMemo(() => [...trips].sort((a, b) => b.created_at - a.created_at).slice(0, 5), [trips]);
+  const agent = data?.agent ?? null;
+  const hasPayoutAccount = !!(agent as { payout_account_no?: string | null } | null)?.payout_account_no;
+  const attention = useMemo(() => buildAttention(openTrips, details, hasPayoutAccount), [openTrips, details, hasPayoutAccount]);
+  const actionable = attention.filter(a => a.tone !== "info").length;
 
-  // ── Loading state ──────────────────────────────────────────────────────────
+  const moneyTotals = useMemo(() => moneyTrips.reduce(
+    (a, t) => ({ collected: a.collected + t.collected, karijeFee: a.karijeFee + (t.karijeFee ?? 0), paidOut: a.paidOut + t.paidOut }),
+    { collected: 0, karijeFee: 0, paidOut: 0 },
+  ), [moneyTrips]);
+  const toCome = moneySplit(moneyTotals).toCome;
+
+  const upcoming = useMemo(() => openTrips
+    .filter(t => { const d = daysUntil(t.selected_date); return d !== null && d >= 0; })
+    .sort((a, b) => String(a.selected_date).localeCompare(String(b.selected_date))), [openTrips]);
+  const cardTrips = useMemo(() => {
+    const dated = upcoming;
+    const rest = openTrips.filter(t => !dated.includes(t));
+    return [...dated, ...rest];
+  }, [upcoming, openTrips]);
+
   if (authLoading || (!data && !error && user)) {
     return (
       <main className="min-h-screen bg-background grid place-items-center">
@@ -568,431 +646,372 @@ const ProDashboard = () => {
       </main>
     );
   }
-
   if (!user) return null;
 
-  const agent = data?.agent ?? null;
   const summary = data?.summary ?? null;
+  const owing = openTrips.reduce((s, t) => {
+    const d = details[t.id];
+    return s + (d ? d.squad.filter(x => !x.paid && x.status !== "released").length : unpaidOf(t));
+  }, 0);
+  const owingTrips = openTrips.filter(t => {
+    const d = details[t.id];
+    return d ? d.squad.some(x => !x.paid && x.status !== "released") : unpaidOf(t) > 0;
+  }).length;
 
-  const agencyName  = agent?.agency_name || "";
-  const agencyLogo  = imageUrl(agent?.logo_image_id ? `/api/trip-image/${agent.logo_image_id}` : null);
-  const agentColor  = agent?.color || "#0B0B0B";
-  const initials    = agencyName.trim().split(/\s+/).filter(Boolean).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "??";
+  const finding =
+    activeTab === "overview"
+      ? openTrips.length === 0
+        ? "Build a trip, share one link, and see who books and pays right here."
+        : `${owing > 0 ? `${owing} ${owing === 1 ? "traveller is" : "travellers are"} still paying on ${owingTrips} ${owingTrips === 1 ? "trip" : "trips"}.` : "Everyone who booked has paid."}${!PREMIUM_LOCKED ? ` ${fmtNGN(toCome)} is still to come to you.` : ""}`
+    : activeTab === "trips" ? `${openTrips.length} ${openTrips.length === 1 ? "trip" : "trips"} still running. Tick the circle once a trip has happened.`
+    : activeTab === "completed" ? "Trips you've marked done. Share links and receipts keep working."
+    : activeTab === "money" ? "What travellers paid, what Karije keeps, and what's yours."
+    : activeTab === "templates" ? "A trip you run again: the same stops, only the dates move."
+    : "How you show up to travellers, and how Karije pays you.";
 
   return (
     <ProShell
       active={activeTab}
       title={TAB_META[activeTab].title}
-      subtitle={TAB_META[activeTab].subtitle}
+      subtitle={finding}
       agent={agent}
-      tripCount={openTrips.length}
-      completedCount={completedTrips.length}
-      templateCount={templates.length}
+      attentionCount={actionable}
       actions={
         <>
-          {activeTab !== "templates" && activeTab !== "settings" && (
+          {(activeTab === "overview" || activeTab === "trips" || activeTab === "money") && (
             <button
-              onClick={load}
+              onClick={() => { load(); loadMoney(); }}
               disabled={fetching}
-              className="w-8 h-8 grid place-items-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors disabled:opacity-40"
+              className="kp-btn-ghost !px-0 w-[38px]"
               title="Refresh"
+              aria-label="Refresh"
             >
               <RefreshCw className={`w-4 h-4 ${fetching ? "animate-spin" : ""}`} />
             </button>
           )}
-          <Link
-            to="/pro/trips/new"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm bg-signal text-ink px-3 sm:px-4 py-2 hover:-translate-y-0.5 transition-transform font-bold"
-          >
-            <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
-            <span className="hidden sm:inline">New trip</span>
+          <Link to="/pro/trips/new" className="kp-btn">
+            <Plus className="w-4 h-4" strokeWidth={2.5} />
+            New trip
           </Link>
         </>
       }
     >
-      {/* Error banner */}
       {error && (
-        <div className="mb-6 rounded-2xl bg-destructive/10 ring-1 ring-destructive/20 px-5 py-4 flex items-center justify-between gap-4">
-          <p className="text-sm text-destructive">{error}</p>
-          <button onClick={load} className="text-xs underline text-muted-foreground shrink-0">Retry</button>
+        <div className="mb-6 rounded-xl bg-[#ffedea] text-[#831c1e] px-4 py-3 flex items-center justify-between gap-4 text-sm">
+          <p>{error}</p>
+          <button onClick={load} className="font-bold underline shrink-0">Retry</button>
         </div>
       )}
 
-      {/* ── Overview tab ──────────────────────────────────────────────────── */}
-      {activeTab === "overview" && summary && (
-        <>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
-            <KPI
-              icon={<IconTrips className="w-5 h-5" />}
-              label="Active trips"
-              value={String(summary.active_trips)}
-              sub="unlimited on Pro"
-              accent="#F5C518"
-              solid
-              to="/pro/dashboard?tab=trips"
-            />
-            <KPI
-              icon={<IconCompleted className="w-5 h-5" />}
-              label="Trips completed"
-              value={String(summary.trips_completed)}
-              sub="all time"
-              accent="#10b981"
-              to="/pro/dashboard?tab=completed"
-            />
-            <KPI
-              icon={<Wallet className="w-5 h-5" />}
-              label="Total collected"
-              value={summary.total_collected > 0 ? fmtNGN(summary.total_collected) : "₦0"}
-              sub={summary.revenue_mtd > 0 ? `${fmtNGN(summary.revenue_mtd)} this month` : "via Paystack"}
-              accent="#0B0B0B"
-              to="/pro/dashboard?tab=money"
-            />
-            <KPI
-              icon={<Clock className="w-5 h-5" />}
-              label="Pending payments"
-              value={String(summary.pending_payments)}
-              sub={summary.pending_payments > 0 ? "needs a follow-up" : "all clear"}
-              accent={summary.pending_payments > 0 ? "#ef4444" : "#10b981"}
-              to="/pro/dashboard?tab=money"
-            />
-          </div>
-
-          {/* Insights — real numbers derived from the trips above, not
-              estimates: link opens, and the two steps between "someone
-              looked" and "someone paid". */}
-          <div className="text-xs font-medium text-muted-foreground mb-2 mt-6">Insights</div>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-            <KPI
-              icon={<Eye className="w-5 h-5" />}
-              label="Link views"
-              value={String(summary.total_views)}
-              sub="every open of a share link"
-              accent="#06b6d4"
-            />
-            <KPI
-              icon={<Users className="w-5 h-5" />}
-              label="View → join rate"
-              value={summary.join_rate_pct !== null ? `${summary.join_rate_pct}%` : "—"}
-              sub={summary.join_rate_pct !== null ? "of link opens join" : "no traffic yet"}
-              accent="#8b5cf6"
-            />
-            <KPI
-              icon={<CreditCard className="w-5 h-5" />}
-              label="Join → paid rate"
-              value={summary.payment_rate_pct !== null ? `${summary.payment_rate_pct}%` : "—"}
-              sub={summary.payment_rate_pct !== null ? "of joiners pay" : "no joins yet"}
-              accent="#f59e0b"
-            />
-            <KPI
-              icon={<Trophy className="w-5 h-5" />}
-              label="Top performer"
-              value={summary.top_trip ? summary.top_trip.title : "—"}
-              sub={summary.top_trip ? `${fmtNGN(summary.top_trip.collected)} collected` : "no trips collecting yet"}
-              accent="#ec4899"
-            />
-          </div>
-
-          {/* Recent activity — a taste of what's moving, not the full list. */}
-          <div className="rounded-3xl border border-line bg-card overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <h2 className="font-display font-semibold text-sm">Recent trips</h2>
-              <Link to="/pro/dashboard?tab=trips" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
-                View all →
-              </Link>
-            </div>
-            {recentTrips.length === 0 ? (
-              <div className="px-6 py-12 text-center">
-                <p className="text-sm text-muted-foreground mb-4">Nothing built yet.</p>
-                <Link
-                  to="/pro/trips/new"
-                  className="inline-flex items-center gap-2 bg-signal text-ink px-4 py-2 text-xs font-bold hover:-translate-y-0.5 transition-transform"
-                >
-                  Build your first trip →
-                </Link>
-              </div>
-            ) : (
-              recentTrips.map(t => {
-                const statusInfo = STATUS_MAP[t.status] ?? { label: t.status, tone: "default" as const };
-                const name = t.title || t.destination || "Unknown";
-                return (
-                  <Link
-                    key={t.id}
-                    to={`/pro/trips/${t.id}`}
-                    className="flex items-center gap-3 px-5 py-3 border-t border-border last:border-b-0 hover:bg-secondary/40 transition-colors"
-                  >
-                    <div
-                      className="w-7 h-7 rounded-lg grid place-items-center text-xs font-display font-bold text-white shrink-0"
-                      style={{ backgroundColor: rowAccent(t.id) }}
-                    >
-                      {name.slice(0, 1).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold truncate">{name}</div>
-                    </div>
-                    {t.completed_at ? (
-                      <span className="text-xs text-muted-foreground shrink-0">Completed {timeAgo(t.completed_at)}</span>
-                    ) : (
-                      <Chip tone={statusInfo.tone}>{statusInfo.label}</Chip>
-                    )}
-                    {t.total_collected > 0 && (
-                      <span className="text-xs tabular-nums text-muted-foreground shrink-0 w-24 text-right">{fmtNGN(t.total_collected)}</span>
-                    )}
-                  </Link>
-                );
-              })
-            )}
-          </div>
-        </>
+      {flash && (
+        <p role="status" className="mb-5 rounded-xl bg-secondary/70 px-4 py-3 text-sm flex items-center justify-between gap-3">
+          {flash}
+          <button onClick={() => setFlash("")} className="text-muted-foreground hover:text-foreground text-[13px] font-bold shrink-0">Dismiss</button>
+        </p>
       )}
 
-      {/* ── Trips tab ─────────────────────────────────────────────────────── */}
+      {/* ── Overview ─────────────────────────────────────────────────────── */}
+      {activeTab === "overview" && summary && (
+        <div className="flex flex-col gap-6 sm:gap-8">
+          {/* On a phone the things to do come first, then the money. */}
+          {!PREMIUM_LOCKED && (
+            <section aria-labelledby="h-money-now" className="order-2 lg:order-none">
+              <div className="flex items-baseline justify-between gap-4 mb-3">
+                <h2 id="h-money-now" className="kp-h2">Your money</h2>
+                <Link to="/pro/dashboard?tab=money" className="kp-link text-[13px]">By trip</Link>
+              </div>
+              <MoneyStrip m={moneyTotals} feePercent={feePercent} />
+              <p className="text-[13px] text-muted-foreground mt-2.5">{feeSentence(feePercent)}</p>
+            </section>
+          )}
+
+          <div className="contents lg:grid gap-6 lg:grid-cols-[minmax(0,1.7fr),minmax(0,1fr)] items-start">
+            <Panel
+              title="Needs you today"
+              id="h-attention"
+              className="order-1 lg:order-none"
+              action={attention.length > 0 ? <span className="text-[13px] text-muted-foreground tabular-nums">{attention.length} {attention.length === 1 ? "thing" : "things"}</span> : undefined}
+            >
+              {attention.length === 0 ? (
+                <p className="mx-5 mb-5 rounded-xl border border-dashed border-input px-4 py-4 text-[15px] text-muted-foreground">
+                  {openTrips.length === 0 ? "Nothing yet. Build your first trip and this fills with who to chase." : "Nothing needs you right now. Everyone who booked has paid."}
+                </p>
+              ) : (
+                <ul className="kp-rows pb-1">
+                  {attention.slice(0, 7).map(a => (
+                    <li key={a.key} className="flex items-center gap-3 px-5 py-3 min-h-[64px]">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${a.tone === "now" ? "bg-[#c4242a]" : a.tone === "soon" ? "bg-signal" : "bg-input"}`}
+                        aria-label={a.tone === "now" ? "Urgent" : a.tone === "soon" ? "Soon" : "Worth doing"}
+                      />
+                      <div className="flex-1 min-w-0">
+                        {a.tripId ? (
+                          <Link to={`/pro/trips/${a.tripId}`} className="block text-[15px] font-bold leading-snug hover:underline underline-offset-2">{a.title}</Link>
+                        ) : (
+                          <p className="text-[15px] font-bold leading-snug">{a.title}</p>
+                        )}
+                        <p className="text-[13px] text-muted-foreground line-clamp-2">{a.detail}</p>
+                      </div>
+                      {a.action && (a.action.kind === "link" ? (
+                        <Link to={a.action.to} className="kp-btn-ghost kp-btn-sm shrink-0">{a.action.label}</Link>
+                      ) : (
+                        <button type="button" onClick={() => runAction(a)} disabled={busyAction === a.key} className="kp-btn-ghost kp-btn-sm shrink-0">
+                          {busyAction === a.key ? <Spinner className="w-3.5 h-3.5" /> : a.action.kind === "copy" ? <Link2 className="w-3.5 h-3.5" /> : null}
+                          {a.action.label}
+                        </button>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <div className="order-4 lg:order-none grid gap-6">
+              <Panel title="Coming up" id="h-upcoming" action={<Link to="/pro/dashboard?tab=trips" className="kp-link text-[13px]">All trips</Link>}>
+                {upcoming.length === 0 ? (
+                  <p className="px-5 pb-5 text-[15px] text-muted-foreground">No dated trips ahead. Set a start date on a trip to see it here.</p>
+                ) : (
+                  <ul className="kp-rows pb-1">
+                    {upcoming.slice(0, 3).map(t => {
+                      const dd = new Date(`${t.selected_date}T12:00:00`);
+                      const p = placesOf(t, details[t.id]);
+                      return (
+                        <li key={t.id}>
+                          <Link to={`/pro/trips/${t.id}`} className="flex items-center gap-3 px-5 py-3 kp-row-link">
+                            <span className="w-11 h-12 rounded-lg bg-secondary grid place-items-center text-center shrink-0 leading-none">
+                              <span>
+                                <span className="block text-[11px] font-bold text-muted-foreground uppercase">{dd.toLocaleDateString("en-NG", { month: "short" })}</span>
+                                <span className="block font-display text-lg">{dd.getDate()}</span>
+                              </span>
+                            </span>
+                            <span className="flex-1 min-w-0">
+                              <span className="block text-[15px] font-bold truncate">{tripName(t)}</span>
+                              <span className="block text-[13px] text-muted-foreground tabular-nums">{filledOf(p)} of {p.size} places taken · in {daysUntil(t.selected_date)} days</span>
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Panel>
+
+              <Panel title="Your share links" id="h-links">
+                <dl className="grid grid-cols-2 border-t border-border/70">
+                  {[
+                    { label: "Link opens", value: String(summary.total_views), sub: "every open, all trips" },
+                    { label: "Opened, then booked", value: summary.join_rate_pct !== null ? `${summary.join_rate_pct}%` : "—", sub: summary.join_rate_pct !== null ? "of link opens" : "no opens yet" },
+                    { label: "Booked, then paid", value: summary.payment_rate_pct !== null ? `${summary.payment_rate_pct}%` : "—", sub: summary.payment_rate_pct !== null ? "paid in full" : "no bookings yet" },
+                    { label: "Trips completed", value: String(summary.trips_completed), sub: "all time" },
+                  ].map((s, i) => (
+                    <div key={s.label} className={`px-5 py-3.5 ${i % 2 ? "border-l border-border/70" : ""} ${i > 1 ? "border-t border-border/70" : ""}`}>
+                      <dt className="text-[13px] text-muted-foreground">{s.label}</dt>
+                      <dd className={`kp-fig !text-lg ${s.value === "0" || s.value === "—" ? "text-muted-foreground" : ""}`}>{s.value}</dd>
+                      <dd className="text-xs text-muted-foreground">{s.sub}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Panel>
+            </div>
+          </div>
+
+          <section aria-labelledby="h-open-trips" className="order-3 lg:order-none">
+            <div className="flex items-baseline justify-between gap-4 mb-3">
+              <h2 id="h-open-trips" className="kp-h2">Open trips</h2>
+              {openTrips.length > 0 && <Link to="/pro/dashboard?tab=trips" className="kp-link text-[13px]">Manage all {openTrips.length}</Link>}
+            </div>
+            {cardTrips.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-input px-6 py-10 text-center">
+                <h3 className="kp-h2">Your first trip takes about five minutes</h3>
+                <p className="text-[15px] text-muted-foreground mt-2 max-w-md mx-auto">
+                  Set the price, add the days, share one link. Travellers book and pay in full or monthly; you see every naira here.
+                </p>
+                <Link to="/pro/trips/new" className="kp-btn mt-5"><Plus className="w-4 h-4" strokeWidth={2.5} /> Build a trip</Link>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {cardTrips.slice(0, 6).map(t => <TripCard key={t.id} t={t} d={details[t.id]} />)}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ── Trips ────────────────────────────────────────────────────────── */}
       {activeTab === "trips" && (
-        <>
-          {/* Filters — the whole reason this exists: past a handful of trips,
-              scrolling the raw list stops being usable. */}
+        <Panel className="overflow-hidden">
           {openTrips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 mb-4">
-              <div className="flex items-center gap-1 overflow-x-auto">
-                <button
-                  onClick={() => setStatusFilter("all")}
-                  className={`shrink-0 text-xs px-3 py-1.5 transition-colors ${
- statusFilter === "all" ? "bg-foreground text-background font-medium" : "bg-secondary/60 text-muted-foreground hover:text-foreground"
- }`}
-                >
-                  All <span className="tabular-nums opacity-70">{openTrips.length}</span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 sm:px-5 pt-3">
+              <div className="kp-tabs flex-1 min-w-0">
+                <button type="button" aria-pressed={statusFilter === "all"} onClick={() => setStatusFilter("all")}>
+                  All <span className="tabular-nums text-muted-foreground font-normal">{openTrips.length}</span>
                 </button>
-                {presentStatuses.map(s => {
-                  const info = STATUS_MAP[s] ?? { label: s, tone: "default" as const };
-                  const n = openTrips.filter(t => t.status === s).length;
+                {presentStatuses.length > 1 && presentStatuses.map(s => {
+                  const info = STATUS_MAP[s] ?? { label: s, tone: "neutral" as const };
                   return (
-                    <button
-                      key={s}
-                      onClick={() => setStatusFilter(s)}
-                      className={`shrink-0 text-xs px-3 py-1.5 transition-colors ${
- statusFilter === s ? "bg-foreground text-background font-medium" : "bg-secondary/60 text-muted-foreground hover:text-foreground"
- }`}
-                    >
-                      {info.label} <span className="tabular-nums opacity-70">{n}</span>
+                    <button key={s} type="button" aria-pressed={statusFilter === s} onClick={() => setStatusFilter(s)}>
+                      {info.label} <span className="tabular-nums text-muted-foreground font-normal">{openTrips.filter(t => t.status === s).length}</span>
                     </button>
                   );
                 })}
               </div>
-              <div className="flex-1" />
-              <input
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search trips…"
-                className="text-xs rounded-lg bg-secondary/60 ring-hairline px-3 py-1.5 w-full sm:w-48 placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40 transition"
-              />
+              <label className="relative w-full sm:w-64 pb-3 sm:pb-0">
+                <span className="sr-only">Search trips</span>
+                <Search className="w-4 h-4 absolute left-3 top-[13px] text-muted-foreground" />
+                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search trips" className="kp-input !h-10 !pl-9" />
+              </label>
             </div>
           )}
-
-          <div className="rounded-3xl border border-line bg-card overflow-hidden">
-            {fetching ? (
-              <div className="px-6 py-12 text-center">
-                <div className="w-6 h-6 rounded-full border-2 border-signal border-t-transparent animate-spin mx-auto" />
-              </div>
-            ) : openTrips.length === 0 ? (
-              <div className="px-6 py-16 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-secondary border border-line-strong grid place-items-center mx-auto mb-4">
-                  <IconTrips className="w-5 h-5 text-muted-foreground" />
-                </div>
-                <h3 className="font-display font-semibold text-lg mb-1">No trips yet</h3>
-                <p className="text-sm text-muted-foreground mb-6 max-w-sm mx-auto">
-                  Build a trip, share one link, and watch who joins and pays — all from here.
-                </p>
-                <Link
-                  to="/pro/trips/new"
-                  className="inline-flex items-center gap-2 bg-signal text-ink px-5 py-2.5 text-sm font-bold hover:-translate-y-0.5 transition-transform"
-                >
-                  Build your first trip →
-                </Link>
-              </div>
-            ) : visibleTrips.length === 0 ? (
-              <p className="px-6 py-12 text-sm text-muted-foreground text-center">
-                Nothing matches {search.trim() ? `"${search.trim()}"` : "that filter"}.
-              </p>
-            ) : (
-              // The grid below needs real room to breathe — on a narrow
-              // screen it would rather scroll sideways than squeeze every
-              // column into unreadable overlapping text.
-              <div className="overflow-x-auto">
-                <div className="min-w-[760px]">
-                  <div className={`grid ${ROW_GRID} gap-3 px-5 py-3 text-xs text-muted-foreground bg-secondary/40`}>
-                    <div />
-                    <div>Trip</div>
-                    <div>Status</div>
-                    <div>Squad</div>
-                    <div>Payments</div>
-                    <div>Next action</div>
-                    <div />
-                  </div>
-                  {visibleTrips.map((t) => (
-                    <TripRowItem
-                      key={t.id}
-                      trip={t}
-                      variant="active"
-                      pending={pendingIds.has(t.id)}
-                      onToggleComplete={setCompleted}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground mt-4 text-center">
-            Karije Pro — ₦10,000/month, unlimited trips.
-          </p>
-        </>
+          {openTrips.length === 0 ? (
+            <div className="px-6 py-14 text-center">
+              <h2 className="kp-h2">No trips running</h2>
+              <p className="text-[15px] text-muted-foreground mt-2 mb-5 max-w-sm mx-auto">Build a trip, share one link, and watch who books and pays, all from here.</p>
+              <Link to="/pro/trips/new" className="kp-btn"><Plus className="w-4 h-4" strokeWidth={2.5} /> Build a trip</Link>
+            </div>
+          ) : visibleTrips.length === 0 ? (
+            <p className="px-6 py-12 text-[15px] text-muted-foreground text-center">Nothing matches {search.trim() ? `"${search.trim()}"` : "that filter"}.</p>
+          ) : (
+            <div className="kp-rows mt-2 border-t border-border/70">
+              {visibleTrips.map(t => (
+                <TripListRow key={t.id} t={t} d={details[t.id]} variant="active" pending={pendingIds.has(t.id)} onToggleComplete={setCompleted} />
+              ))}
+            </div>
+          )}
+        </Panel>
       )}
 
-      {/* ── Completed tab ─────────────────────────────────────────────────── */}
+      {/* ── Completed ────────────────────────────────────────────────────── */}
       {activeTab === "completed" && (
-        <div className="rounded-3xl border border-line bg-card overflow-hidden">
+        <Panel className="overflow-hidden">
           {completedTrips.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-secondary border border-line-strong grid place-items-center mx-auto mb-4">
-                <IconCompleted className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <h3 className="font-display font-semibold text-lg mb-1">Nothing marked done yet</h3>
-              <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-                Tick the circle on a trip in the Trips tab once it's run — it moves here and out of your working list.
+            <div className="px-6 py-14 text-center">
+              <h2 className="kp-h2">Nothing marked done yet</h2>
+              <p className="text-[15px] text-muted-foreground mt-2 max-w-sm mx-auto">
+                Tick the circle on a trip in Trips once it has run. It moves here, out of your working list.
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <div className="min-w-[760px]">
-                <div className={`grid ${ROW_GRID} gap-3 px-5 py-3 text-xs text-muted-foreground bg-secondary/40`}>
-                  <div />
-                  <div>Trip</div>
-                  <div>Status</div>
-                  <div>Squad</div>
-                  <div>Payments</div>
-                  <div>Completed</div>
-                  <div />
-                </div>
-                {completedTrips.map((t) => (
-                  <TripRowItem
-                    key={t.id}
-                    trip={t}
-                    variant="completed"
-                    pending={pendingIds.has(t.id)}
-                    onToggleComplete={setCompleted}
-                  />
-                ))}
-              </div>
+            <div className="kp-rows">
+              {completedTrips.map(t => (
+                <TripListRow key={t.id} t={t} d={details[t.id]} variant="completed" pending={pendingIds.has(t.id)} onToggleComplete={setCompleted} />
+              ))}
             </div>
           )}
-        </div>
+        </Panel>
       )}
 
-      {activeTab === "money" && (PREMIUM_LOCKED ? <MoneyLocked /> : <MoneyTab />)}
+      {activeTab === "money" && (PREMIUM_LOCKED ? <MoneyLocked /> : <MoneyTab trips={moneyTrips} feePercent={feePercent} loading={moneyLoading} />)}
 
-      {/* Templates tab */}
+      {/* ── Templates ────────────────────────────────────────────────────── */}
       {activeTab === "templates" && (
-        <div className="rounded-3xl border border-line bg-card overflow-hidden">
+        <Panel className="overflow-hidden">
           {templates.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-secondary border border-line-strong grid place-items-center mx-auto mb-4">
-                <IconTemplates className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <h3 className="font-display font-semibold text-lg mb-1">No templates yet</h3>
-              <p className="text-sm text-muted-foreground mb-6 max-w-sm mx-auto">
-                Build a trip and tick <span className="text-foreground font-medium">Save as a template</span> before
-                you create it. The next one starts from that shape instead of an empty day.
+            <div className="px-6 py-14 text-center">
+              <h2 className="kp-h2">No templates yet</h2>
+              <p className="text-[15px] text-muted-foreground mt-2 mb-5 max-w-md mx-auto">
+                When you build a trip, tick <b className="text-foreground">Save as a template</b> before you create it.
+                The next run starts from that shape instead of an empty day.
               </p>
-              <Link
-                to="/pro/trips/new"
-                className="inline-flex items-center gap-2 rounded-lg bg-foreground text-background px-5 py-2.5 text-sm font-medium hover:opacity-90"
-              >
-                Build a trip →
-              </Link>
+              <Link to="/pro/trips/new" className="kp-btn-ink">Build a trip</Link>
             </div>
           ) : (
-            templates.map((t) => (
-              <div
-                key={t.id}
-                className="border-b border-border last:border-0 px-5 py-4 flex items-center justify-between gap-4 hover:bg-secondary/30 transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-secondary grid place-items-center shrink-0">
-                    <IconTemplates className="w-4 h-4 text-muted-foreground" />
-                  </div>
+            <ul className="kp-rows">
+              {templates.map(t => (
+                <li key={t.id} className="px-4 sm:px-5 py-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold truncate">{t.name}</div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      {t.city ? `${t.city} · ` : ""}
-                      {t.dayCount} day{t.dayCount === 1 ? "" : "s"}
-                      {" · "}{fmtNGN(t.perPerson)}/person
-                      {" · "}{t.squadSize} {t.squadSize === 1 ? "seat" : "seats"}
+                    <div className="text-[15px] font-bold truncate">{t.name}</div>
+                    <div className="text-[13px] text-muted-foreground mt-0.5 tabular-nums">
+                      {t.city ? `${t.city} · ` : ""}{t.dayCount} {t.dayCount === 1 ? "day" : "days"} · {fmtNGN(t.perPerson)} a person · {t.squadSize} {t.squadSize === 1 ? "place" : "places"}
                     </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {/* The builder hydrates from this id, so "run it again"
-                      starts here rather than three clicks into the builder. */}
-                  <Link
-                    to={`/pro/trips/new?template=${t.id}`}
-                    className="text-xs bg-signal text-ink px-3 py-1.5 font-bold hover:-translate-y-0.5 transition-transform"
-                  >
-                    Start a trip from this →
-                  </Link>
-                  <button
-                    onClick={() => removeTemplate(t)}
-                    aria-label={`Delete the ${t.name} template`}
-                    className="text-xs text-muted-foreground hover:text-destructive px-2 py-1.5 transition-colors"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link to={`/pro/trips/new?template=${t.id}`} className="kp-btn kp-btn-sm">Start a trip from this</Link>
+                    <button onClick={() => removeTemplate(t)} aria-label={`Delete the ${t.name} template`} className="kp-btn-ghost kp-btn-sm">Delete</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </Panel>
       )}
 
-      {/* Settings tab */}
+      {/* ── Settings ─────────────────────────────────────────────────────── */}
       {activeTab === "settings" && agent && (
-        <div className="max-w-xl">
-          <div className="rounded-3xl border border-line bg-card p-6 space-y-4 text-sm">
-            <div className="flex items-center gap-3 pb-4 border-b border-border">
-              <div
-                className="w-12 h-12 rounded-xl border border-line-strong grid place-items-center text-white font-display font-bold text-base shrink-0 overflow-hidden"
-                style={agencyLogo ? undefined : { backgroundColor: agentColor }}
-              >
-                {agencyLogo
-                  ? <img src={agencyLogo} alt={agencyName} className="w-full h-full object-contain" />
-                  : initials}
-              </div>
-              <div>
-                <div className="font-semibold">{agencyName}</div>
-                {agent.tagline && <div className="text-xs text-muted-foreground">{agent.tagline}</div>}
-              </div>
-            </div>
-            {([
-              { label: "Email (login)",      value: user.email },
-              { label: "WhatsApp number",    value: agent.phone },
-              { label: "Client-facing WA",   value: agent.wa_number || agent.phone },
-              { label: "Plan",               value: "Karije Pro · ₦10,000/mo" },
-            ] as { label: string; value: string }[]).map((r) => (
-              <div key={r.label} className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{r.label}</span>
-                <span className="font-medium">{r.value}</span>
-              </div>
-            ))}
-            <div className="pt-4">
-              <Link
-                to="/pro/setup"
-                className="inline-flex bg-foreground text-background border border-line-strong px-4 py-2 text-xs font-bold hover:-translate-y-0.5 transition-transform"
-              >
-                Edit settings →
-              </Link>
-            </div>
-          </div>
-        </div>
+        <SettingsSummary agent={agent} email={user.email} feePercent={feePercent} />
       )}
     </ProShell>
   );
 };
+
+function SettingsSummary({ agent, email, feePercent }: { agent: DashboardData["agent"]; email: string; feePercent: number }) {
+  const a = agent as DashboardData["agent"] & { payout_account_no?: string | null; payout_account_name?: string | null; tagline?: string };
+  const name = a.agency_name || "";
+  const logo = imageUrl(a.logo_image_id ? `/api/trip-image/${a.logo_image_id}` : null);
+  const initials = name.trim().split(/\s+/).filter(Boolean).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "··";
+  const example = 100000;
+  const fee = Math.round(example * feePercent / 100);
+  return (
+    <div>
+      <div className="kp-settings-row">
+        <div>
+          <h2 className="kp-h2">Your organisation</h2>
+          <p className="kp-help">What travellers see on every trip link and flyer.</p>
+        </div>
+        <div className="kp-well space-y-4">
+          <div className="flex items-center gap-3">
+            <span className="w-12 h-12 rounded-xl grid place-items-center overflow-hidden text-white font-display text-base shrink-0" style={{ backgroundColor: logo ? "#fff" : (a.color || "#161412") }}>
+              {logo ? <img src={logo} alt="" className="w-full h-full object-contain" /> : initials}
+            </span>
+            <div className="min-w-0">
+              <div className="font-bold truncate">{name}</div>
+              {a.tagline && <div className="text-[13px] text-muted-foreground truncate">{a.tagline}</div>}
+            </div>
+          </div>
+          <dl className="grid gap-2 text-sm">
+            {[
+              ["Sign-in email", email],
+              ["Phone", a.phone],
+              ["WhatsApp for travellers", a.wa_number || a.phone],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="font-semibold text-right truncate">{v || "—"}</dd></div>
+            ))}
+          </dl>
+          <Link to="/pro/setup" className="kp-btn-ink kp-btn-sm">Edit profile and verification</Link>
+        </div>
+      </div>
+
+      <div className="kp-settings-row">
+        <div>
+          <h2 className="kp-h2">How Karije is paid</h2>
+          <p className="kp-help">{feeSentence(feePercent)}</p>
+        </div>
+        <div className="kp-well">
+          <p className="text-[15px]">On a trip that collects <b className="tabular-nums">{fmtNGN(example)}</b>:</p>
+          <dl className="mt-3 grid gap-1.5 text-sm max-w-sm">
+            <div className="flex justify-between"><dt className="text-muted-foreground">Travellers pay</dt><dd className="tabular-nums">{fmtNGN(example)}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted-foreground">Karije keeps {feePercent}%</dt><dd className="tabular-nums">−{fmtNGN(fee)}</dd></div>
+            <div className="flex justify-between border-t border-border pt-1.5 font-bold"><dt>Karije pays you</dt><dd className="tabular-nums">{fmtNGN(example - fee)}</dd></div>
+          </dl>
+          <p className="kp-help mt-3">No card on file, no subscription, nothing to pay before a trip collects money.</p>
+        </div>
+      </div>
+
+      <div className="kp-settings-row">
+        <div>
+          <h2 className="kp-h2">Payout account</h2>
+          <p className="kp-help">Where Karije sends your share once a trip is paid up.</p>
+        </div>
+        <div className="kp-well flex flex-wrap items-center justify-between gap-3">
+          {a.payout_account_no ? (
+            <p className="text-sm"><b>{a.payout_account_name || "Account on file"}</b> · {a.payout_account_no}</p>
+          ) : (
+            <p className="text-sm"><Pill tone="warn">Not added</Pill> <span className="ml-2 text-muted-foreground">Payouts can't be sent until one is on file.</span></p>
+          )}
+          <Link to="/pro/setup" className="kp-btn-ghost kp-btn-sm">{a.payout_account_no ? "Change" : "Add account"}</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default ProDashboard;
