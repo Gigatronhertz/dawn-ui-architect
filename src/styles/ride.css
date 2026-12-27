@@ -29,10 +29,10 @@
 .ride .kh-btn:active { transform: translateY(0) scale(.98); }
 .ride .kh-link {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 800; font-size: var(--step-body);
-  background-image: linear-gradient(currentColor, currentColor); background-size: 100% 2px; background-position: 0 85%; background-repeat: no-repeat;
-  transition: background-size .3s, gap .25s;
+  text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px;
+  transition: text-underline-offset .25s, gap .25s, color .2s;
 }
-.ride .kh-link:hover { gap: 10px; background-size: 0 2px; background-position: 100% 85%; }
+.ride .kh-link:hover { gap: 10px; text-underline-offset: 3px; }
 .ride a:focus-visible, .ride button:focus-visible { outline: 3px solid var(--k-coral); outline-offset: 3px; }
 
 /* The road down the left edge, drawn as the page scrolls */
@@ -44,7 +44,7 @@
 .ride .kh-wind { position: relative; }
 .ride .kh-pin-track { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .ride .kh-pin { position: sticky; top: var(--navh); height: calc(100svh - var(--navh)); }
-.ride .kh-title { margin: 0; font: 400 clamp(5.5rem, 13.4vw, 15rem)/0.82 var(--disp); text-transform: uppercase; letter-spacing: -0.015em; color: var(--k-ink); }
+.ride .kh-title { position: absolute; inset: 0; margin: 0; font: 400 clamp(5.5rem, 13.4vw, 15rem)/0.82 var(--disp); text-transform: uppercase; letter-spacing: -0.015em; color: var(--k-ink); }
 .ride .kh-title span { position: absolute; display: block; white-space: nowrap; }
 .ride .kh-title-a { top: 22px; left: var(--gut); animation: kh-drop .9s cubic-bezier(.2,.8,.2,1) both; }
 .ride .kh-title-b { bottom: 18px; right: var(--gut); animation: kh-drop .9s .12s cubic-bezier(.2,.8,.2,1) both; }
@@ -53,14 +53,14 @@
 .ride .kh-panel { position: relative; min-height: calc(100svh - var(--navh)); }
 .ride .kh-hero { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); background: var(--k-paper); }
 .ride .kh-hero-paper { grid-column: 1 / 9; position: relative; padding: 0 var(--gut); }
-.ride .kh-hero-copy { position: absolute; left: calc(var(--gut) + 18%); top: 30%; max-width: 31ch; z-index: 5; display: grid; gap: 24px; }
+.ride .kh-hero-copy { position: absolute; left: calc(var(--gut) + 18%); top: 31%; max-width: 31ch; z-index: 5; display: grid; gap: 24px; }
 .ride .kh-lead { font-size: var(--step-lead); line-height: 1.38; font-weight: 600; margin: 0; }
 .ride .kh-hero-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 26px; }
 .ride .kh-hero-links { position: absolute; right: var(--gut); top: 30%; display: grid; gap: 6px; text-align: right; z-index: 5; }
 .ride .kh-hero-links a { font-size: var(--step-body); font-weight: 800; min-height: 40px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; transition: transform .2s; }
 .ride .kh-hero-links .kh-doodle { width: 30px; height: 30px; }
 .ride .kh-hero-links a:hover { transform: translateX(-6px); }
-.ride .kh-hero-bus { position: absolute; left: 0; right: 26%; bottom: 0; height: 38%; z-index: 2; }
+.ride .kh-hero-bus { position: absolute; left: 44%; right: 0; bottom: 0; height: 40%; z-index: 2; }
 .ride .kh-hero-road { position: absolute; left: -4%; right: 0; bottom: 9%; height: 6px; border-radius: 3px; background-image: linear-gradient(90deg, var(--k-ink) 0 46px, transparent 46px 74px); background-size: 74px 6px; animation: kh-road 2.4s linear infinite; opacity: .85; }
 @keyframes kh-road { to { background-position: -74px 0; } }
 .ride .kh-hero-stamp { position: absolute; width: clamp(96px, 9vw, 140px); right: -4%; top: 4%; }
@@ -117,7 +117,7 @@
   background: var(--k-ink); color: var(--k-paper); border-radius: 6px; padding: 26px 22px; display: flex; flex-direction: column; gap: 8px;
 }
 .ride .kh-show-frame:nth-child(3) .kh-card { left: auto; right: var(--gut); }
-.ride .kh-card-head { font: 400 1.25rem/1 var(--disp); letter-spacing: .02em; color: var(--k-y); margin: 0 0 6px; text-transform: uppercase; }
+.ride .kh-card-head { font: 400 clamp(2.6rem, 1.8rem + 2vw, 3.6rem)/.9 var(--disp); letter-spacing: 0; color: var(--k-y); margin: 0 0 14px; text-transform: uppercase; }
 .ride .kh-card-trip { font: 400 clamp(2rem, 1.4rem + 1.4vw, 2.6rem)/0.92 var(--disp); text-transform: uppercase; margin: 0; }
 .ride .kh-card-sub { font-size: var(--step-body); margin: 0; }
 .ride .kh-card-price { font-size: var(--step-body); margin: 0; }
@@ -185,12 +185,12 @@
 .ride .kh-tog-pop {
   position: absolute; z-index: 3; width: clamp(200px, 18vw, 250px); background: var(--k-paper); color: var(--k-ink); border-radius: 14px; padding: 14px 16px;
   display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: center;
-  opacity: 0; transform: translateY(24px) rotate(var(--tilt, -3deg)); transition: opacity .45s, transform .55s cubic-bezier(.2,.8,.2,1);
+  opacity: 0; transform: translateY(24px) rotate(var(--tilt, -3deg)); transition: opacity .45s, transform .55s cubic-bezier(.2,.8,.2,1), visibility 0s .45s; visibility: hidden;
   box-shadow: 0 18px 40px rgba(0,0,0,.28);
 }
 .ride .kh-tog-pop.is-left { left: 12%; bottom: 18%; --tilt: -4deg; }
 .ride .kh-tog-pop.is-right { right: 12%; bottom: 30%; --tilt: 3deg; }
-.ride .kh-tog-pop.is-on { opacity: 1; transform: translateY(0) rotate(var(--tilt)); }
+.ride .kh-tog-pop.is-on { visibility: visible; transition-delay: 0s; opacity: 1; transform: translateY(0) rotate(var(--tilt)); }
 .ride .kh-tog-ico { grid-row: span 2; width: 40px; height: 40px; }
 .ride .kh-tog-pop b { font-size: 0.9375rem; } .ride .kh-tog-pop span { font-size: 0.875rem; color: var(--k-soft); }
 .ride .kh-tog-marks { position: absolute; inset: 0; display: flex; flex-direction: column; pointer-events: none; }
@@ -199,6 +199,7 @@
   .ride .kh-tog { height: 380svh; }
   .ride .kh-tog-text { position: absolute; left: var(--gut); right: var(--gut); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); text-align: left; padding: 0; }
   .ride .kh-tog-scrim { inset: auto 0 0 0; height: 70%; background: linear-gradient(rgba(10,9,8,0), rgba(10,9,8,.9)); }
+  .ride .kh-tog-lines li { transform-origin: left center; }
   .ride .kh-tog-pop.is-left, .ride .kh-tog-pop.is-right { left: auto; right: var(--gut); top: 18px; bottom: auto; width: 62vw; }
 }
 
@@ -228,7 +229,7 @@
 @keyframes kh-stamp { from { transform: scale(1.6) rotate(-30deg); opacity: 0; } }
 .ride .kh-ticket-stub {
   position: relative; padding: clamp(24px, 3vw, 40px) 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
-  background-image: radial-gradient(circle, var(--k-palm) 3px, transparent 3.5px); background-size: 6px 18px; background-repeat: repeat-y; background-position: 0 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='18'%3E%3Ccircle cx='3' cy='9' r='3' fill='%232f6f5e'/%3E%3C/svg%3E"); background-size: 6px 18px; background-repeat: repeat-y; background-position: 0 0;
 }
 .ride .kh-ticket-price { margin: 0; font: 400 clamp(2.75rem, 1.2rem + 4vw, 4.75rem)/0.9 var(--disp); font-variant-numeric: tabular-nums; }
 .ride .kh-ticket-per { margin: 0 0 14px; font-size: var(--step-small); font-weight: 700; }
@@ -246,7 +247,7 @@
   .ride .kh-ticket::before, .ride .kh-ticket::after { left: auto; top: auto; bottom: auto; }
   .ride .kh-ticket::before { left: -15px; top: calc(100% - 210px); transform: none; }
   .ride .kh-ticket::after { right: -15px; top: calc(100% - 210px); transform: none; }
-  .ride .kh-ticket-stub { background-image: radial-gradient(circle, var(--k-palm) 3px, transparent 3.5px); background-size: 18px 6px; background-repeat: repeat-x; }
+  .ride .kh-ticket-stub { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='6'%3E%3Ccircle cx='9' cy='3' r='3' fill='%232f6f5e'/%3E%3C/svg%3E"); background-size: 18px 6px; background-repeat: repeat-x; }
   .ride .kh-ticket.is-org .kh-ticket-stub { border-radius: 0 0 18px 18px; }
   .ride .kh-ticket-lines { grid-template-columns: minmax(0, 1fr); }
   .ride .kh-ticket-trip { font-size: 13vw; }
@@ -283,6 +284,10 @@
   .ride .kh-foot-menu { padding: 40px var(--gut) calc(110px + env(safe-area-inset-bottom, 0px)); }
   .ride .kh-foot-nav a { font-size: 11vw; }
   .ride .kh-foot-blocks { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  .ride .kh-foot-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .ride .kh-foot-nav a { font-size: 6vw; }
 }
 
 /* Drawn things */

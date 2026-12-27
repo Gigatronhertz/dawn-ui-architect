@@ -183,7 +183,7 @@ export default function Index() {
           <div key={v.verb} className="kh-verb">
             <img src={v.img} alt={v.alt} loading="lazy" className="kh-verb-img" />
             <div className="kh-verb-word"><h2>{v.verb}</h2></div>
-            <p className="kh-verb-line">{v.line}</p>
+            <p className="kh-verb-line" data-rise>{v.line}</p>
           </div>
         ))}
       </section>
@@ -219,8 +219,8 @@ function Board({ trips, org }: { trips: Experience[]; org: AgencyListing[] }) {
     <section className="kh-board-sec" aria-labelledby="h-board">
       <div className="kh-wrap">
         <div className="kh-board-head">
-          <h2 id="h-board" className="kh-h2">Departures</h2>
-          <p className="kh-sub">Every trip on Karije, like the board at the motor park. Tap one to see it.</p>
+          <h2 id="h-board" className="kh-h2" data-rise>Departures</h2>
+          <p className="kh-sub" data-rise>Every trip on Karije, like the board at the motor park. Tap one to see it.</p>
         </div>
         <div className="kh-table" role="table" aria-label="Trips leaving">
           <div className="kh-tr kh-th" role="row">
@@ -241,7 +241,7 @@ function Board({ trips, org }: { trips: Experience[]; org: AgencyListing[] }) {
 }
 function BoardRow({ name, who, where, when, price, href }: Omit<Row, "key">) {
   return (
-    <Link to={href} className="kh-tr" role="row">
+    <Link to={href} className="kh-tr" role="row" data-rise>
       <span role="cell" className="kh-td-name">{name}</span>
       <span role="cell" className="kh-td-who">{who}</span>
       <span role="cell" className="kh-td-where">{where}</span>
@@ -396,7 +396,7 @@ function Foot() {
       </figure>
       <div className="kh-foot-menu">
         <p className="kh-foot-mark">Karije</p>
-        <nav aria-label="Footer menu" className="kh-foot-nav">
+        <nav aria-label="Footer menu" className="kh-foot-nav" data-rise>
           <a href="#trips-we-run">Trips we run</a>
           <Link to="/trips/organisers">Organiser trips</Link>
           <Link to="/start">Build your own</Link>
