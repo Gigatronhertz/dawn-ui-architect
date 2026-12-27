@@ -15,7 +15,7 @@
   background: var(--k-paper); color: var(--k-ink);
   overflow-x: clip;
 }
-@media (max-width: 1023px) { .ride { --navh: 62px; } }
+@media (max-width: 1023px) { .ride { --navh: 74px; } }
 .ride .kh-wrap { width: 100%; max-width: 1360px; margin: 0 auto; padding-inline: var(--gut); }
 .ride .kh-h2 { font: 400 var(--step-head)/0.88 var(--disp); letter-spacing: -0.01em; text-transform: uppercase; margin: 0; }
 .ride .kh-h3 { font: 400 clamp(2rem, 1rem + 3vw, 3.5rem)/0.9 var(--disp); text-transform: uppercase; margin: 0; }
@@ -298,4 +298,55 @@
   .ride *, .ride *::before, .ride *::after { animation: none !important; transition: none !important; }
   .ride .kh-tog-pop { opacity: 1; transform: none; }
   .ride .kh-tog-pop:not(.is-on) { display: none; }
+}
+
+/* ── Phones and small tablets: nothing pinned over the content, calmer type ── */
+@media (max-width: 1023px) {
+  /* The title sits at the top of the hero and scrolls away with it. */
+  .ride .kh-pin-track { position: relative; inset: auto; z-index: auto; }
+  .ride .kh-pin { position: static; height: auto; padding: calc(var(--navh) + 18px) var(--gut) 0; }
+  .ride .kh-title { position: static; font-size: 16vw; line-height: .86; }
+  .ride .kh-title span { position: static; }
+  .ride .kh-title-b { text-align: right; margin-top: 2px; }
+  .ride .kh-hero-paper { min-height: 0; padding: 20px var(--gut) 36px; gap: 16px; }
+  .ride .kh-lead { font-size: 1.0625rem; line-height: 1.5; max-width: 32ch; }
+  .ride .kh-hero-bus { height: 30svh; }
+
+  /* The stops: picture, then its caption, in the normal flow. */
+  .ride .kh-stop { height: auto; min-height: 0; padding: 32px var(--gut) 40px; }
+  .ride .kh-stop-fig { position: static; inset: auto; display: grid; gap: 14px; }
+  .ride .kh-stop-fig img { position: static; width: 100%; height: auto; aspect-ratio: 4 / 3; flex: none; }
+  .ride .kh-stop-fig figcaption { font-size: 1rem; }
+
+  /* Calmer sizes and weights. */
+  .ride { --step-head: clamp(2.25rem, 1.6rem + 3vw, 3.25rem); --step-body: 1rem; }
+  .ride .kh-h3 { font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.5rem); }
+  .ride .kh-btn { font-weight: 700; min-height: 48px; padding: 0 22px; }
+  .ride .kh-link { font-weight: 700; }
+  .ride .kh-card-head { font-size: 2rem; margin-bottom: 8px; }
+  .ride .kh-card-trip { font-size: 1.75rem; }
+  .ride .kh-card { min-height: 0; }
+  .ride .kh-verb-word { --vs: 26vw; }
+  .ride .kh-verb-line { font-size: 1rem; }
+  .ride .kh-tog-h { font-size: 2.25rem; }
+  .ride .kh-tog-lines { font-weight: 600; font-size: .9375rem; gap: 6px; }
+  .ride .kh-tog-lines li.is-on { transform: none; }
+  .ride .kh-foot-nav a { font-size: 8.5vw; }
+
+  /* Trips we run: the photograph, then its card, one under the other. */
+  .ride .kh-show-frame { height: auto; overflow: visible; background: var(--k-ink); }
+  .ride .kh-show-img { position: static; display: block; height: auto; aspect-ratio: 4 / 3; transform: none; }
+  .ride .kh-card { position: static; }
+
+  /* The verbs: a shorter picture each, the word in the middle, not pinned. */
+  .ride .kh-verb { height: 62svh; }
+  .ride .kh-verb-word { padding: 0; display: grid; place-items: center; }
+  .ride .kh-verb-word h2 { position: static; }
+  .ride .kh-verb-line { bottom: 24px; }
+}
+@media (max-width: 767px) {
+  .ride .kh-td-name, .ride .kh-td-fare { font-size: 1.25rem; }
+  .ride .kh-ticket-trip { font-size: 10vw; }
+  .ride .kh-ticket-price { font-size: 2.75rem; }
+  .ride .kh-board-word { font-size: 30vw; }
 }

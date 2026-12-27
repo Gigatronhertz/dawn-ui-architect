@@ -122,7 +122,7 @@ export default function Index() {
         <div className="kh-panel kh-hero">
           <div className="kh-hero-paper">
             <div className="kh-hero-copy">
-              <p className="kh-lead home-load">Group trips in Lagos and beyond. Join one Karije runs, book an organiser's trip, or build your own. Everyone pays their own share, in full or small small.</p>
+              <p className="kh-lead home-load">Group trips in Lagos and beyond. Everyone pays their own share, in full or small small.</p>
               <div className="kh-hero-acts home-load">
                 <Link to="/start/explore?view=list&tab=ours" className="kh-btn">Find a trip</Link>
                 <Link to="/pro" className="kh-link">Sell your trips <ArrowUpRight className="w-4 h-4" aria-hidden="true" /></Link>
