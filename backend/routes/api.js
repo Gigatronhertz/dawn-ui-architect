@@ -1219,6 +1219,7 @@ router.get('/pro/billing', requireAuth, requireAgent, async (req, res) => {
       amount:         SUBSCRIPTION_FEE_NGN,
       // How Karije is paid now: a share of each payout, no subscription.
       feePercent:     require('../services/fees').percent(),
+      feeCapMonthly:  require('../services/fees').monthlyCap(),
       subscriptionOn: process.env.PRO_SUBSCRIPTION === 'on',
       charges: charges.map(c => ({
         amount:    Number(c.amount),

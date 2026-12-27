@@ -27,10 +27,10 @@ type Trip = { id: string; name: string; location: string; perDay: number; maxDay
 const FAQ = [
   { q: "What counts as one AI plan?", a: "Each time the AI planner builds a new trip for you (a new place, new dates or a different squad) that's one plan. Changing a plan you already have is free." },
   { q: "Do monthly payments cost more?", a: "No. Your share is split into equal monthly payments, rounded up to the naira, and the last one lands before the trip. Trips we run can be paid over 2 to 6 months; organisers can allow up to 12." },
-  { q: "Do travellers pay anything on top?", a: "No. On trips we run, the price is the price. On an organiser's trip you pay the organiser's price, nothing more; Karije keeps 2% of it when it pays the organiser out." },
+  { q: "Do travellers pay anything on top?", a: "No. On trips we run, the price is the price. On an organiser's trip you pay the organiser's price, nothing more; Karije keeps 2% of it (at most ₦30,000 a month per organiser) when it pays the organiser out." },
   { q: "What if I can't make the trip?", a: "Cancel at least 7 days before and you get everything back. Between 7 days and 48 hours before, you get half back. Later than that there's no refund, unless we resell your place." },
   { q: "How do we pay?", a: "Through Paystack: Nigerian cards, bank transfer, USSD and wallets. Each person pays from their own phone." },
-  { q: "What does it cost to sell trips on Karije?", a: "Nothing to list and no monthly fee. When Karije pays you out, it keeps 2% of what it collected: on 10 places at ₦150,000, that's ₦30,000 of ₦1,500,000, and you get ₦1,470,000." },
+  { q: "What does it cost to sell trips on Karije?", a: "Nothing to list and no monthly fee. When Karije pays you out, it keeps 2% of what it collected, and never more than ₦30,000 in a month: on 10 places at ₦150,000, that's ₦30,000 of ₦1,500,000, and you get ₦1,470,000." },
 ];
 
 /** The live thing: a real Karije trip, worked out per person. */
@@ -165,7 +165,7 @@ export default function Pricing() {
       {/* What organisers pay: one band, photo to the edge */}
       <section className="org-pr-band" aria-labelledby="h-org">
         <div className="org-pr-band-text">
-          <h2 data-rise id="h-org" className="org-h2">Organisers pay 2% when they sell</h2>
+          <h2 data-rise id="h-org" className="org-h2">Organisers pay 2% when they sell, capped at ₦30,000 a month</h2>
           <p data-rise className="home-p">Free to list, no monthly fee. A trip page under your name, pay small small for your travellers, discount codes, sign-up questions, a flyer with a QR code, the group chat and payouts to your bank. Travellers pay your price, nothing on top.</p>
           <dl data-rise className="org-pr-eg">
             <div><dt>10 places at ₦150,000</dt><dd>₦1,500,000</dd></div>
@@ -211,7 +211,7 @@ export default function Pricing() {
             </thead>
             <tbody>
               {([
-                ["What it costs", "₦0", "₦500 for 3", "The trip's price", "2% when you sell"],
+                ["What it costs", "₦0", "₦500 for 3", "The trip's price", "2%, max ₦30,000 a month"],
                 ["AI trip plans", "1", "3 for ₦500", "", ""],
                 ["The map and Karije Connect", true, true, true, true],
                 ["Each person pays their own share", false, "If Karije books it", true, true],

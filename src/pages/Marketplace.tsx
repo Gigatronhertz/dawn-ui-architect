@@ -138,7 +138,7 @@ export default function Marketplace() {
       <section className="home-wrap org-mk-run" aria-labelledby="h-run">
         <div>
           <h2 data-rise id="h-run" className="org-h2">Run trips? Sell them on Karije</h2>
-          <p data-rise className="home-p">A page for your trip, people pay in full or small small, and you get paid to your bank. Free to list, 2% when you sell.</p>
+          <p data-rise className="home-p">A page for your trip, people pay in full or small small, and you get paid to your bank. Free to list, 2% when you sell, never more than ₦30,000 a month.</p>
           <Link data-rise to="/pro" className="home-btn is-ink mt-8">Karije for organisers</Link>
         </div>
         <img data-rise src={HILLTOP_GROUP_PHOTO} alt="A group gathered on a hilltop in Nigeria, listening to their guide" loading="lazy" />

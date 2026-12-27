@@ -132,7 +132,7 @@ export default function Terms() {
             <P>
               Trip organisers and travel agencies can list trips on Karije for free, with trip-building tools, branded trip pages,
               payment reminders and bookkeeping. There is no monthly fee. When Karije pays an organiser for a trip, it keeps a fee
-              of 2% of the money collected for that trip. The fee is shown in the organiser&apos;s dashboard before any payout, and we
+              of 2% of the money collected for that trip, and never more than ₦30,000 in total across an organiser&apos;s trips in a calendar month. The fee is shown in the organiser&apos;s dashboard before any payout, and we
               will give organisers at least 30 days&apos; notice before changing it. Travellers pay the price the organiser sets, with
               nothing added by Karije.
             </P>

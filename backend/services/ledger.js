@@ -3,7 +3,8 @@
  *
  * Karije is the payment rail for every trip planned on the platform: it
  * collects each person's share and disburses it to whoever is running the
- * trip. On an organiser's trip Karije keeps its fee (services/fees.js, 2% by
+ * trip. On an organiser's trip Karije keeps its fee (services/fees.js: 2%, capped at
+ * ₦30,000 per organiser per month, by
  * default) from the payout; listing is free and there is no subscription.
  * Karije's own trips are Karije's to run. Money spent
  * at the venue on the day is not Karije's — the ledger stops at the payout.
@@ -50,7 +51,7 @@ async function forTrip(tripId) {
   );
   const paidOut = Number(payoutRows[0]?.total ?? 0);
 
-  const karijeFee      = fees.feeFor(trip, collected);
+  const karijeFee      = await fees.feeForTrip(trip);
   const dueToOrganiser = collected - karijeFee;
   const squadSize      = Number(trip.squad_size) || 0;
 
@@ -61,6 +62,7 @@ async function forTrip(tripId) {
     collected,
     karijeFee,
     feePercent: trip.agent_id ? fees.percent() : 0,
+    feeCap:     trip.agent_id ? fees.monthlyCap() : 0,
     dueToOrganiser,
     paidOut,
     outstanding: Math.max(0, dueToOrganiser - paidOut),
@@ -97,13 +99,14 @@ async function outstandingTrips({ agentId } = {}) {
     [agentId || null, agentId || null]
   );
 
+  const feeMap = await fees.feesForAgents(rows.map((r) => r.agent_id));
   return rows
     .map((r) => {
       const plan       = r.plan ? JSON.parse(r.plan) : null;
       const paidCount   = Number(r.paid_count ?? 0);
       const squadSize   = Number(r.squad_size) || 0;
       const collected   = Number(r.collected ?? 0);
-      const karijeFee   = fees.feeFor(r, collected);
+      const karijeFee   = r.agent_id ? (feeMap.get(r.id) || 0) : 0;
       const due         = collected - karijeFee;
       const paidOut    = Number(r.paid_out ?? 0);
       return {

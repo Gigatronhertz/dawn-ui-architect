@@ -113,7 +113,7 @@ export default function Index() {
           </article>
           <article data-rise className="path-sell" aria-labelledby="h-path-sell">
             <h3 id="h-path-sell" className="path-name">Run trips? Sell them on Karije</h3>
-            <p className="path-fee"><b>2%</b><span>when you sell. Free to list, nothing monthly.</span></p>
+            <p className="path-fee"><b>2%</b><span>when you sell, never more than ₦30,000 a month. Free to list.</span></p>
             <ul className="path-list">
               <li>Your trip page and one link to share</li>
               <li>Your travellers pay small small</li>

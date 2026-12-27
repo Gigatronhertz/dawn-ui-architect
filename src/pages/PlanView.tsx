@@ -1622,7 +1622,7 @@ export default function PlanView() {
               <div className="tv-ink-band kj-dark print:hidden" data-reveal>
                 <div>
                   <h2 className="font-display text-[26px] lg:text-[32px] leading-tight text-white">Run trips of your own?</h2>
-                  <p className="mt-2 text-white/85 max-w-[30rem]">Take bookings and payments like this page does. Free to list; Karije keeps 2% of what you're paid out.</p>
+                  <p className="mt-2 text-white/85 max-w-[30rem]">Take bookings and payments like this page does. Free to list; Karije keeps 2% of what you're paid out, never more than ₦30,000 a month.</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
                   <Link to="/pro" className="kj-btn">List a trip free <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>

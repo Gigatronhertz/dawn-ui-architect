@@ -62,7 +62,7 @@ export function useFeePercent(): number {
 
 /** The one sentence that says how Karije is paid. Used everywhere it comes up. */
 export const feeSentence = (pct: number) =>
-  `Free to list, no monthly fee. Karije keeps ${pct}% of what a trip collects when it pays you out.`;
+  `Free to list, no monthly fee. Karije keeps ${pct}% of what a trip collects when it pays you out, and never more than ₦30,000 in a month.`;
 
 export type Places = { paid: number; paying: number; holding: number; size: number };
 

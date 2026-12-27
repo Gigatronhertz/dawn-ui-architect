@@ -163,7 +163,7 @@ const GETS: { title: string; lines: string[]; pic: string; alt: string }[] = [
   },
   {
     title: "Paid to your bank",
-    lines: ["Payouts to your Nigerian bank account", "Karije keeps 2% of what it collects", "Nothing to list, no monthly fee", "Travellers pay your price, nothing on top"],
+    lines: ["Payouts to your Nigerian bank account", "Karije keeps 2%, never more than ₦30,000 a month", "Nothing to list, no monthly fee", "Travellers pay your price, nothing on top"],
     pic: HERO_PHOTO, alt: "The view across Idanre Hills, Ondo",
   },
 ];
@@ -205,7 +205,7 @@ function Payout() {
 const FAQ = [
   { q: "When do I get paid?", a: "Karije releases your payout to the bank account you add once the trip is full and paid, or on the schedule agreed for your trip. You can see every payment on your dashboard as it lands." },
   { q: "What if someone stops paying monthly?", a: "Karije reminds them before each payment is due. If they still miss it, their place is released so someone else can take it, and what they've already paid is handled under your trip's terms." },
-  { q: "Do travellers pay extra?", a: "No. They pay the price you set, nothing on top. Karije's 2% comes out of your payout, not their pocket." },
+  { q: "Do travellers pay extra?", a: "No. They pay the price you set, nothing on top. Karije's 2% comes out of your payout, not their pocket, and it never goes above ₦30,000 in a month." },
   { q: "Is there a monthly fee?", a: "No. Listing is free and there's no subscription or setup fee. Karije only earns when you sell." },
   { q: "When does my trip go on sale?", a: "Once Karije has verified it, travellers can find and book it on Karije. Before that you can already share its link with your own people." },
   { q: "Who is it for?", a: "Anyone who runs group trips: Instagram travel clubs, hiking groups, event promoters, church, school and office trips, and small agencies." },
@@ -274,11 +274,11 @@ const ProDemo = () => {
         <div className="home-wrap org-fee-grid">
           <div>
             <h2 data-rise id="h-fee" className="org-h2">Free to list. 2% when you sell.</h2>
-            <p data-rise className="home-p">No subscription and no setup fee. When Karije pays you out, it keeps 2% of what it collected for your trip. Your travellers pay the price you set, nothing on top.</p>
+            <p data-rise className="home-p">No subscription and no setup fee. When Karije pays you out, it keeps 2% of what it collected for your trip, and never more than ₦30,000 in a month across all your trips. Your travellers pay the price you set, nothing on top.</p>
             <ul data-rise className="org-fee-facts">
               <li><b>₦0</b><span>to list a trip</span></li>
               <li><b>₦0</b><span>a month</span></li>
-              <li><b>2%</b><span>of each payout</span></li>
+              <li><b>2%</b><span>of each payout, max ₦30,000 a month</span></li>
             </ul>
             <p data-rise className="org-fee-eg">Ten people at {naira(150000)} each: Karije collects {naira(1500000)}, keeps {naira(30000)}, and you get {naira(1470000)}.</p>
           </div>

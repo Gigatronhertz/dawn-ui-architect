@@ -30,6 +30,7 @@ api.get('/payments/config', (_req, res) => {
     tiers: Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, { ...v, amount: premium.LOCKED ? 0 : v.amount, listAmount: v.amount }])),
     feesWaived: premium.LOCKED,
     organiserFeePercent: require('../services/fees').percent(),
+    organiserFeeCapMonthly: require('../services/fees').monthlyCap(),
   });
 });
 
