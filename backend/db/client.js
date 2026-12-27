@@ -918,6 +918,34 @@ const ready = (async () => {
         args: [e.imageId, e.id],
       });
     }
+    // Replace the known-wrong photos on the six home-page trips. Before the
+    // honest, credited photos in public/images/trips existed, these rows were
+    // given stock Unsplash photos through the admin panel that showed other
+    // places (beach huts abroad, a dirt road, a truck with Ugandan plates, a
+    // hillside town for Lekki Conservation Centre...), and the seed's old
+    // '/__l5e/...' paths never loaded anywhere. Each UPDATE only fires while
+    // the row still holds that exact known-wrong Unsplash id (as a full URL or
+    // a bare id), an old '/__l5e/' path, or nothing — so any other photo an
+    // admin chose is left alone, and once replaced this no-ops on every boot.
+    // The ids are kept without the "photo-" prefix because a bare id is stored
+    // that way (src/lib/tripImage.ts adds the prefix); a full URL contains it.
+    const WRONG_TRIP_PHOTOS = {
+      'beach-camp':         '1773146916270-e811bff4e923',
+      'water-park':         '1560118386-f35cf6a0791d',
+      'upside-down':        '1761986758241-77549539536a',
+      'sneaker-art':        '1509099896299-af46ad97ff57',
+      'lekki-conservation': '1577900190299-7316c32fe85f',
+      'island-food':        '1761986756798-a13b39989361',
+    };
+    for (const exp of LAGOS_EXPERIENCES_SEED) {
+      const wrongId = WRONG_TRIP_PHOTOS[exp.id];
+      if (!wrongId || !exp.imageId) continue;
+      await client.execute({
+        sql: `UPDATE experiences SET image_id = ? WHERE id = ?
+                AND (image_id IS NULL OR image_id = '' OR image_id LIKE ? OR image_id LIKE '/__l5e/%')`,
+        args: [exp.imageId, exp.id, `%${wrongId}%`],
+      });
+    }
     console.log(`[db] Nightlife/events demo seed applied (${NIGHTLIFE_SEED.length} venues, ${EVENTS_SEED.length} events)`);
   }
 })().catch((err) => {
