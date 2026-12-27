@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Home, Compass, Plus, ClipboardList, Sparkles, Wand2 } from "lucide-react";
+import { Home, Compass, Plus, ClipboardList, Sparkles, Wand2, Users } from "lucide-react";
 import { Sheet } from "@/components/city/bits";
 
 /**
@@ -17,11 +17,13 @@ const ITEMS = [
   { to: "/",               label: "Home",     icon: Home,          primary: false },
   { to: "/start/explore",  label: "Explore",  icon: Compass,       primary: false },
   { to: "/start",          label: "New",      icon: Plus,          primary: true  },
+  { to: "/trips/organisers", label: "Organisers", icon: Users,     primary: false },
   { to: "/my-plans",       label: "My Plans", icon: ClipboardList, primary: false },
 ] as const;
 
 const isActive = (pathname: string, to: string) =>
   to === "/" ? pathname === "/"
+  : to === "/trips/organisers" ? /^\/(trips\/organisers|o\/)/.test(pathname)
   : to === "/my-plans" ? /^\/(my-plans|connect|city\/|u\/)/.test(pathname)
   : pathname.startsWith(to);
 
@@ -47,7 +49,7 @@ export const MobileBottomNav = () => {
       aria-label="Quick links"
       className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none"
     >
-      <div className="kj-dark bg-ink rounded-[1.6rem] shadow-card grid grid-cols-4 items-center px-2 py-2 pointer-events-auto">
+      <div className="kj-dark bg-ink rounded-[1.6rem] shadow-card grid grid-cols-5 items-center px-1.5 py-2 pointer-events-auto">
         {ITEMS.map(({ to, label, icon: Icon, primary }) => {
           const active = isActive(pathname, to);
           if (primary) {
@@ -68,7 +70,7 @@ export const MobileBottomNav = () => {
  }`}
             >
               <Icon className="w-5 h-5" strokeWidth={active ? 2.5 : 2} />
-              <span className={`text-xs font-jost ${active ? "font-semibold" : "font-medium"}`}>{label}</span>
+              <span className={`text-[11px] leading-none whitespace-nowrap font-jost ${active ? "font-semibold" : "font-medium"}`}>{label}</span>
               <span aria-hidden="true" className={`h-1 w-1 rounded-full ${active ? "bg-signal" : "bg-transparent"}`} />
             </Link>
           );
