@@ -1,7 +1,7 @@
 /**
- * A toy-model danfo, Lagos's yellow bus, drawn in 3D with three.js: yellow
- * body with its two black stripes, dark windows, the sliding door, a roof
- * rack loaded for the trip, and wheels that turn as the page scrolls.
+ * A danfo, Lagos's yellow bus, in 3D with three.js: a CC0 model (Mint,
+ * mint.gg) with luggage added to its roof rack, wheels that turn as the
+ * page scrolls and front wheels that steer as you turn it.
  *
  * It floats gently on its own, follows the pointer a little, and can be
  * turned by dragging. Without WebGL, or before it loads, the drawn SVG
@@ -10,6 +10,8 @@
 import { useEffect, useRef, useState } from "react";
 import type * as THREE_NS from "three";
 import { DanfoDrawing } from "./Drawings";
+
+const MODEL_URL = "/models/danfo.glb";
 
 type Props = { className?: string; label?: string };
 
@@ -28,9 +30,11 @@ export default function Danfo3D({ className = "", label = "A model of a yellow L
     (async () => {
       let THREE: typeof THREE_NS;
       let RoundedBoxGeometry: typeof import("three/examples/jsm/geometries/RoundedBoxGeometry.js").RoundedBoxGeometry;
+      let GLTFLoader: typeof import("three/examples/jsm/loaders/GLTFLoader.js").GLTFLoader;
       try {
         THREE = await import("three");
         ({ RoundedBoxGeometry } = await import("three/examples/jsm/geometries/RoundedBoxGeometry.js"));
+        ({ GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js"));
       } catch { setFailed(true); return; }
       if (disposed) return;
 
@@ -47,7 +51,7 @@ export default function Danfo3D({ className = "", label = "A model of a yellow L
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-      camera.position.set(5.9, 3.0, 6.9);
+      camera.position.set(5.3, 2.75, 6.2);
       camera.lookAt(0, 0.9, 0);
 
       // Light: warm sun from the front left, sky fill, a soft bounce from the ground.
@@ -63,80 +67,38 @@ export default function Danfo3D({ className = "", label = "A model of a yellow L
 
       const mat = (color: number, extra: Partial<THREE_NS.MeshStandardMaterialParameters> = {}) =>
         new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05, ...extra });
-      const yellow = mat(0xf4c21b, { roughness: 0.38 });
-      const black = mat(0x15120f, { roughness: 0.6 });
-      const glass = mat(0x1d2a33, { roughness: 0.12, metalness: 0.3 });
-      const chrome = mat(0xcfc8bb, { roughness: 0.25, metalness: 0.8 });
-      const tyre = mat(0x1a1715, { roughness: 0.9 });
-      const light = mat(0xfff4c8, { emissive: 0xffe9a0, emissiveIntensity: 0.6 });
-      const red = mat(0xc8321e, { emissive: 0x5a0d05, emissiveIntensity: 0.3 });
 
-      const bus = new THREE.Group();
-      scene.add(bus);
-      const add = (geo: THREE_NS.BufferGeometry, m: THREE_NS.Material, x: number, y: number, z: number, parent: THREE_NS.Object3D = bus) => {
-        const mesh = new THREE.Mesh(geo, m);
-        mesh.position.set(x, y, z);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        parent.add(mesh);
-        return mesh;
-      };
+      // The bus itself: a CC0 model of a Lagos danfo (Mint, mint.gg), nose at +z,
+      // with its four wheels and the two front steering knuckles as separate nodes.
+      let gltf: Awaited<ReturnType<InstanceType<typeof GLTFLoader>["loadAsync"]>>;
+      try { gltf = await new GLTFLoader().loadAsync(MODEL_URL); } catch { renderer.dispose(); renderer.domElement.remove(); setFailed(true); return; }
+      if (disposed) { renderer.dispose(); renderer.domElement.remove(); return; }
+      const model = gltf.scene;
+      model.traverse((o) => { const m = o as THREE_NS.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      const wheels = ["FrontLeftWheel", "FrontRightWheel", "RearLeftWheel", "RearRightWheel"]
+        .map((n) => model.getObjectByName(n)).filter(Boolean) as THREE_NS.Object3D[];
+      const steers = ["FrontLeftSteer", "FrontRightSteer"].map((n) => model.getObjectByName(n)).filter(Boolean) as THREE_NS.Object3D[];
 
-      // Body: a rounded box, longer than tall, nose to the right (+x).
-      const L = 4.6, H = 1.85, W = 1.9;
-      add(new RoundedBoxGeometry(L, H, W, 6, 0.28), yellow, 0, 0.55 + H / 2, 0);
-      // The two black stripes that every danfo wears.
-      for (const y of [0.98, 1.22]) {
-        add(new THREE.BoxGeometry(L + 0.02, 0.09, W + 0.02), black, 0, y, 0);
-      }
-      // Windows along both sides, the driver's window and the windscreen.
-      const winY = 1.85;
-      for (const side of [1, -1]) {
-        for (let i = 0; i < 4; i++) {
-          add(new RoundedBoxGeometry(0.78, 0.62, 0.04, 2, 0.06), glass, -1.55 + i * 0.95, winY, side * (W / 2 + 0.005));
-        }
-      }
-      add(new RoundedBoxGeometry(0.05, 0.7, 1.55, 2, 0.08), glass, L / 2 + 0.005, winY, 0);
-      add(new RoundedBoxGeometry(0.05, 0.62, 1.4, 2, 0.08), glass, -L / 2 - 0.005, winY, 0);
-      // The sliding door, open, as danfos always are.
-      add(new THREE.BoxGeometry(0.9, 1.25, 0.05), black, 0.95, 1.38, W / 2 + 0.02);
-      // Bumpers, lights, grille.
-      add(new RoundedBoxGeometry(0.16, 0.22, W + 0.08, 2, 0.05), black, L / 2 + 0.04, 0.68, 0);
-      add(new RoundedBoxGeometry(0.16, 0.22, W + 0.08, 2, 0.05), black, -L / 2 - 0.04, 0.68, 0);
-      for (const z of [0.66, -0.66]) {
-        add(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 20), light, L / 2 + 0.03, 1.08, z).rotation.z = Math.PI / 2;
-        add(new THREE.BoxGeometry(0.05, 0.16, 0.26), red, -L / 2 - 0.03, 1.08, z);
-      }
-      add(new THREE.BoxGeometry(0.04, 0.26, 0.7), chrome, L / 2 + 0.02, 1.08, 0);
-
-      // Wheels: tyre, hub, turning with the scroll.
-      const wheels: THREE_NS.Object3D[] = [];
-      for (const x of [1.45, -1.45]) for (const z of [W / 2 - 0.12, -W / 2 + 0.12]) {
-        const w = new THREE.Group();
-        w.position.set(x, 0.48, z);
-        const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.15, 14, 28), tyre);
-        t.castShadow = true;
-        w.add(t);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 16), chrome);
-        hub.rotation.x = Math.PI / 2;
-        w.add(hub);
-        bus.add(w);
-        wheels.push(w);
-      }
-
-      // Roof rack with the trip's luggage: bags in the brand's other colours.
-      const rackY = 0.55 + H + 0.08;
-      add(new THREE.BoxGeometry(L - 0.7, 0.05, W - 0.3), black, 0, rackY, 0);
-      for (const x of [-1.5, -0.5, 0.5, 1.5]) add(new THREE.BoxGeometry(0.05, 0.22, W - 0.3), black, x, rackY + 0.1, 0);
+      // Luggage for the trip on the roof rack, in the brand's other colours.
       const bags: [number, number, number, number, number, number][] = [
-        [-1.15, 0.5, 0.75, 0.5, 0xe0522b, 0.2],
-        [-0.2, 0.42, 0.6, 0.55, 0x2f6f5e, -0.25],
-        [0.65, 0.36, 0.5, 0.44, 0xf2ece0, 0.3],
-        [1.3, 0.3, 0.42, 0.36, 0x7a3b2e, -0.1],
+        // z, height, length, width, colour, x
+        [-1.25, 0.34, 0.62, 0.5, 0xe0522b, 0.12],
+        [-0.45, 0.28, 0.5, 0.56, 0x2f6f5e, -0.16],
+        [0.25, 0.24, 0.44, 0.42, 0xf2ece0, 0.18],
+        [0.85, 0.2, 0.36, 0.34, 0x7a3b2e, -0.08],
       ];
-      for (const [x, h, wdt, d, c, z] of bags) {
-        add(new RoundedBoxGeometry(wdt, h, d, 3, 0.07), mat(c, { roughness: 0.8 }), x, rackY + 0.05 + h / 2, z);
+      for (const [z, h, len, wdt, c, x] of bags) {
+        const bag = new THREE.Mesh(new RoundedBoxGeometry(wdt, h, len, 3, 0.05), mat(c, { roughness: 0.8 }));
+        bag.position.set(x, 2.4 + h / 2, z);
+        bag.castShadow = true;
+        model.add(bag);
       }
+
+      // Turn it so the nose points right, like the drawing it replaces.
+      const bus = new THREE.Group();
+      model.rotation.y = Math.PI / 2;
+      bus.add(model);
+      scene.add(bus);
 
       // The ground the bus casts its shadow on (only the shadow shows).
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.22 }));
@@ -189,7 +151,8 @@ export default function Danfo3D({ className = "", label = "A model of a yellow L
         bus.rotation.y = yaw;
         bus.rotation.z = reduce ? 0 : Math.sin(t * 1.6) * 0.012 + lean * 0.2;
         bus.position.y = reduce ? 0 : Math.abs(Math.sin(t * 3.2)) * 0.025;
-        for (const w of wheels) w.rotation.z = -spin;
+        for (const w of wheels) w.rotation.x = spin;
+        for (const st of steers) st.rotation.y = Math.max(-0.4, Math.min(0.4, (targetYaw - yaw) * 2));
         renderer.render(scene, camera);
       };
       tick();
