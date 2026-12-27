@@ -122,7 +122,7 @@ const navLinks = [
   { label: "Build your own", href: "/start/explore?tab=own" },
   { label: "Organiser trips", href: "/trips/organisers" },
   { label: "Pricing",        href: "/pricing" },
-  { label: "For agencies",   href: "/pro" },
+  { label: "For organisers", href: "/pro" },
 ];
 
 const linkCls = "text-[15px] font-medium text-white/85 hover:text-signal transition-colors";

@@ -1,74 +1,117 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Check, Plus } from "lucide-react";
+import { Bell, Check, Minus, Plus } from "lucide-react";
 import { Nav } from "@/components/Nav";
 import { SiteFooter } from "@/components/home/SiteFooter";
-import { WalkthroughRow } from "@/components/home/Explainers";
-import { BADAGRY_CLIP, BADAGRY_POSTER, HERO_PHOTO, LAGOS_BEACH_PHOTO, LAGOS_SKYLINE_PHOTO } from "@/lib/photos";
-import { PREMIUM_LOCKED } from "@/lib/premium";
+import { OrganiserCredits } from "@/components/OrganiserCredits";
+import { CARNIVAL_PHOTO, HERO_PHOTO, LAGOS_BEACH_PHOTO, LAGOS_SKYLINE_PHOTO, OBUDU_PHOTO } from "@/lib/photos";
+import {
+  CANOPY_WALK_PHOTO, HILLTOP_GROUP_PHOTO, IDANRE_SUMMIT_PHOTO, OLUMO_ROCK_PHOTO, TARKWA_BAY_PHOTO, WATERFALL_GROUP_PHOTO,
+} from "@/lib/organiserPhotos";
 import { useReveal } from "@/lib/reveal";
 
 /**
- * /pro — Karije Pro for travel agencies, shown rather than described. The
- * first screen is the agency's own view of a trip (sample data), with a
- * switch to the page its travellers see. Facts: ₦10,000 a month
- * (subscriptionBilling.js), no cut of what's collected (ledger.js), monthly
- * payments over 2–12 months (collection.js), verification and the supplier
- * agreement (Terms, section 9).
+ * /pro — Karije for organisers. Anyone who runs group trips (travel clubs,
+ * hiking groups, promoters, church, school and office trips, small agencies)
+ * sells them through Karije: a trip page, payment in full or small small,
+ * reminders, a dashboard and payouts. Free to list, no monthly fee; Karije
+ * keeps 2% of what it collects when it pays the organiser out.
  */
 
 const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
-const PRICE = 35000;
+const FEE = 0.02;
+const SIGNUP = "/pro/setup";
+const LOGIN = "/pro/login";
 
-type Row = { name: string; hue: number; status: "paid" | "monthly" | "held"; note: string; paid: number };
-const ROWS: Row[] = [
-  { name: "Ada", hue: 280, status: "paid", note: "Paid in full", paid: 35000 },
-  { name: "Bola", hue: 140, status: "monthly", note: "Monthly · 2 of 3 paid", paid: 23334 },
-  { name: "Chidi", hue: 25, status: "held", note: "Place held until Friday", paid: 0 },
-  { name: "Dami", hue: 200, status: "paid", note: "Paid in full", paid: 35000 },
-  { name: "Efe", hue: 330, status: "monthly", note: "Monthly · 1 of 2 paid", paid: 17500 },
+/* ── How it works: four stages, dark to light ───────────────────────────── */
+const STAGES = [
+  {
+    name: "Post the trip",
+    text: "Dates, price, what's included, your photos and your logo. Ask what you need at sign-up, like allergies or T-shirt size. Share the link straight away; it goes on sale on Karije once we've verified the trip.",
+    pic: CANOPY_WALK_PHOTO, alt: "The canopy walk at the Lekki Conservation Centre, Lagos",
+  },
+  {
+    name: "Share the link",
+    text: "Drop it in your WhatsApp groups and your Instagram bio, or print the flyer: its QR code opens the trip page. Add a discount code for early birds or your regulars.",
+    pic: OLUMO_ROCK_PHOTO, alt: "Visitors at Olumo Rock, Abeokuta",
+  },
+  {
+    name: "They pay small small",
+    text: "Each person pays for their own place, in full or monthly, and every plan finishes before the trip. Karije sends the reminders and holds the money until the trip.",
+    pic: LAGOS_BEACH_PHOTO, alt: "Elegushi Beach, Lagos, at sunset",
+  },
+  {
+    name: "You get paid",
+    text: "Watch who has paid on your dashboard, talk to everyone in the trip's group chat, and get the money in your bank account, less 2%.",
+    pic: IDANRE_SUMMIT_PHOTO, alt: "A man celebrating on top of Idanre Hills, Ondo",
+  },
 ];
 
-const FAQ = [
-  { q: "How do we get paid?", a: "Karije sells your trip to travellers and pays your agency for it under our supplier agreement, to the business bank account you give us. Every payment and payout is in your books." },
-  { q: "Do travellers pay anything on top?", a: "No. They pay the price you set for each place. Karije takes no cut of what you collect; you pay the monthly subscription instead." },
-  { q: "Can travellers pay monthly?", a: "If you switch it on for a trip. You choose between 2 and 12 months and a smallest payment, and every plan finishes before the trip." },
-  { q: "When do my trips go on sale?", a: "Once we've verified your agency. You can set up and build trips before that, so you're ready when we do." },
-  { q: "Is there a contract?", a: "No. Pro is billed month to month. Cancel any time and it ends at the end of the month you've paid for." },
+function Stages() {
+  const [open, setOpen] = useState(0);
+  return (
+    <div className="org-acc">
+      {STAGES.map((s, i) => {
+        const on = i === open;
+        return (
+          <div key={s.name} className={`org-acc-panel is-t${i}${on ? " is-open" : ""}`}>
+            <h3>
+              <button type="button" aria-expanded={on} aria-controls={`stage-${i}`} onClick={() => setOpen(i)} onMouseEnter={() => window.matchMedia("(hover: hover) and (min-width: 1024px)").matches && setOpen(i)}>
+                {s.name}
+              </button>
+            </h3>
+            <div id={`stage-${i}`} className="org-acc-body" hidden={!on}>
+              <p>{s.text}</p>
+              <img src={s.pic} alt={s.alt} loading="lazy" />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ── The product fragment: an organiser's trip, and what travellers see ─── */
+const PRICE = 150000;
+type Row = { name: string; hue: number; status: "paid" | "monthly" | "held"; note: string; paid: number };
+const ROWS: Row[] = [
+  { name: "Ada", hue: 280, status: "paid", note: "Paid in full", paid: 150000 },
+  { name: "Bola", hue: 140, status: "monthly", note: "Small small · 2 of 3 paid", paid: 100000 },
+  { name: "Chidi", hue: 25, status: "held", note: "Next payment due Friday", paid: 50000 },
+  { name: "Dami", hue: 200, status: "paid", note: "Paid in full", paid: 150000 },
+  { name: "Efe", hue: 330, status: "monthly", note: "Small small · 1 of 3 paid", paid: 50000 },
 ];
 
 const Dot = ({ name, hue }: { name: string; hue: number }) => (
   <span className="pro-dot" style={{ background: `hsl(${hue} 60% 72%)` }} aria-hidden="true">{name[0]}</span>
 );
 
-/** The live thing: an agency's trip as they see it, and as their travellers do. */
 function TripPreview() {
-  const [view, setView] = useState<"agency" | "traveller">("agency");
+  const [view, setView] = useState<"organiser" | "traveller">("organiser");
   const [reminded, setReminded] = useState(false);
   const collected = ROWS.reduce((a, r) => a + r.paid, 0);
-  const target = PRICE * 12;
+  const target = PRICE * 10;
   return (
-    <div className="pro-preview" data-ui>
+    <div className="pro-preview org-preview" data-ui>
       <div className="pro-tabs" role="tablist" aria-label="Whose view">
-        <button type="button" role="tab" aria-selected={view === "agency"} className={view === "agency" ? "is-on" : ""} onClick={() => setView("agency")}>Your dashboard</button>
-        <button type="button" role="tab" aria-selected={view === "traveller"} className={view === "traveller" ? "is-on" : ""} onClick={() => setView("traveller")}>What travellers see</button>
+        <button type="button" role="tab" aria-selected={view === "organiser"} className={view === "organiser" ? "is-on" : ""} onClick={() => setView("organiser")}>Your dashboard</button>
+        <button type="button" role="tab" aria-selected={view === "traveller"} className={view === "traveller" ? "is-on" : ""} onClick={() => setView("traveller")}>Your trip page</button>
       </div>
-
-      {view === "agency" ? (
+      {view === "organiser" ? (
         <div className="pro-dash" role="tabpanel" aria-label="Your dashboard">
           <div className="pro-dash-head">
-            <div><b>Tarkwa weekend</b><span>Sat 14 Feb · {naira(PRICE)} each · 12 places</span></div>
+            <div><b>Tarkwa Bay weekend</b><span>Sat 14 Feb · {naira(PRICE)} each · 10 places</span></div>
             <span className="pro-example">Example</span>
           </div>
           <div className="pro-collected">
-            <div className="flex items-end justify-between gap-3"><span>Collected</span><b>{naira(collected)} <small>of {naira(target)}</small></b></div>
+            <div className="flex items-end justify-between gap-3"><span>Collected so far</span><b>{naira(collected)} <small>of {naira(target)}</small></b></div>
             <span className="pro-bar"><i style={{ width: `${(collected / target) * 100}%` }} /></span>
           </div>
           <ul className="pro-rows">
             {ROWS.map((r) => (
               <li key={r.name}>
                 <Dot name={r.name} hue={r.hue} />
-                <span className="min-w-0 flex-1"><b>{r.name}</b><small>{r.name === "Chidi" && reminded ? "Reminder sent just now" : r.note}</small></span>
+                <span className="min-w-0 flex-1"><b>{r.name}</b><small>{r.status === "held" && reminded ? "Reminder sent just now" : r.note}</small></span>
                 {r.status === "held" ? (
                   <button type="button" onClick={() => setReminded(true)} disabled={reminded} className="pro-remind">
                     {reminded ? <Check className="w-4 h-4" /> : <Bell className="w-4 h-4" />}{reminded ? "Sent" : "Remind"}
@@ -81,10 +124,10 @@ function TripPreview() {
           </ul>
         </div>
       ) : (
-        <div className="pro-page" role="tabpanel" aria-label="What travellers see">
+        <div className="pro-page" role="tabpanel" aria-label="Your trip page">
           <div className="pro-page-pic">
-            <img src={LAGOS_BEACH_PHOTO} alt="Elegushi Beach, Lagos" />
-            <span><b>Tarkwa weekend</b>by Sunrise Tours</span>
+            <img src={TARKWA_BAY_PHOTO} alt="Tarkwa Bay beach, Lagos" loading="lazy" />
+            <span><b>Tarkwa Bay weekend</b>by your club, on Karije</span>
           </div>
           <div className="pro-page-body">
             <div className="flex items-end justify-between gap-3">
@@ -92,8 +135,8 @@ function TripPreview() {
               <span className="pro-example">Example</span>
             </div>
             <span className="kj-btn w-full">Pay in full</span>
-            <span className="pro-page-monthly">Or pay monthly, from {naira(Math.ceil(PRICE / 3))} a month</span>
-            <p>7 of 12 places taken. Each person pays for their own place.</p>
+            <span className="pro-page-monthly">Or pay small small: {naira(PRICE / 3)} a month for 3 months</span>
+            <p>6 of 10 places taken. Each person pays for their own place.</p>
           </div>
         </div>
       )}
@@ -101,104 +144,188 @@ function TripPreview() {
   );
 }
 
+/* ── What you get: the heading holds while the blocks pass ──────────────── */
+const GETS: { title: string; lines: string[]; pic: string; alt: string }[] = [
+  {
+    title: "A trip page that sells",
+    lines: ["Your name, logo and photos", "Price, dates and what's included", "Sign-up questions: allergies, T-shirt size, anything", "Discount codes for early birds and regulars", "One link for WhatsApp and Instagram"],
+    pic: TARKWA_BAY_PHOTO, alt: "Tarkwa Bay beach, Lagos, with Eko Atlantic behind",
+  },
+  {
+    title: "Pay small small, handled",
+    lines: ["In full or monthly, you decide per trip", "Every plan finishes before the trip", "Karije sends the payment reminders", "Karije holds the money until the trip"],
+    pic: OBUDU_PHOTO, alt: "The Obudu Mountains, Cross River",
+  },
+  {
+    title: "Your group, in one place",
+    lines: ["A dashboard of who has paid and who hasn't", "The trip's own group chat", "A printable flyer with a QR code", "Every payment recorded as it lands"],
+    pic: CARNIVAL_PHOTO, alt: "Dancers at the Calabar Carnival, Cross River",
+  },
+  {
+    title: "Paid to your bank",
+    lines: ["Payouts to your Nigerian bank account", "Karije keeps 2% of what it collects", "Nothing to list, no monthly fee", "Travellers pay your price, nothing on top"],
+    pic: HERO_PHOTO, alt: "The view across Idanre Hills, Ondo",
+  },
+];
+
+/* ── The live thing: what you'd get for your own trip ───────────────────── */
+function Payout() {
+  const [people, setPeople] = useState(10);
+  const [price, setPrice] = useState(150000);
+  const collected = people * price;
+  const fee = Math.round(collected * FEE);
+  return (
+    <div className="org-calc" data-ui aria-label="Work out your payout">
+      <div className="org-calc-in">
+        <div className="org-calc-row">
+          <label htmlFor="org-price">Price per person</label>
+          <output htmlFor="org-price">{naira(price)}</output>
+        </div>
+        <input id="org-price" type="range" className="kj-range" min={10000} max={1000000} step={5000} value={price}
+          onChange={(e) => setPrice(Number(e.target.value))} aria-valuetext={naira(price)}
+          style={{ "--pct": `${((price - 10000) / 990000) * 100}%` } as React.CSSProperties} />
+        <div className="org-calc-row org-calc-people">
+          <span id="org-people">People on the trip</span>
+          <div role="group" aria-labelledby="org-people">
+            <button type="button" onClick={() => setPeople((p) => Math.max(1, p - 1))} disabled={people <= 1} aria-label="One fewer person"><Minus className="w-4 h-4" /></button>
+            <output aria-live="polite">{people}</output>
+            <button type="button" onClick={() => setPeople((p) => Math.min(200, p + 1))} disabled={people >= 200} aria-label="One more person"><Plus className="w-4 h-4" /></button>
+          </div>
+        </div>
+      </div>
+      <dl className="org-calc-out" aria-live="polite">
+        <div><dt>Karije collects</dt><dd>{naira(collected)}</dd></div>
+        <div><dt>Karije keeps 2%</dt><dd>{naira(fee)}</dd></div>
+        <div className="is-you"><dt>You get</dt><dd>{naira(collected - fee)}</dd></div>
+      </dl>
+    </div>
+  );
+}
+
+const FAQ = [
+  { q: "When do I get paid?", a: "Karije releases your payout to the bank account you add once the trip is full and paid, or on the schedule agreed for your trip. You can see every payment on your dashboard as it lands." },
+  { q: "What if someone stops paying monthly?", a: "Karije reminds them before each payment is due. If they still miss it, their place is released so someone else can take it, and what they've already paid is handled under your trip's terms." },
+  { q: "Do travellers pay extra?", a: "No. They pay the price you set, nothing on top. Karije's 2% comes out of your payout, not their pocket." },
+  { q: "Is there a monthly fee?", a: "No. Listing is free and there's no subscription or setup fee. Karije only earns when you sell." },
+  { q: "When does my trip go on sale?", a: "Once Karije has verified it, travellers can find and book it on Karije. Before that you can already share its link with your own people." },
+  { q: "Who is it for?", a: "Anyone who runs group trips: Instagram travel clubs, hiking groups, event promoters, church, school and office trips, and small agencies." },
+];
+
 const ProDemo = () => {
   useReveal([]);
-  useEffect(() => { document.title = "Karije Pro · For travel agencies"; }, []);
-  // The Badagry clip plays only while it's on screen, and never for reduced motion.
-  const clip = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const v = clip.current;
-    if (!v || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }, { threshold: 0.4 });
-    io.observe(v);
-    return () => io.disconnect();
-  }, []);
+  useEffect(() => { document.title = "Karije for organisers · Sell your trips"; }, []);
 
   return (
     <main className="home bg-background text-foreground">
       <Nav />
 
-      <section className="hx pro-hero" aria-labelledby="h-top">
-        <div className="hx-text">
-          <h1 id="h-top" className="home-h1 home-load">Stop chasing payments</h1>
-          <p className="home-lead home-load">Put your trips on Karije. Travellers book and pay for their own place, in full or monthly, and Karije sends the reminders. ₦10,000 a month, and no cut of what you collect.</p>
-          <div className="flex flex-wrap items-center gap-3 mt-8 home-load">
-            <Link to="/pro/login?mode=signup" className="home-btn">Start Karije Pro</Link>
-            <a href="#how" className="home-btn is-light">How it works</a>
+      {/* The deal, on a field of yellow, beside a group on a hill */}
+      <section className="hx org-hero" aria-labelledby="h-top">
+        <div className="org-hero-text">
+          <h1 id="h-top" className="org-h1 home-load"><span>Sell the trip.</span> <span>We'll collect.</span></h1>
+          <p className="home-lead org-lead home-load">Karije for organisers: a page for your trip, people pay in full or small small, and the money lands in your bank. <b>Free to list, 2% when you sell.</b></p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4 mt-8 home-load">
+            <Link to={SIGNUP} className="home-btn is-ink">List your trip free</Link>
+            <Link to={LOGIN} className="org-link">Organiser log in</Link>
           </div>
-          <p className="pro-login home-load">Already on Pro? <Link to="/pro/login">Log in</Link></p>
         </div>
-        <TripPreview />
+        <figure className="org-hero-pic home-load">
+          <div className="org-hero-frame"><img src={WATERFALL_GROUP_PHOTO} alt="A crowd laughing under the Erin-Ijesha waterfall, Osun" width={1600} height={1200} /></div>
+          <div className="org-ping" data-ui aria-label="Example: payments coming in">
+            <p><b>Bola paid {naira(50000)}</b><span>Tarkwa Bay weekend · 2 of 3</span></p>
+            <p><b>Ada paid in full</b><span>{naira(150000)} · 6 of 10 places paid</span></p>
+          </div>
+        </figure>
       </section>
 
-      <section id="how" className="home-wrap hw" aria-labelledby="h-how">
-        <h2 data-rise id="h-how" className="home-h2 hw-title">How it works</h2>
-        <WalkthroughRow id="pro" title="From posting to getting paid" cta="Start Karije Pro" to="/pro/login?mode=signup" flip={false}
-          text="Everything after you post the trip, Karije does with you: the page, the payments, the reminders and the books." />
+      {/* From post to payout */}
+      <section id="how" className="home-wrap org-sec" aria-labelledby="h-how">
+        <div className="org-intro">
+          <h2 data-rise id="h-how" className="org-h2">From post to payout</h2>
+          <p data-rise className="home-p">You run the trip. Karije runs the money: the page, the payments, the reminders and the payout, for Instagram travel clubs, hiking groups, promoters, church, school and office trips, and small agencies.</p>
+        </div>
+        <div data-rise><Stages /></div>
       </section>
 
-      <section className="pro-get" aria-labelledby="h-get">
-        <div className="home-wrap pro-get-grid">
-          <img data-rise src={LAGOS_SKYLINE_PHOTO} alt="Lagos Island skyline across the marina" loading="lazy" />
+      {/* What you get */}
+      <section className="org-get" aria-labelledby="h-get">
+        <div className="home-wrap org-get-grid">
+          <div className="org-get-side">
+            <h2 data-rise id="h-get" className="org-h2 org-get-head">What you get</h2>
+            <p data-rise className="home-p">Your dashboard and your trip page, side by side. Tap through them.</p>
+            <div data-rise className="org-get-ui"><TripPreview /></div>
+          </div>
+          <div className="org-get-list">
+            {GETS.map((g, i) => (
+              <article key={g.title} className={`org-get-block${i % 2 ? " is-flip" : ""}`}>
+                <h3 data-rise>{g.title}</h3>
+                <div className="org-get-row">
+                  <img data-rise src={g.pic} alt={g.alt} loading="lazy" />
+                  <ul data-rise>{g.lines.map((l) => <li key={l}><Check className="w-5 h-5 shrink-0" aria-hidden="true" />{l}</li>)}</ul>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* The fee, worked out */}
+      <section className="org-fee" aria-labelledby="h-fee">
+        <div className="home-wrap org-fee-grid">
           <div>
-            <h2 data-rise id="h-get" className="home-h2">What you get</h2>
-            <dl className="pro-list">
-              {[
-                ["Your trips on the Karije map", "Listed in Explore under your agency's name, next to Karije's own trips and the city's plans."],
-                ["A page for every trip", "Your name, your price, your photos. Share its link on WhatsApp, Instagram or anywhere."],
-                ["Monthly payments", "Let travellers pay over 2 to 12 months, with a smallest payment you choose."],
-                ["Reminders, handled", "Karije chases anyone behind on their payments, so you never have to."],
-                ["Bookkeeping, built in", "Every payment and payout recorded as it happens. Export it any time."],
-                ["AI trip plans, free", "Draft a new itinerary in a minute, then make it your own."],
-              ].map(([t, d]) => (
-                <div key={t} data-rise><dt>{t}</dt><dd>{d}</dd></div>
-              ))}
-            </dl>
-          </div>
-        </div>
-      </section>
-
-      <section className="home-wrap pro-price-sec" aria-labelledby="h-price">
-        <div className="pro-price">
-          <div className="pro-price-text">
-            <h2 data-rise id="h-price" className="home-h2">₦10,000 a month</h2>
-            <p data-rise className="home-p">One price for every trip you run, and no cut of what your travellers pay.</p>
-            <ul data-rise>
-              {["Unlimited trips", "Monthly payments for travellers", "Listed on Karije Explore", "Reminders and chase-ups", "Bookkeeping", "Free AI trip plans"].map((f) => (
-                <li key={f}><Check className="w-5 h-5 shrink-0" aria-hidden="true" />{f}</li>
-              ))}
+            <h2 data-rise id="h-fee" className="org-h2">Free to list. 2% when you sell.</h2>
+            <p data-rise className="home-p">No subscription and no setup fee. When Karije pays you out, it keeps 2% of what it collected for your trip. Your travellers pay the price you set, nothing on top.</p>
+            <ul data-rise className="org-fee-facts">
+              <li><b>₦0</b><span>to list a trip</span></li>
+              <li><b>₦0</b><span>a month</span></li>
+              <li><b>2%</b><span>of each payout</span></li>
             </ul>
-            <Link data-rise to="/pro/login?mode=signup" className="home-btn is-ink mt-8">Start Karije Pro</Link>
-            <p data-rise className="pro-price-note">{PREMIUM_LOCKED ? "Free while we're in beta, no card needed." : "Set up and build trips for free; billing starts when you add your card. Your trips go on sale once we've verified your agency."}</p>
+            <p data-rise className="org-fee-eg">Ten people at {naira(150000)} each: Karije collects {naira(1500000)}, keeps {naira(30000)}, and you get {naira(1470000)}.</p>
           </div>
-          <img data-rise src={HERO_PHOTO} alt="Idanre Hills, Ondo" loading="lazy" />
+          <div data-rise><Payout /></div>
         </div>
       </section>
 
-      <section className="home-wrap pr-sec" aria-labelledby="h-faq">
-        <h2 data-rise id="h-faq" className="home-h2">Questions agencies ask</h2>
-        <div className="pr-faq">
-          {FAQ.map((f) => (
-            <details key={f.q} data-rise>
-              <summary>{f.q}<Plus className="w-5 h-5 shrink-0" aria-hidden="true" /></summary>
-              <p>{f.a}</p>
-            </details>
-          ))}
+      {/* Questions, one band each */}
+      <section className="org-faq" aria-labelledby="h-faq">
+        <div className="org-faq-head"><h2 id="h-faq" className="org-h2 home-wrap">Questions organisers ask</h2></div>
+        {FAQ.map((f) => (
+          <div key={f.q} className="org-faq-band">
+            <div className="home-wrap org-faq-grid">
+              <h3 data-rise>{f.q}</h3>
+              <p data-rise>{f.a}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* The close, over a group on a hill */}
+      <section className="org-end" aria-labelledby="h-end">
+        <img className="org-end-media" src={HILLTOP_GROUP_PHOTO} alt="" loading="lazy" />
+        <div className="org-end-in home-wrap">
+          <h2 data-rise id="h-end" className="org-end-h">Got a trip coming up?</h2>
+          <div data-rise className="org-end-act">
+            <Link to={SIGNUP} className="home-btn">List your trip free</Link>
+            <span>or</span>
+            <Link to={LOGIN} className="home-btn is-light">Log in</Link>
+          </div>
+          <p data-rise className="org-end-note">Set-up takes a few minutes. Share the link today; Karije verifies the trip, then it's on sale to everyone.</p>
         </div>
       </section>
 
-      <section className="home-wrap home-cta pro-end" aria-labelledby="h-end">
+      <section className="home-wrap org-also" aria-labelledby="h-also">
         <div>
-          <h2 data-rise id="h-end" className="home-h2">Put your next trip on Karije</h2>
-          <p data-rise className="home-p">Set up your agency, build the trip and share its link. You'll see every payment as it lands.</p>
-          <div data-rise className="flex flex-wrap items-center gap-3 mt-6">
-            <Link to="/pro/login?mode=signup" className="home-btn">Start Karije Pro</Link>
-            <Link to="/pricing" className="home-link">All of Karije's prices</Link>
+          <h2 data-rise id="h-also" className="org-h2">Going, not organising?</h2>
+          <p data-rise className="home-p">Browse trips run by verified organisers, or join one of the trips Karije runs itself. Joining and paying your share is free.</p>
+          <div data-rise className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-6">
+            <Link to="/trips/organisers" className="home-btn">See organisers' trips</Link>
+            <Link to="/start/explore?view=list&tab=trips" className="home-link">Trips we run</Link>
           </div>
         </div>
-        <video ref={clip} data-rise className="home-pic home-cta-pic" src={BADAGRY_CLIP} poster={BADAGRY_POSTER} muted loop playsInline preload="none" aria-label="The First Storey Building in Badagry" />
+        <img data-rise src={LAGOS_SKYLINE_PHOTO} alt="Lagos Island skyline across the marina" loading="lazy" />
       </section>
 
+      <OrganiserCredits srcs={[HILLTOP_GROUP_PHOTO, CANOPY_WALK_PHOTO, OLUMO_ROCK_PHOTO, WATERFALL_GROUP_PHOTO, IDANRE_SUMMIT_PHOTO, TARKWA_BAY_PHOTO]} />
       <SiteFooter />
     </main>
   );
