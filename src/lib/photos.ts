@@ -33,4 +33,10 @@ export const PHOTO_CREDITS: { title: string; artist: string; license: string; pa
   { title: "Fun seekers at Elegushi Beach, Lagos", artist: "S.aderogba", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=82584245" },
   { title: "Horse ride at Elegushi Beach, Lagos", artist: "S.aderogba", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=82584187" },
   { title: "Surfing in Tarkwa Bay, Lagos", artist: "Dotun55", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=112753173" },
+  // Karije trip photos (public/images/trips/credits.json)
+  { title: "Tarkwa Bay Beach Front", artist: "Liesel81", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=79165147" },
+  { title: "Water park slides", artist: "rawpixel (uncredited contributor)", license: "CC0 1.0", page: "https://www.rawpixel.com/image/6029238/water-park-slides-free-public-domain-cc0-photo" },
+  { title: "Upside Down Room (3)", artist: "Hamaredha", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=107662499" },
+  { title: "Mural Design at Ojodu-Berger, Lagos State, Nigeria", artist: "Oluwaseyi Gbadebo", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:Mural_Design_at_Ojdu-Berger,_Lagos_State,_Nigeria.jpg" },
+  { title: "WLA P1080740 02 (Lekki Conservation Centre canopy walkway)", artist: "Solasly", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/w/index.php?curid=89168428" },
 ];
