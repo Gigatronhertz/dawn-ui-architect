@@ -6,15 +6,18 @@ import { SiteFooter } from "@/components/home/SiteFooter";
 import { api } from "@/lib/api";
 import { art } from "@/lib/community";
 import { LAGOS_EXPERIENCES } from "@/data/experiences";
-import { CARNIVAL_PHOTO, LAGOS_BEACH_PHOTO, OBUDU_PHOTO } from "@/lib/photos";
+import { LAGOS_BEACH_PHOTO, OBUDU_PHOTO } from "@/lib/photos";
+import { HILLTOP_GROUP_PHOTO, TARKWA_BAY_PHOTO } from "@/lib/organiserPhotos";
+import { OrganiserCredits } from "@/components/OrganiserCredits";
 import { useReveal } from "@/lib/reveal";
 
 /**
  * /pricing — what Karije costs, shown rather than listed. The first screen
  * works out a real trip: pick one of Karije's trips, the days, the squad and
  * how you pay, and see each person's share. The rules behind every figure
- * here live in the backend (services/collection.js, aiCredits.js, ledger.js,
- * subscriptionBilling.js) and the Terms.
+ * here live in the backend (services/collection.js, aiCredits.js, ledger.js)
+ * and the Terms. Organisers: free to list, no monthly fee; Karije keeps 2% of
+ * what it collects when it pays them out.
  */
 
 const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
@@ -23,11 +26,11 @@ type Trip = { id: string; name: string; location: string; perDay: number; maxDay
 
 const FAQ = [
   { q: "What counts as one AI plan?", a: "Each time the AI planner builds a new trip for you (a new place, new dates or a different squad) that's one plan. Changing a plan you already have is free." },
-  { q: "Do monthly payments cost more?", a: "No. Your share is split into equal monthly payments, rounded up to the naira, and the last one lands before the trip. Karije's own trips can be paid over 2 to 6 months; agencies choose up to 12." },
-  { q: "Does Karije take a cut of what we pay?", a: "No. On Karije's own trips the price is the price. On an agency's trip, what travellers pay goes to the agency; agencies pay Karije a monthly subscription instead." },
+  { q: "Do monthly payments cost more?", a: "No. Your share is split into equal monthly payments, rounded up to the naira, and the last one lands before the trip. Trips we run can be paid over 2 to 6 months; organisers can allow up to 12." },
+  { q: "Do travellers pay anything on top?", a: "No. On trips we run, the price is the price. On an organiser's trip you pay the organiser's price, nothing more; Karije keeps 2% of it when it pays the organiser out." },
   { q: "What if I can't make the trip?", a: "Cancel at least 7 days before and you get everything back. Between 7 days and 48 hours before, you get half back. Later than that there's no refund, unless we resell your place." },
   { q: "How do we pay?", a: "Through Paystack: Nigerian cards, bank transfer, USSD and wallets. Each person pays from their own phone." },
-  { q: "Is there a contract for Pro?", a: "No. Pro is billed month to month. Cancel any time and it ends at the end of the month you've paid for." },
+  { q: "What does it cost to sell trips on Karije?", a: "Nothing to list and no monthly fee. When Karije pays you out, it keeps 2% of what it collected: on 10 places at ₦150,000, that's ₦30,000 of ₦1,500,000, and you get ₦1,470,000." },
 ];
 
 /** The live thing: a real Karije trip, worked out per person. */
@@ -54,7 +57,7 @@ function ShareCalculator({ trips, trip, setTrip }: { trips: Trip[]; trip: Trip; 
   return (
     <div className="pr-calc" data-ui aria-label="Work out each person's share">
       <div className="pr-calc-pic">
-        {trip.image && <img src={trip.image} alt={trip.name} loading="eager" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+        <img src={trip.image || TARKWA_BAY_PHOTO} alt={trip.name} loading="eager" onError={(e) => { if (!e.currentTarget.src.endsWith(TARKWA_BAY_PHOTO)) e.currentTarget.src = TARKWA_BAY_PHOTO; }} />
         <span><b>{trip.name}</b>{trip.location}</span>
       </div>
       <div className="pr-calc-body">
@@ -81,7 +84,7 @@ function ShareCalculator({ trips, trip, setTrip }: { trips: Trip[]; trip: Trip; 
         <div className="pr-result" aria-live="polite">
           <span>Each person pays</span>
           {monthly ? <b>{naira(perMonth)}<small> a month for {months} months</small></b> : <b>{naira(each)}</b>}
-          <p>{people} people: {naira(each * people)} in total. Karije's cut: ₦0.</p>
+          <p>{people} people: {naira(each * people)} in total. Nothing on top.</p>
         </div>
         <Link to={`/start/explore?view=list&trip=${encodeURIComponent(trip.id)}`} className="kj-btn w-full">See this trip</Link>
       </div>
@@ -116,10 +119,10 @@ export default function Pricing() {
       <section className="hx pr-hero" aria-labelledby="h-top">
         <div className="hx-text">
           <h1 id="h-top" className="home-h1 home-load">Free to plan. Pay for your place.</h1>
-          <p className="home-lead home-load">Joining, planning with friends and posting plans cost nothing. When you book through Karije, each person pays for their own place, in full or monthly, and Karije takes no cut.</p>
+          <p className="home-lead home-load">Joining a trip, planning with friends and paying your share cost nothing extra. Each person pays the trip's price for their own place, in full or monthly, and nothing on top.</p>
           <div className="flex flex-wrap items-center gap-3 mt-8 home-load">
             <Link to="/start" className="home-btn is-ink">Plan a trip</Link>
-            <Link to="/pro" className="home-btn is-light">Pricing for agencies</Link>
+            <Link to="/pro" className="home-btn is-light">For organisers</Link>
           </div>
         </div>
         <ShareCalculator trips={trips} trip={trip} setTrip={setTrip} />
@@ -127,8 +130,17 @@ export default function Pricing() {
 
       {/* What each thing costs */}
       <section className="home-wrap pr-sec" aria-labelledby="h-costs">
-        <h2 data-rise id="h-costs" className="home-h2">What things cost</h2>
-        <div className="pr-grid">
+        <h2 data-rise id="h-costs" className="home-h2">What travellers pay</h2>
+        <div className="pr-grid org-pr-grid">
+          <article data-rise className="pr-field is-ink is-wide">
+            <img src={LAGOS_BEACH_PHOTO} alt="Elegushi Beach, Lagos" loading="lazy" />
+            <div>
+              <h3>Trips we run</h3>
+              <p className="pr-price">The trip's price</p>
+              <p>Karije runs its own trips too, start to finish. What the trip page says is what each person pays, nothing on top, in full or monthly over 2 to 6 months.</p>
+              <Link to="/start/explore?view=list&tab=trips" className="home-link">See trips we run</Link>
+            </div>
+          </article>
           <article data-rise className="pr-field is-card">
             <h3>Planning and joining</h3>
             <p className="pr-price">Free</p>
@@ -141,31 +153,31 @@ export default function Pricing() {
             <p>After your free one. A one-off payment, no subscription, and plans you've paid for never expire.</p>
             <Link to="/start/trip" className="home-link">Plan a trip with AI</Link>
           </article>
-          <article data-rise className="pr-field is-photo">
-            <img src={LAGOS_BEACH_PHOTO} alt="Elegushi Beach, Lagos" loading="lazy" />
-            <div>
-              <h3>Karije's trips</h3>
-              <p className="pr-price">The trip's price</p>
-              <p>What the trip page says is what each person pays, nothing on top. In full, or monthly over 2 to 6 months.</p>
-              <Link to="/start/explore?view=list&tab=trips" className="home-link">See the trips</Link>
-            </div>
-          </article>
           <article data-rise className="pr-field is-card">
             <h3>Trips with friends</h3>
             <p className="pr-price">Free <small>or ₦1,000</small></p>
             <p>Plan together for free. Add reminders for ₦1,000 and Karije chases everyone for their share, or ask Karije to book it and we quote one price per person.</p>
             <Link to="/start" className="home-link">Start a trip</Link>
           </article>
-          <article data-rise className="pr-field is-ink is-wide">
-            <img src={CARNIVAL_PHOTO} alt="Dancers at the Calabar Carnival, Cross River" loading="lazy" />
-            <div>
-              <h3>Travel agencies</h3>
-              <p className="pr-price">₦10,000 <small>a month</small></p>
-              <p>Your trips on Karije under your name, monthly payments for your travellers, reminders and bookkeeping. No cut of what you collect.</p>
-              <Link to="/pro" className="home-link">See Karije Pro</Link>
-            </div>
-          </article>
         </div>
+      </section>
+
+      {/* What organisers pay: one band, photo to the edge */}
+      <section className="org-pr-band" aria-labelledby="h-org">
+        <div className="org-pr-band-text">
+          <h2 data-rise id="h-org" className="org-h2">Organisers pay 2% when they sell</h2>
+          <p data-rise className="home-p">Free to list, no monthly fee. A trip page under your name, pay small small for your travellers, discount codes, sign-up questions, a flyer with a QR code, the group chat and payouts to your bank. Travellers pay your price, nothing on top.</p>
+          <dl data-rise className="org-pr-eg">
+            <div><dt>10 places at ₦150,000</dt><dd>₦1,500,000</dd></div>
+            <div><dt>Karije keeps 2%</dt><dd>₦30,000</dd></div>
+            <div className="is-you"><dt>You get</dt><dd>₦1,470,000</dd></div>
+          </dl>
+          <div data-rise className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-8">
+            <Link to="/pro" className="home-btn is-ink">Karije for organisers</Link>
+            <Link to="/pro/setup" className="org-link">List a trip free</Link>
+          </div>
+        </div>
+        <img src={HILLTOP_GROUP_PHOTO} alt="A group gathered on a hilltop in Nigeria, listening to their guide" loading="lazy" />
       </section>
 
       {/* Where the money goes, using the trip picked above */}
@@ -176,7 +188,7 @@ export default function Pricing() {
           <ol className="pr-flow">
             <li data-rise><b>{naira(example)}</b><span>You pay your own place from your phone, by card, transfer or USSD.</span></li>
             <li data-rise><b>Held</b><span>Karije holds it for the trip and keeps a record of every payment.</span></li>
-            <li data-rise><b>{naira(example)}</b><span>All of it pays for the trip: Karije runs its own trips, and an agency is paid for theirs.</span></li>
+            <li data-rise><b>{naira(example)}</b><span>On trips we run, all of it pays for the trip. On an organiser's trip, Karije pays the organiser and keeps 2%; you never pay more than the price.</span></li>
           </ol>
           <div className="pr-refunds" data-rise>
             <h3>If you can't make it</h3>
@@ -195,18 +207,20 @@ export default function Pricing() {
         <div className="pr-table" data-rise>
           <table>
             <thead>
-              <tr><th scope="col">You get</th><th scope="col">Free</th><th scope="col">AI plans</th><th scope="col">Karije's trips</th><th scope="col">Pro</th></tr>
+              <tr><th scope="col">You get</th><th scope="col">Free</th><th scope="col">AI plans</th><th scope="col">Trips we run</th><th scope="col">Organisers</th></tr>
             </thead>
             <tbody>
               {([
-                ["AI trip plans", "1", "3 for ₦500", "", "Free"],
+                ["What it costs", "₦0", "₦500 for 3", "The trip's price", "2% when you sell"],
+                ["AI trip plans", "1", "3 for ₦500", "", ""],
                 ["The map and Karije Connect", true, true, true, true],
-                ["Each person pays Karije their own share", false, "If Karije books it", true, true],
+                ["Each person pays their own share", false, "If Karije books it", true, true],
                 ["Pay monthly", false, "If Karije books it", "2–6 months", "Up to 12"],
                 ["Payment reminders", "₦1,000 a trip", "₦1,000 a trip", true, true],
                 ["Hotels and transport booked for you", false, "If Karije books it", true, false],
-                ["Your own trips, under your name", false, false, false, true],
-                ["Bookkeeping", false, false, false, true],
+                ["Sell your own trips, under your name", false, false, false, true],
+                ["Discount codes, sign-up questions, flyer", false, false, false, true],
+                ["Payouts to your bank", false, false, false, true],
               ] as (string | boolean)[][]).map(([label, ...cells]) => (
                 <tr key={label as string}>
                   <th scope="row">{label}</th>
@@ -221,16 +235,16 @@ export default function Pricing() {
       </section>
 
       {/* Questions */}
-      <section className="home-wrap pr-sec pr-faq-sec" aria-labelledby="h-faq">
-        <h2 data-rise id="h-faq" className="home-h2">Questions</h2>
-        <div className="pr-faq">
-          {FAQ.map((f) => (
-            <details key={f.q} data-rise>
-              <summary>{f.q}<Plus className="w-5 h-5 shrink-0" aria-hidden="true" /></summary>
-              <p>{f.a}</p>
-            </details>
-          ))}
-        </div>
+      <section className="org-faq org-pr-faq" aria-labelledby="h-faq">
+        <div className="org-faq-head"><h2 id="h-faq" className="org-h2 home-wrap">Questions people ask</h2></div>
+        {FAQ.map((f) => (
+          <div key={f.q} className="org-faq-band">
+            <div className="home-wrap org-faq-grid">
+              <h3 data-rise>{f.q}</h3>
+              <p data-rise>{f.a}</p>
+            </div>
+          </div>
+        ))}
       </section>
 
       <section className="home-wrap home-cta" aria-labelledby="h-cta">
@@ -242,6 +256,7 @@ export default function Pricing() {
         <img data-rise src={OBUDU_PHOTO} alt="The Obudu Mountains, Cross River" className="home-pic home-cta-pic" width={1600} height={1067} loading="lazy" />
       </section>
 
+      <OrganiserCredits srcs={[HILLTOP_GROUP_PHOTO, TARKWA_BAY_PHOTO]} />
       <SiteFooter />
     </main>
   );

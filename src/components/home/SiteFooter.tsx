@@ -7,7 +7,7 @@ export function SiteFooter() {
     <footer className="home-wrap home-foot">
       <p>Karije, group trips and plans in Lagos.</p>
       <nav aria-label="Footer" className="home-foot-links">
-        <Link to="/start/explore">Explore</Link><Link to="/pricing">Pricing</Link><Link to="/pro">For agencies</Link>
+        <Link to="/start/explore">Explore</Link><Link to="/pricing">Pricing</Link><Link to="/pro">For organisers</Link>
         <Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>
       </nav>
       <p>© {new Date().getFullYear()} Karije</p>
