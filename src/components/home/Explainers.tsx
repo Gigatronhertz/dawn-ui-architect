@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Check, Plus } from "lucide-react";
-import { BALOGUN_PHOTO, FREEDOM_PARK_PHOTO, LAGOS_BEACH_PHOTO, LAGOS_BRIDGE_PHOTO, LAGOS_SKYLINE_PHOTO, NIKE_GALLERY_PHOTO } from "@/lib/photos";
+import { Face, seedFace, type FaceConfig } from "@/components/city/Face";
+import { Person } from "@/components/city/Person";
+import { FREEDOM_PARK_PHOTO, LAGOS_SKYLINE_PHOTO, ELEGUSHI_RIDE_PHOTO, SURF_PHOTO } from "@/lib/photos";
 
 /**
- * Short looping explainers for the homepage, one per feature, each acted out
- * on a little phone. They're the app's own screens in miniature, built in
+ * Short looping stories for the homepage, one per promise, each ending on
+ * its payoff: the weekend you'd go on, the group all paid and the trip on,
+ * the organiser's money in the bank. They're the app's own screens built in
  * code (no video files): sharp at any size, light to load, they play only
- * while on screen, and show their last frame to anyone who prefers less motion.
+ * while on screen, and rest on their last, most telling frame for anyone who
+ * prefers less motion.
  *
- * Names and prices in them are examples.
+ * Names and prices in them are examples; the sums add up.
  */
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -70,7 +73,7 @@ function Phone({ children, dark = false, label }: { children: ReactNode; dark?: 
   );
 }
 
-function Face({ name, hue, size = 40, ring = false }: { name: string; hue: number; size?: number; ring?: boolean }) {
+function XpFace({ name, hue, size = 40, ring = false }: { name: string; hue: number; size?: number; ring?: boolean }) {
   return (
     <span className={cx("xp-face", ring && "has-ring")} style={{ width: size, height: size, background: `hsl(${hue} 60% 72%)`, fontSize: size * 0.42 }}>
       {name[0]}
@@ -78,168 +81,121 @@ function Face({ name, hue, size = 40, ring = false }: { name: string; hue: numbe
   );
 }
 
-/** Roads on a dark map, drawn rather than tiled. */
-function MiniMap() {
-  return (
-    <svg className="xp-map" viewBox="0 0 240 300" aria-hidden="true">
-      <path d="M-10 210 C60 190 120 230 250 200" />
-      <path d="M40 -10 C60 80 30 160 70 310" />
-      <path d="M150 -10 C140 90 190 170 170 310" />
-      <path d="M-10 90 C80 110 160 70 250 100" />
-      <path className="xp-water" d="M-10 250 C70 235 150 270 250 245 L250 310 L-10 310 Z" />
-    </svg>
-  );
-}
+/* ── The crew in the stories: Karije faces, built in the face maker's own
+   parts, so the group in each story looks like the people who use it. ── */
+const crewFace = (seed: string, f: Partial<FaceConfig>): FaceConfig => ({ ...seedFace(seed), beard: 0, glasses: 0, earrings: 0, ...f });
+export const CREW: { name: string; face: FaceConfig }[] = [
+  { name: "Ada",   face: crewFace("ada",   { skin: 4, hair: 5, hairColor: 0, eyes: 1, mouth: 1, top: 3, bg: 1, outfit: 5, build: 3, bottom: 2, bottomColor: 1, earrings: 1, shoes: 1, shoeColor: 3 }) },
+  { name: "Tunde", face: crewFace("tunde", { skin: 5, hair: 3, hairColor: 0, eyes: 0, mouth: 0, top: 4, bg: 2, outfit: 3, build: 1, bottom: 1, bottomColor: 0, beard: 1, shoes: 0, shoeColor: 0 }) },
+  { name: "Bola",  face: crewFace("bola",  { skin: 6, hair: 8, hairColor: 0, eyes: 3, mouth: 1, top: 7, bg: 3, outfit: 7, build: 0, bottom: 0, bottomColor: 1, shoes: 1, shoeColor: 1 }) },
+  { name: "Chidi", face: crewFace("chidi", { skin: 3, hair: 2, hairColor: 0, eyes: 1, mouth: 3, top: 2, bg: 0, outfit: 0, build: 2, bottom: 3, bottomColor: 6, glasses: 1, shoes: 0, shoeColor: 1 }) },
+  { name: "Kemi",  face: crewFace("kemi",  { skin: 5, hair: 6, hairColor: 1, eyes: 2, mouth: 1, top: 5, bg: 5, outfit: 1, build: 1, bottom: 1, bottomColor: 2, shoes: 0, shoeColor: 4 }) },
+  { name: "Seyi",  face: crewFace("seyi",  { skin: 4, hair: 9, hairColor: 0, eyes: 0, mouth: 1, top: 9, bg: 4, outfit: 2, build: 1, bottom: 0, bottomColor: 0, glasses: 3, shoes: 0, shoeColor: 3 }) },
+];
+const naira = (n: number) => `₦${n.toLocaleString("en-NG")}`;
 
-// ── 1. Who's free ─────────────────────────────────────────────────────────
-export function FreeExplainer({ step }: { step: number }) {
-  const people = [["Bola", 140], ["Chidi", 25], ["Ada", 280]] as const;
+// ── Plan a trip with AI: one sentence becomes a trip worth going on ──────
+const AI_ASK = "Beach weekend for 6 of us, about ₦50k each";
+const AI_DAYS = [
+  { when: "Saturday", what: "Cabana and a horse ride, Elegushi Beach", cost: 12000, img: ELEGUSHI_RIDE_PHOTO },
+  { when: "Saturday night", what: "A shared apartment in Lekki", cost: 25000, img: LAGOS_SKYLINE_PHOTO },
+  { when: "Sunday", what: "Live music at Freedom Park", cost: 8000, img: FREEDOM_PARK_PHOTO },
+];
+const AI_EACH = AI_DAYS.reduce((a, d) => a + d.cost, 0);
+export function AiStory({ step }: { step: number }) {
+  const typed = useTyped(AI_ASK, step >= 0, step >= 1);
   return (
-    <div>
-      <Phone dark label="Faces of people who are free pop up across the top; you add 'free for suya' and Yaba shows four free">
-        <MiniMap />
-        <div className="xp-stories">
-          <span className="xp-story">
-            <Face name="You" hue={200} size={38} ring={step >= 4} />
-            {step < 4 && <b className="xp-plus"><Plus className="w-3 h-3" strokeWidth={3.5} /></b>}
-            <small>You</small>
-          </span>
-          {people.map(([n, h], i) => (
-            <span key={n} className={cx("xp-story xp-pop", step >= i + 1 && "is-on")}>
-              <Face name={n} hue={h} size={38} ring />
-              <small>{n}</small>
-            </span>
-          ))}
-        </div>
-        <div className={cx("xp-bubble xp-pop", step >= 4 && "is-on")}>free for suya · Yaba</div>
-        <div className={cx("xp-free xp-pop", step >= 5 && "is-on")} style={{ left: 64, top: 150 }}>
-          <span className="xp-free-faces"><Face name="Bola" hue={140} size={22} /><Face name="Chidi" hue={25} size={22} /><Face name="You" hue={200} size={22} /></span>
-          4 free in Yaba
-        </div>
-        <div className="xp-free is-on is-quiet" style={{ left: 118, top: 250 }}>2 free in Ikeja</div>
-      </Phone>
-    </div>
-  );
-}
-
-// ── 2. Join a plan ────────────────────────────────────────────────────────
-export function PlanExplainer({ step }: { step: number }) {
-  return (
-    <div>
-      <Phone label="A plan, Karaoke at Insomnia, gets 'Ask to join'; the host lets you in and the plan's chat opens">
-        <div className={cx("xp-banner", step >= 3 && "is-on")}>You're in: Karaoke at Insomnia</div>
-        <article className="xp-post">
-          <header><Face name="Hazzan" hue={350} size={28} ring /> <span><b>Hazzan</b> is hosting</span></header>
-          <img src={LAGOS_BRIDGE_PHOTO} alt="" />
-          <div className="xp-post-body">
-            <b>Karaoke at Insomnia</b>
-            <span>Fri 8 pm · Victoria Island · 3 spots left</span>
-            <span className={cx("xp-btn", step >= 2 && "is-pressed", step >= 3 && "is-done")}>{step >= 3 ? "You're going" : "Ask to join"}</span>
-          </div>
-        </article>
-        <div className="xp-chat">
-          <p className={cx("xp-msg xp-rise", step >= 4 && "is-on")}><Face name="Hazzan" hue={350} size={22} /> <span>Welcome! We meet at the door, 8 pm</span></p>
-          <p className={cx("xp-msg is-me xp-rise", step >= 5 && "is-on")}><span>On my way</span></p>
-        </div>
-      </Phone>
-    </div>
-  );
-}
-
-// ── 3. Plan a trip with AI ────────────────────────────────────────────────
-const AI_ASK = "Beach weekend for 6, about ₦50k each";
-export function AiExplainer({ step }: { step: number }) {
-  const typed = useTyped(AI_ASK, step >= 1, step >= 2);
-  const days = [
-    ["Day 1", "Elegushi Beach cabana", "₦15,000", LAGOS_BEACH_PHOTO],
-    ["Day 1", "A night in Lekki", "₦25,000", LAGOS_SKYLINE_PHOTO],
-    ["Day 2", "Live music, Freedom Park", "₦5,000", FREEDOM_PARK_PHOTO],
-  ];
-  return (
-    <div>
-      <Phone label="You type 'Beach weekend for 6, about ₦50k each' and a day-by-day trip appears, ₦45,000 each">
-        <div className="xp-ai-head"><b>Plan a trip</b><span>Where, who and roughly what each can spend</span></div>
-        <div className="xp-ask">{typed ? <span>{typed}</span> : <span className="xp-ph">Where do you want to go?</span>}<i className={cx("xp-caret", step >= 2 && "is-off")} /></div>
-        <div className={cx("xp-think", step === 2 && "is-on")}><i /><i /><i /></div>
-        {step < 3 && (
-          <div className={cx("xp-try", step === 2 && "is-quiet")} aria-hidden="true">
-            <small>Other ideas</small>
-            <span>Owambe weekend in Ibadan, 4 of us</span>
-            <span>Obudu Ranch for a birthday, ₦120k each</span>
-            <span>Day out in Badagry for the office</span>
-          </div>
-        )}
-        <ul className="xp-days">
-          {days.map(([d, t, p, img], i) => (
-            <li key={t} className={cx("xp-rise", step >= i + 3 && "is-on")}><img src={img} alt="" loading="lazy" /><small>{d}</small><b>{t}</b><span>{p}</span></li>
-          ))}
-        </ul>
-        <div className={cx("xp-total xp-pop", step >= 6 && "is-on")}><span>Each person</span><b>₦45,000</b></div>
-      </Phone>
-    </div>
-  );
-}
-
-// ── 4. Everyone pays their own share ──────────────────────────────────────
-export function PayExplainer({ step }: { step: number }) {
-  const rows = [
-    { n: "Ada", h: 280, at: 1, pct: 100, note: "Paid in full", amt: "₦90,000" },
-    { n: "Bola", h: 140, at: 2, pct: 33, note: "Monthly · 1 of 3", amt: "₦30,000" },
-    { n: "Chidi", h: 25, at: 3, pct: 0, note: "Place held · pay by Fri", amt: "₦0" },
-  ];
-  const inSoFar = (step >= 1 ? 90000 : 0) + (step >= 2 ? 30000 : 0);
-  return (
-    <div>
-      <Phone label="Ada pays in full, Bola pays monthly, Chidi's place is held: ₦120,000 of ₦270,000 in">
-        <div className="xp-photo-head"><img src={LAGOS_BEACH_PHOTO} alt="" loading="lazy" /><span><b>Beach weekend</b>3 people · ₦90,000 each</span></div>
-        <ul className="xp-pay">
-          {rows.map((r) => (
-            <li key={r.n}>
-              <Face name={r.n} hue={r.h} size={32} />
-              <span className="xp-pay-who"><b>{r.n}</b><small>{step >= r.at ? r.note : "Opened the link"}</small>
-                <span className="xp-bar"><i style={{ width: step >= r.at ? `${r.pct}%` : "0%" }} /></span>
-              </span>
-              <span className={cx("xp-amt", step >= r.at && r.pct === 100 && "is-paid")}>{step >= r.at ? r.amt : ""}</span>
+    <div className="st-ai" data-ui role="img" aria-label={`You ask for "${AI_ASK}" and get a weekend in Lagos: a cabana at Elegushi Beach, a night in Lekki, live music at Freedom Park, ${naira(AI_EACH)} each for six friends`}>
+      <img className="st-ai-pic" src={ELEGUSHI_RIDE_PHOTO} alt="" loading="lazy" />
+      <p className={cx("st-ai-ask", step >= 2 && "is-gone")}>
+        <span>{typed}<i className={cx("xp-caret", step >= 1 && "is-off")} /></span>
+        <span className={cx("xp-think", step === 1 && "is-on")}><i /><i /><i /></span>
+      </p>
+      <div className={cx("st-ai-sheet", step === 2 && "is-half", step >= 3 && "is-on")}>
+        <p className="st-ai-title"><b>Beach weekend in Lagos</b><span>Sat and Sun · 6 friends</span></p>
+        <ul className="st-ai-days">
+          {AI_DAYS.map((d, i) => (
+            <li key={d.what} className={cx("xp-rise", step >= 2 && "is-on")} style={{ transitionDelay: step >= 2 ? `${350 + i * 260}ms` : "0ms" }}>
+              <img src={d.img} alt="" loading="lazy" />
+              <span><small>{d.when}</small><b>{d.what}</b></span>
+              <span className="st-ai-cost">{naira(d.cost)}</span>
             </li>
           ))}
         </ul>
-        <div className={cx("xp-total xp-pop", step >= 4 && "is-on")}><span>Paid so far</span><b>₦{inSoFar / 1000}k of ₦270k</b></div>
-      </Phone>
+        <div className={cx("st-ai-share xp-rise", step >= 3 && "is-on")}>
+          <span className="st-faces">{CREW.map((p) => <Face key={p.name} face={p.face} size={34} />)}</span>
+          <span className="st-ai-each"><b>{naira(AI_EACH)}</b> each</span>
+          <span className="st-chip">Send to the group</span>
+        </div>
+      </div>
     </div>
   );
 }
 
-// ── 5. Build your own day out ─────────────────────────────────────────────
-export function BuildExplainer({ step }: { step: number }) {
-  const spots = [
-    { name: "Freedom Park", cost: 2000, img: FREEDOM_PARK_PHOTO },
-    { name: "Nike Art Gallery", cost: 0, img: NIKE_GALLERY_PHOTO },
-    { name: "Balogun Market, with a guide", cost: 5000, img: BALOGUN_PHOTO },
-  ];
-  const picked = spots.filter((_, i) => step >= i + 1);
-  const total = picked.reduce((a, s) => a + s.cost, 0);
+// ── Everyone pays their own share: the group fills up and the trip is on ─
+const PAY_PRICE = 45000;
+const PAYERS = [
+  { ...CREW[0], at: 1, how: "full" as const },
+  { ...CREW[1], at: 2, how: "monthly" as const },
+  { ...CREW[2], at: 2, how: "full" as const },
+  { ...CREW[3], at: 3, how: "monthly" as const },
+  { ...CREW[4], at: 3, how: "full" as const },
+];
+export function PayStory({ step }: { step: number }) {
+  const on = step >= 4;
+  const paidIn = PAYERS.reduce((a, p) => a + (step >= p.at ? (p.how === "full" ? PAY_PRICE : PAY_PRICE / 3) : 0), 0);
   return (
-    <div>
-      <Phone label="Tap Freedom Park, Nike Art Gallery and Balogun Market to add them to your day; it costs ₦7,000 each">
-        <div className="xp-ai-head"><b>Your day in Lagos</b><span>Tap a place to add it</span></div>
-        <div className="xp-places">
-          {spots.map((s, i) => (
-            <span key={s.name} className={cx("xp-place", step >= i + 1 && "is-on")}>
-              <img src={s.img} alt="" loading="lazy" />
-              <b>{step >= i + 1 ? <Check className="w-4 h-4" strokeWidth={3} /> : <Plus className="w-4 h-4" strokeWidth={3} />}</b>
-              <small>{s.name}</small>
-            </span>
-          ))}
-        </div>
-        <div className="xp-tray">
-          <ul>{picked.map((s) => <li key={s.name} className="xp-rise is-on"><span>{s.name}</span><span>{s.cost ? `₦${s.cost.toLocaleString("en-NG")}` : "Free"}</span></li>)}</ul>
-          <div className="xp-tray-foot"><span>Day 1 · each</span><b>₦{total.toLocaleString("en-NG")}</b></div>
-          <span className={cx("xp-btn", step >= 4 && "is-pulse")}>Share with the squad</span>
-        </div>
-      </Phone>
+    <div className={cx("st-pay", on && "is-on")} data-ui role="img" aria-label="Five friends join a Tarkwa Bay weekend. Ada pays in full, Tunde pays monthly, Bola pays in full, Chidi pays monthly, Kemi pays in full, and the trip is on">
+      <div className="st-pay-head">
+        <span><b>Tarkwa Bay weekend</b><small>{naira(PAY_PRICE)} each, or {naira(PAY_PRICE / 3)} a month</small></span>
+        <span className={cx("st-pay-on", on && "is-on")}>{on ? "The trip is on" : `${naira(paidIn)} in`}</span>
+      </div>
+      <ul className="st-crowd">
+        {PAYERS.map((p) => {
+          const paid = step >= p.at;
+          return (
+            <li key={p.name} className={cx(paid && "is-paid")}>
+              <span className="st-person"><Person face={p.face} height={150} pose={on ? "thumbs" : paid ? "wave" : "stand"} expression={on ? "laugh" : paid ? "happy" : "normal"} ground={false} /></span>
+              <b>{p.name}</b>
+              <small>{paid ? (p.how === "full" ? "Paid in full" : "Monthly, 1 of 3") : "Place held"}</small>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
+
+// ── Sell your trips: post it, share it, people pay, you get paid ─────────
+const SELL_PRICE = 35000, SELL_SOLD = 12, SELL_FEE = 0.02;
+const SELL_TOTAL = SELL_PRICE * SELL_SOLD, SELL_KEEP = Math.round(SELL_TOTAL * SELL_FEE);
+export function SellStory({ step }: { step: number }) {
+  const sold = step >= 4 ? SELL_SOLD : step >= 3 ? 7 : step >= 2 ? 3 : 0;
+  return (
+    <div className={cx("st-sell", step < 2 && "is-solo")} data-ui role="img" aria-label={`An organiser posts a Tarkwa Bay trip at ${naira(SELL_PRICE)}, shares the link, sells ${SELL_SOLD} places and is paid ${naira(SELL_TOTAL - SELL_KEEP)}: ${naira(SELL_TOTAL)} less Karije's 2%`}>
+      <div className="st-sell-page">
+        <img src={SURF_PHOTO} alt="" loading="lazy" />
+        <div className="st-sell-body">
+          <small>Wave Riders Club</small>
+          <b>Surf weekend, Tarkwa Bay</b>
+          <span>{naira(SELL_PRICE)} or {naira(Math.round(SELL_PRICE / 3))} a month</span>
+          <span className="st-sell-bar"><i style={{ width: `${(sold / 14) * 100}%` }} /></span>
+          <span className="st-sell-count">{sold} of 14 places sold</span>
+          <span className={cx("st-chip", step >= 1 && "is-done")}>{step >= 1 ? "Link shared" : "Share the link"}</span>
+        </div>
+      </div>
+      <ul className="st-sell-feed">
+        <li className={cx("xp-rise", step >= 2 && "is-on")}><Face face={CREW[0].face} size={36} /><span><b>Ada booked</b>Paid in full · {naira(SELL_PRICE)}</span></li>
+        <li className={cx("xp-rise", step >= 3 && "is-on")}><Face face={CREW[5].face} size={36} /><span><b>Seyi booked</b>Monthly · 1 of 3 paid</span></li>
+        <li className={cx("st-sell-payout xp-rise", step >= 5 && "is-on")}>
+          <span><small>Paid to your bank</small><b>{naira(SELL_TOTAL - SELL_KEEP)}</b></span>
+          <span>{naira(SELL_TOTAL)} sold, less 2% ({naira(SELL_KEEP)})</span>
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 
 // ── 6. An agency's trip, from posting to payout (Pro page) ───────────────
 export function ProExplainer({ step }: { step: number }) {
@@ -258,7 +214,7 @@ export function ProExplainer({ step }: { step: number }) {
         <ul className="xp-pay">
           {rows.map((r) => (
             <li key={r.n}>
-              <Face name={r.n} hue={r.h} size={32} />
+              <XpFace name={r.n} hue={r.h} size={32} />
               <span className="xp-pay-who"><b>{r.n}</b><small>{step >= r.at ? r.note : "Joined · not paid yet"}</small>
                 <span className="xp-bar"><i style={{ width: step >= r.at ? `${r.pct}%` : "0%" }} /></span>
               </span>
@@ -278,40 +234,29 @@ export function ProExplainer({ step }: { step: number }) {
  */
 export type Walkthrough = { times: number[]; steps: { at: number; text: string }[]; Demo: (p: { step: number }) => JSX.Element };
 export const WALKTHROUGHS: Record<string, Walkthrough> = {
-  free: {
-    Demo: FreeExplainer, times: [1100, 500, 500, 600, 2400, 2600],
-    steps: [
-      { at: 0, text: "Open the map. The faces across the top are people who are free right now." },
-      { at: 4, text: "Tap your own face and say what you're up for, like suya in Yaba. It lasts 24 hours." },
-      { at: 5, text: "Your area lights up with everyone free there. People see the area, never your exact spot." },
-    ],
-  },
-  plan: {
-    Demo: PlanExplainer, times: [2200, 1300, 1800, 1900, 1400, 1500],
-    steps: [
-      { at: 0, text: "Scroll the plans people near you have posted: the place, the time and how many spots are left." },
-      { at: 2, text: "Tap Ask to join and add a line about yourself." },
-      { at: 3, text: "The host picks who comes. When they let you in, you get a notification." },
-      { at: 4, text: "You're added to the plan's own group chat to sort out the details." },
-    ],
-  },
   ai: {
-    Demo: AiExplainer, times: [900, 2400, 1600, 900, 900, 1000, 1400],
+    Demo: AiStory, times: [2300, 1300, 2400],
     steps: [
-      { at: 0, text: "Say where you want to go, how many of you, and roughly what each person can spend." },
-      { at: 2, text: "Karije plans it with real places and their prices." },
-      { at: 3, text: "You get the trip day by day: what you'll do and what each part costs." },
-      { at: 6, text: "It works out each person's share, ready to send to the group." },
+      { at: 0, text: "Say where, who's coming and what each can spend." },
+      { at: 2, text: "Karije plans the days with real places and prices." },
+      { at: 3, text: "Everyone sees the plan and their own share." },
     ],
   },
   pay: {
-    Demo: PayExplainer, times: [1900, 1900, 1900, 1900, 2000],
+    Demo: PayStory, times: [1500, 1500, 1500, 1500, 1800],
     steps: [
-      { at: 0, text: "Share one link with the group. Each person opens it on their own phone." },
-      { at: 1, text: "Ada pays her whole share by card." },
-      { at: 2, text: "Bola chooses monthly and pays the first third now." },
-      { at: 3, text: "Chidi's place is held until Friday while he sorts out his money." },
-      { at: 4, text: "You can see who has paid at a glance. Karije sends the reminders, not you." },
+      { at: 0, text: "Share one link. Each person opens it on their phone." },
+      { at: 1, text: "Each pays their own share, in full or monthly." },
+      { at: 4, text: "You can see who has paid. Karije sends the reminders, not you." },
+    ],
+  },
+  sell: {
+    Demo: SellStory, times: [1500, 1400, 1400, 1400, 1600],
+    steps: [
+      { at: 0, text: "Post your trip, with a monthly option if you like." },
+      { at: 1, text: "Share its link on WhatsApp or Instagram." },
+      { at: 2, text: "People book and pay their own share, in full or monthly." },
+      { at: 5, text: "After the trip we pay you out, less 2%." },
     ],
   },
   pro: {
@@ -324,22 +269,17 @@ export const WALKTHROUGHS: Record<string, Walkthrough> = {
       { at: 5, text: "What's collected is paid to your bank, with every payment already in your books." },
     ],
   },
-  build: {
-    Demo: BuildExplainer, times: [1700, 1400, 1400, 1800, 2000],
-    steps: [
-      { at: 0, text: "Look through places around Lagos: parks, galleries, markets, beaches." },
-      { at: 1, text: "Tap a place to add it to your day. Tap again to take it off." },
-      { at: 3, text: "The total updates as you go, so you see what the day costs each person." },
-      { at: 4, text: "Share the day with the squad, and everyone can see the plan and the price." },
-    ],
-  },
 };
 
 /**
- * One feature: its phone acting it out, and the steps in words beside it.
- * The step being shown lights up and fills; tap any step to see it.
+ * One promise: its story playing, and the steps in words beside it (or above
+ * it, for a wide story). The step on screen lights up and fills; tap any step
+ * to see it. `flip` is the older way to put the story on the right.
  */
-export function WalkthroughRow({ id, title, text, cta, to, flip }: { id: string; title: string; text: string; cta: string; to: string; flip: boolean }) {
+export function WalkthroughRow({ id, title, text, cta, to, flip = false, layout }: {
+  id: string; title: string; text: string; cta: string; to: string; flip?: boolean; layout?: "left" | "right" | "wide";
+}) {
+  const place = layout ?? (flip ? "right" : "left");
   const w = WALKTHROUGHS[id];
   const { ref, step, still, jump, playing } = useLoop(w.times);
   const now = w.steps.reduce((k, s, i) => (step >= s.at ? i : k), 0);
@@ -350,7 +290,7 @@ export function WalkthroughRow({ id, title, text, cta, to, flip }: { id: string;
   };
   const Demo = w.Demo;
   return (
-    <article ref={ref as React.RefObject<HTMLElement>} className={`hw-row${flip ? " is-flip" : ""}`} aria-labelledby={`h-${id}`}>
+    <article ref={ref as React.RefObject<HTMLElement>} className={`hw-row is-${place}`} data-story={id} aria-labelledby={`h-${id}`}>
       <div className="hw-demo"><Demo step={step} /></div>
       <div className="hw-text">
         <h3 data-rise id={`h-${id}`} className="home-h2">{title}</h3>
