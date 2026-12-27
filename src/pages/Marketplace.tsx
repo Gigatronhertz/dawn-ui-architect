@@ -1,150 +1,205 @@
 /**
- * /trips/organisers — trips run by verified organisers on Karije, with each
- * organiser's rating from people who went. Travellers pay for their own
- * place, in full or monthly where the organiser allows it.
+ * /trips/organisers — the organisers first, then everything they're running.
+ *
+ * Each organiser is a photograph of their most recent trip with their name
+ * set large on it, like the name painted on the side of a bus; tap one and
+ * you're on their profile (/o/:handle) with their trips, gallery and reviews.
+ * Below, every open trip by an organiser, filterable by city.
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { ArrowUpRight } from "lucide-react";
 import { Nav } from "@/components/Nav";
 import { SiteFooter } from "@/components/home/SiteFooter";
 import { OrganiserCredits } from "@/components/OrganiserCredits";
-import { api, imageUrl, type AgencyListing } from "@/lib/api";
-import { reviews } from "@/lib/together";
-import { Stars } from "@/components/trip/ReviewsBlock";
+import { Doodle, Stamp, CORAL, PAPER } from "@/components/home/Drawings";
+import { api, imageUrl, organisersApi, type AgencyListing, type OrganiserCard } from "@/lib/api";
 import { GIGM_CITIES as CITIES } from "@/lib/cities";
 import { useReveal } from "@/lib/reveal";
-import { OBUDU_PHOTO } from "@/lib/photos";
-import { CANOPY_WALK_PHOTO, HILLTOP_GROUP_PHOTO, OLUMO_ROCK_PHOTO, TARKWA_BAY_PHOTO } from "@/lib/organiserPhotos";
+import { organiserLine } from "@/lib/organiserLine";
+import { HILLTOP_GROUP_PHOTO, IDANRE_SUMMIT_PHOTO } from "@/lib/organiserPhotos";
+import "@/styles/organisers.css";
 
-const fmtNGN = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
-const fmt = (s: string | null) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short" }) : "Dates to be set");
+const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
+const fmtDay = (s: string | null) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" }) : "Date to come");
 
-function TripTile({ t, rating, big }: { t: AgencyListing; rating?: { avg: number; count: number }; big?: boolean }) {
-  const pic = t.imageId ? imageUrl(`/api/trip-image/${t.imageId}`) : null;
+function OrganiserTile({ o, i }: { o: OrganiserCard; i: number }) {
+  const pic = imageUrl(o.coverUrl);
+  const logo = imageUrl(o.logoUrl);
+  // A rhythm of sizes down the mosaic: a big one, two tall, then wides.
+  const size = ["is-xl", "is-tall", "is-tall", "is-wide", "is-std", "is-std"][i % 6];
   return (
-    <li className={`org-mk-trip${big ? " is-big" : ""}`}>
-      <Link to={t.href} className="org-mk-trip-link">
-        <div className="org-mk-trip-pic" style={{ background: t.colorFallback }}>
-          <span className="org-mk-fallback" aria-hidden="true">{t.location.split(",")[0]}</span>
-          {pic && <img src={pic} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
-          <span className="org-mk-date">{fmt(t.date)}</span>
+    <li className={`og-tile ${size}`} data-rise>
+      <Link to={`/o/${o.handle}`} className="og-tile-link" aria-label={`${o.name}: ${organiserLine(o)}`}>
+        <div className="og-tile-pic" style={{ background: o.color || "#15120f" }}>
+          {pic ? <img src={pic} alt="" loading={i < 2 ? "eager" : "lazy"} /> : <span className="og-tile-blank" aria-hidden="true">{o.name}</span>}
         </div>
-        <div className="org-mk-trip-body">
-          <h3>{t.name}</h3>
-          <p className="org-mk-where">{t.location} · {t.days} {t.days === 1 ? "day" : "days"}{t.groupMax ? ` · up to ${t.groupMax} people` : ""}</p>
-          {big && t.tagline && <p className="org-mk-tag">{t.tagline}</p>}
-          <p className="org-mk-price"><b>{fmtNGN(t.perPerson)}</b> per person</p>
-          <p className="org-mk-by">
-            by {t.agency}
-            {rating && <span className="inline-flex items-center gap-1"><Stars value={rating.avg} size={14} /> ({rating.count})</span>}
-          </p>
+        <div className="og-tile-text">
+          {logo && <img src={logo} alt="" className="og-tile-logo" />}
+          <h3 className="og-tile-name">{o.name}</h3>
+          <p className="og-tile-line">{organiserLine(o)}</p>
+          {o.latestTripTitle && <p className="og-tile-latest">Latest: {o.latestTripTitle}</p>}
         </div>
+        <span className="og-tile-go" aria-hidden="true"><ArrowUpRight /></span>
       </Link>
     </li>
   );
 }
 
+function TripRow({ t }: { t: AgencyListing }) {
+  const pic = t.imageId ? imageUrl(`/api/trip-image/${t.imageId}`) : null;
+  const monthly = t.monthly ? Math.ceil(t.perPerson / t.monthly.maxMonths) : null;
+  return (
+    <li className="og-row" data-rise>
+      <Link to={t.href} className="og-row-pic" tabIndex={-1} aria-hidden="true" style={{ background: t.colorFallback }}>
+        {pic ? <img src={pic} alt="" loading="lazy" /> : <span>{t.location.split(",")[0]}</span>}
+      </Link>
+      <div className="og-row-main">
+        <h3 className="og-row-name"><Link to={t.href}>{t.name}</Link></h3>
+        <p className="og-row-meta">
+          {t.location} · {t.days} {t.days === 1 ? "day" : "days"}{t.groupMax ? ` · up to ${t.groupMax}` : ""}
+        </p>
+        <p className="og-row-by">
+          by {t.organiserHandle ? <Link to={`/o/${t.organiserHandle}`}>{t.agency}</Link> : t.agency}
+        </p>
+      </div>
+      <p className="og-row-when">{fmtDay(t.date)}</p>
+      <p className="og-row-fare">
+        <b>{naira(t.perPerson)}</b>
+        <span>{monthly ? `or ${naira(monthly)} a month` : "a person"}</span>
+      </p>
+    </li>
+  );
+}
+
 export default function Marketplace() {
+  const [orgs, setOrgs] = useState<OrganiserCard[] | null>(null);
   const [trips, setTrips] = useState<AgencyListing[] | null>(null);
-  const [rated, setRated] = useState<Record<string, { avg: number; count: number }>>({});
   const [city, setCity] = useState("");
   const [sort, setSort] = useState<"soon" | "price">("soon");
-  useReveal([trips === null, trips?.length ?? 0]);
+  useReveal([orgs?.length ?? -1, trips === null, trips?.length ?? 0, sort]);
 
   useEffect(() => { document.title = "Trips by organisers · Karije"; }, []);
+  useEffect(() => { organisersApi.list().then((r) => setOrgs(r.organisers)).catch(() => setOrgs([])); }, []);
   useEffect(() => {
     setTrips(null);
-    api.getListings(city || undefined).then((r) => {
-      setTrips(r.agencyTrips);
-      const ids = [...new Set(r.agencyTrips.map((t) => t.agentId).filter(Boolean) as string[])];
-      if (ids.length) reviews.summary("agency", ids).then((s) => setRated(s.summary)).catch(() => {});
-    }).catch(() => setTrips([]));
+    api.getListings(city || undefined).then((r) => setTrips(r.agencyTrips)).catch(() => setTrips([]));
   }, [city]);
 
   const list = useMemo(() => [...(trips || [])].sort((a, b) =>
     sort === "price" ? a.perPerson - b.perPerson : (a.date || "9999").localeCompare(b.date || "9999")), [trips, sort]);
+  const running = (orgs || []).reduce((n, o) => n + o.tripCount, 0);
 
   return (
-    <main className="home bg-background text-foreground">
+    <main className="home og bg-background text-foreground">
       <Nav />
 
-      {/* First screen: what this is, beside three places organisers take people */}
-      <section className="org-mk-hero" aria-labelledby="h-top">
-        <div className="org-mk-hero-text">
-          <h1 id="h-top" className="org-mk-h1 home-load">Trips by organisers</h1>
-          <p className="home-lead home-load">Group trips run by verified organisers across Nigeria. Go on your own or bring your squad, and pay for your place in full, or monthly where the organiser allows it.</p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-4 mt-8 home-load">
-            <a href="#trips" className="home-btn">See the trips</a>
-            <Link to="/start/explore?view=list&tab=trips" className="org-mk-link">Trips we run</Link>
+      {/* ── The organisers ── */}
+      <section className="og-top" aria-labelledby="h-top">
+        <div className="og-wrap og-top-head">
+          <h1 id="h-top" className="og-h1 home-load">Trips by organisers</h1>
+          <div className="og-top-side home-load">
+            <p className="og-lead">Verified people who run group trips across Nigeria. Pick an organiser to see where they've been, then book what they're running next.</p>
+            <p className="og-top-count">
+              {orgs === null ? "\u00a0" : orgs.length === 0 ? "New organisers are being verified." : `${orgs.length} ${orgs.length === 1 ? "organiser" : "organisers"} · ${running} ${running === 1 ? "trip" : "trips"} on sale`}
+              {" "}<a href="#trips" className="og-link">See every trip</a>
+            </p>
           </div>
         </div>
-        <div className="org-mk-mosaic home-load">
-          <figure className="is-a"><img src={TARKWA_BAY_PHOTO} alt="Tarkwa Bay beach, Lagos" width={1600} height={900} /><figcaption>Tarkwa Bay, Lagos</figcaption></figure>
-          <figure className="is-b"><img src={OLUMO_ROCK_PHOTO} alt="Visitors at Olumo Rock, Abeokuta" width={1600} height={1064} /><figcaption>Olumo Rock, Abeokuta</figcaption></figure>
-          <figure className="is-c"><img src={CANOPY_WALK_PHOTO} alt="The canopy walk at the Lekki Conservation Centre" width={1600} height={1181} /><figcaption>Lekki canopy walk</figcaption></figure>
+
+        <div className="og-wrap">
+          {orgs === null ? (
+            <ul className="og-mosaic" aria-busy="true" aria-label="Loading organisers">
+              {[0, 1, 2].map((i) => <li key={i} className={`og-tile og-skel ${["is-xl", "is-tall", "is-tall"][i]}`} />)}
+            </ul>
+          ) : orgs.length === 0 ? (
+            <div className="og-none">
+              <img src={IDANRE_SUMMIT_PHOTO} alt="The view from the top of Idanre Hills, Ondo" loading="lazy" />
+              <div>
+                <h2 className="og-h3">The first organisers are on their way</h2>
+                <p className="og-p">Every organiser here is checked by Karije before they can sell a trip. Until the first ones are verified, join a trip Karije runs itself.</p>
+                <div className="og-acts">
+                  <Link to="/start/explore?view=list&tab=ours" className="og-btn">Trips we run</Link>
+                  <Link to="/pro" className="og-link">Run trips? Join Karije</Link>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <ul className="og-mosaic">
+              {orgs.map((o, i) => <OrganiserTile key={o.handle} o={o} i={i} />)}
+            </ul>
+          )}
         </div>
       </section>
 
-      {/* The trips */}
-      <section id="trips" className="home-wrap org-mk-list" aria-labelledby="h-trips">
-        <div className="org-mk-bar">
-          <h2 data-rise id="h-trips" className="org-h2">{city ? `Open trips from ${city}` : "Open trips"}</h2>
-          <div data-rise className="org-mk-filters">
-            <select aria-label="Where from" className="org-mk-select" value={city} onChange={(e) => setCity(e.target.value)}>
-              <option value="">Everywhere</option>
-              {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <button type="button" aria-pressed={sort === "soon"} onClick={() => setSort("soon")} className={`kj-chip ${sort === "soon" ? "is-active" : ""}`}>Soonest</button>
-            <button type="button" aria-pressed={sort === "price"} onClick={() => setSort("price")} className={`kj-chip ${sort === "price" ? "is-active" : ""}`}>Lowest price</button>
-          </div>
-        </div>
-
-        {trips === null ? (
-          <ul className="org-mk-grid" aria-busy="true" aria-label="Loading trips">
-            {[0, 1, 2].map((i) => <li key={i} className="org-mk-skel" />)}
-          </ul>
-        ) : list.length === 0 ? (
-          <div className="org-mk-empty">
-            <img data-rise src={OBUDU_PHOTO} alt="The Obudu Mountains, Cross River" loading="lazy" />
-            <div>
-              <h3 data-rise>No organiser trips {city ? `from ${city} ` : ""}right now</h3>
-              <p data-rise className="home-p">New trips go up here as organisers are verified. In the meantime, join a trip Karije runs itself, or build your own with your squad.</p>
-              <div data-rise className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-8">
-                <Link to="/start/explore?view=list&tab=trips" className="home-btn">See trips we run</Link>
-                {city ? <button type="button" className="home-link" onClick={() => setCity("")}>Look everywhere</button> : <Link to="/start" className="home-link">Build your own trip</Link>}
+      {/* ── Every open trip by an organiser ── */}
+      <section id="trips" className="og-trips" aria-labelledby="h-trips">
+        <div className="og-wrap">
+          <div className="og-trips-bar">
+            <h2 data-rise id="h-trips" className="og-h2">{city ? `Leaving from ${city}` : "Every open trip"}</h2>
+            <div data-rise className="og-filters">
+              <label className="sr-only" htmlFor="og-city">Where from</label>
+              <select id="og-city" className="og-select" value={city} onChange={(e) => setCity(e.target.value)}>
+                <option value="">Everywhere</option>
+                {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <div className="og-seg" role="group" aria-label="Sort trips">
+                <button type="button" aria-pressed={sort === "soon"} onClick={() => setSort("soon")}>Soonest</button>
+                <button type="button" aria-pressed={sort === "price"} onClick={() => setSort("price")}>Lowest price</button>
               </div>
             </div>
           </div>
-        ) : (
-          <ul className="org-mk-grid">
-            {list.map((t, i) => <TripTile key={t.id} t={t} big={i === 0 && list.length > 2} rating={t.agentId ? rated[t.agentId] : undefined} />)}
-          </ul>
-        )}
-      </section>
 
-      {/* How paying works on an organiser's trip */}
-      <section className="org-mk-pay" aria-labelledby="h-pay">
-        <div className="home-wrap">
-          <h2 data-rise id="h-pay" className="org-h2">Pay for your own place</h2>
-          <ul className="org-mk-pay-list">
-            <li data-rise><h3>In full or small small</h3><p>Monthly payments that finish before the trip, where the organiser allows it.</p></li>
-            <li data-rise><h3>Held until the trip</h3><p>Karije holds your money until the trip and sends the reminders, so nobody has to chase anybody.</p></li>
-            <li data-rise><h3>Nothing on top</h3><p>You pay the organiser's price. Joining a trip is free.</p></li>
-          </ul>
+          {trips === null ? (
+            <ul className="og-rows" aria-busy="true" aria-label="Loading trips">
+              {[0, 1, 2].map((i) => <li key={i} className="og-row og-row-skel" />)}
+            </ul>
+          ) : list.length === 0 ? (
+            <div className="og-trips-empty">
+              <h3 className="og-h3">No organiser trips {city ? `from ${city} ` : ""}right now</h3>
+              <p className="og-p">New trips go up here as organisers are verified. In the meantime, join a trip Karije runs itself, or build your own with your squad.</p>
+              <div className="og-acts">
+                <Link to="/start/explore?view=list&tab=trips" className="og-btn">See trips we run</Link>
+                {city ? <button type="button" className="og-link" onClick={() => setCity("")}>Look everywhere</button> : <Link to="/start" className="og-link">Build your own trip</Link>}
+              </div>
+            </div>
+          ) : (
+            <ul className="og-rows">
+              {list.map((t) => <TripRow key={t.id} t={t} />)}
+            </ul>
+          )}
         </div>
       </section>
 
-      {/* For people who run trips */}
-      <section className="home-wrap org-mk-run" aria-labelledby="h-run">
-        <div>
-          <h2 data-rise id="h-run" className="org-h2">Run trips? Sell them on Karije</h2>
-          <p data-rise className="home-p">A page for your trip, people pay in full or small small, and you get paid to your bank. Free to list, 2% when you sell, never more than ₦30,000 a month.</p>
-          <Link data-rise to="/pro" className="home-btn is-ink mt-8">Karije for organisers</Link>
+      {/* ── How paying works on an organiser's trip ── */}
+      <section className="og-pay" aria-labelledby="h-pay">
+        <div className="og-wrap og-pay-grid">
+          <h2 data-rise id="h-pay" className="og-h2">Pay for your own place</h2>
+          <dl className="og-pay-list">
+            <div data-rise><dt>In full or small small</dt><dd>Monthly payments that finish before the trip, where the organiser allows it.</dd></div>
+            <div data-rise><dt>Held until the trip</dt><dd>Karije holds your money until the trip and sends the reminders, so nobody has to chase anybody.</dd></div>
+            <div data-rise><dt>Nothing on top</dt><dd>You pay the organiser's price. Joining a trip is free.</dd></div>
+          </dl>
+          <Doodle name="coins" color={PAPER} className="og-pay-doodle" />
         </div>
-        <img data-rise src={HILLTOP_GROUP_PHOTO} alt="A group gathered on a hilltop in Nigeria, listening to their guide" loading="lazy" />
       </section>
 
-      <OrganiserCredits srcs={[TARKWA_BAY_PHOTO, OLUMO_ROCK_PHOTO, CANOPY_WALK_PHOTO, HILLTOP_GROUP_PHOTO]} />
+      {/* ── For people who run trips ── */}
+      <section className="og-run" aria-labelledby="h-run">
+        <div className="og-wrap og-run-grid">
+          <div className="og-run-text">
+            <h2 data-rise id="h-run" className="og-h2">Run trips? Get a page like these</h2>
+            <p data-rise className="og-p">Your own profile with your trips and your photos, a page for every trip, and people pay in full or small small. Free to list. Karije keeps 2% when you're paid, never more than ₦30,000 a month.</p>
+            <div data-rise className="og-acts"><Link to="/pro" className="og-btn">Karije for organisers</Link></div>
+          </div>
+          <figure className="og-run-fig" data-rise>
+            <img src={HILLTOP_GROUP_PHOTO} alt="A group gathered on a hilltop in Nigeria, listening to their guide" loading="lazy" />
+            <Stamp text="2%" sub="max ₦30k a month" color={CORAL} rotate={-9} className="og-run-stamp" />
+          </figure>
+        </div>
+      </section>
+
+      <OrganiserCredits srcs={orgs?.length === 0 ? [IDANRE_SUMMIT_PHOTO, HILLTOP_GROUP_PHOTO] : [HILLTOP_GROUP_PHOTO]} />
       <SiteFooter />
     </main>
   );

@@ -23,6 +23,7 @@ const { CHAT_MODEL }         = require('../services/llm');
 const ledger                 = require('../services/ledger');
 const reminders              = require('../services/reminders');
 const { isPast }             = require('../services/dates');
+const organisers             = require('../services/organisers');
 
 let _groq;
 const getGroq = () => { if (!_groq) _groq = new Groq({ apiKey: process.env.GROQ_API_KEY }); return _groq; };
@@ -373,11 +374,13 @@ router.get('/public/plan/:tripId', async (req, res) => {
   let agency = null;
   if (trip.agent_id) {
     const a = await db.raw(
-      'SELECT agency_name, tagline, color, logo_image_id, wa_number FROM agents WHERE id = ?',
+      'SELECT id, agency_name, tagline, color, logo_image_id, wa_number, handle, verification_status FROM agents WHERE id = ?',
       [trip.agent_id]
     );
     if (a) {
       agency = {
+        // The public profile exists only once the agency is verified.
+        handle:   a.verification_status === 'verified' ? (a.handle || await organisers.ensureHandle(a)) : null,
         name:     a.agency_name,
         tagline:  a.tagline || null,
         color:    a.color || null,
@@ -2035,9 +2038,7 @@ router.get('/listings', async (req, res) => {
     // currently-onboarded pilot agency) and 'active'/'past_due' all still
     // show here; only 'suspended' doesn't.
     const agencyRows = await db.rawAll(
-      `SELECT t.id, t.title, t.summary, t.destination, t.days, t.squad_size,
-              t.selected_date, t.plan, t.created_at, t.cover_image_id, t.agent_id,
-              a.agency_name, a.color, a.logo_image_id
+      `SELECT ${organisers.TRIP_COLUMNS}
          FROM trips t
          JOIN agents a ON a.id = t.agent_id
         WHERE t.listed = 1 AND t.status = 'custom'
@@ -2048,27 +2049,10 @@ router.get('/listings', async (req, res) => {
     );
 
     // A trip whose date has passed can't be joined any more.
-    const agencyTrips = agencyRows.filter(r => !isPast(r.selected_date)).map(r => {
-      let perPerson = 0;
-      try { perPerson = JSON.parse(r.plan)?.cost_breakdown?.per_person || 0; } catch (_) {}
-      return {
-        kind:        'agency_trip',
-        id:          r.id,
-        name:        r.title || r.destination,
-        tagline:     r.summary || '',
-        location:    r.destination,
-        days:        Number(r.days) || 1,
-        groupMax:    Number(r.squad_size) || null,
-        date:        r.selected_date || null,
-        perPerson,
-        imageId:     r.cover_image_id || null,
-        colorFallback: r.color || '#0B0B0B',
-        agency:      r.agency_name,
-        agentId:     r.agent_id,
-        agencyLogo:  r.logo_image_id ? `/api/trip-image/${r.logo_image_id}` : null,
-        href:        `/plan/${r.id}`,
-      };
-    });
+    const open = agencyRows.filter(r => !isPast(r.selected_date));
+    // Each trip links to its organiser's public profile.
+    const handles = await organisers.handlesFor(open.map(r => r.agent_id));
+    const agencyTrips = open.map(r => organisers.tripView(r, handles[r.agent_id]));
 
     res.json({ experiences, agencyTrips });
   } catch (err) {

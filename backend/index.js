@@ -74,6 +74,7 @@ app.get('/', (req, res) => res.json({ status: 'ok', service: 'Karije backend' })
 // Community: open plans, feed, map, the wall, rooms and chat.
 app.use('/api/community', require('./routes/community'));
 app.use('/api', require('./routes/tripTools').router);
+app.use('/api', require('./routes/organisers'));
 app.use('/api', payments.api);
 app.use('/api', apiRouter);
 

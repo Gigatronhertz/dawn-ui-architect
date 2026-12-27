@@ -30,6 +30,7 @@ import Wallet from "./pages/Wallet.tsx";
 import Flights from "./pages/Flights.tsx";
 import BookingStatus from "./pages/BookingStatus.tsx";
 import Marketplace from "./pages/Marketplace.tsx";
+import OrganiserProfile from "./pages/OrganiserProfile.tsx";
 import ProFlyer from "./pages/ProFlyer.tsx";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 
@@ -80,6 +81,7 @@ const App = () => (
             <Route path="/flights" element={<Flights />} />
             <Route path="/bookings/:reference" element={<BookingStatus />} />
             <Route path="/trips/organisers" element={<Marketplace />} />
+            <Route path="/o/:handle" element={<OrganiserProfile />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/events/:eventId" element={<EventPage />} />
             {/* Karije Connect: chats, open plans and who's free. Old links still land. */}

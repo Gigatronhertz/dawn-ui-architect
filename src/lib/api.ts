@@ -543,6 +543,10 @@ export type AgencyListing = {
   agentId?: string;
   /** Relative image path, or null when the agency has not uploaded one. */
   agencyLogo: string | null;
+  /** The organiser's public profile is at /o/:organiserHandle. */
+  organiserHandle?: string | null;
+  /** Set when this trip can be paid off monthly. */
+  monthly?: { minMonths: number; maxMonths: number } | null;
 };
 
 /** A verified agency shown on the home page's showcase — GET /api/agencies. */
@@ -559,6 +563,8 @@ export type PublicAgency = {
 
 /** The agency running a trip, shown on its public plan. */
 export type PlanAgency = {
+  /** The organiser's public profile is at /o/:handle; null until they're verified. */
+  handle?: string | null;
   name: string;
   tagline: string | null;
   color: string | null;
@@ -959,4 +965,68 @@ export const api = {
   /** Verified agencies with at least one listed trip — the home page's
    *  "agencies we work with" showcase. */
   getAgencies: () => get<{ agencies: PublicAgency[] }>('/api/agencies'),
+};
+
+// ── Organiser public profiles ────────────────────────────────────────────────
+
+export type OrganiserCard = {
+  handle: string;
+  name: string;
+  tagline: string | null;
+  logoUrl: string | null;
+  color: string | null;
+  /** Their most recent trip's cover, else their newest gallery photo. */
+  coverUrl: string | null;
+  /** Open trips still to come. */
+  tripCount: number;
+  rating: { avg: number | null; count: number };
+  latestTripTitle: string | null;
+};
+
+export type OrganiserProfileData = {
+  organiser: OrganiserCard & { bio: string | null; instagram: string | null; waNumber: string | null; memberSince: number | null };
+  openTrips: AgencyListing[];
+  pastTrips: { id: string; title: string; destination: string; date: string | null; coverUrl: string | null }[];
+  gallery: { id: string; url: string; caption: string | null; tripTitle: string | null; takenOn: string | null }[];
+  reviews: { rating: number; body: string | null; name: string; at: number }[];
+};
+
+export type GalleryPhoto = {
+  id: string; url: string | null; caption: string; tripId: string | null; tripTitle: string | null; takenOn: string | null; position: number;
+};
+
+export type MyOrganiserProfile = {
+  handle: string; bio: string; instagram: string; public: boolean; url: string;
+  gallery: GalleryPhoto[]; galleryMax: number;
+  trips: { id: string; title: string; date: string | null }[];
+};
+
+export const organisersApi = {
+  list: () => get<{ organisers: OrganiserCard[] }>('/api/organisers'),
+  /** Throws ApiError with status 404 when there is no such (verified) organiser. */
+  profile: async (handle: string) => {
+    const res = await fetch(`${API_URL}/api/organisers/${encodeURIComponent(handle)}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(data.error || 'Request failed', res.status, data.code);
+    return data as OrganiserProfileData;
+  },
+  mine: (token: string) => get<{ profile: MyOrganiserProfile }>('/api/pro/profile', bearer(token)),
+  save: (payload: { bio?: string; instagram?: string; handle?: string }, token: string) =>
+    put<{ ok: boolean; profile: MyOrganiserProfile }>('/api/pro/profile', payload, bearer(token)),
+  upload: async (file: File, token: string) => {
+    const res = await fetch(`${API_URL}/api/pro/gallery`, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type, Authorization: `Bearer ${token}` },
+      body: file,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(data.error || (res.status === 413 ? 'That photo is over 4MB.' : 'Could not upload that photo.'), res.status, data.code);
+    return data as { ok: boolean; photo: GalleryPhoto };
+  },
+  update: (id: string, payload: { caption?: string; tripId?: string | null; takenOn?: string | null }, token: string) =>
+    patch<{ ok: boolean; profile: MyOrganiserProfile }>(`/api/pro/gallery/${id}`, payload, bearer(token)),
+  move: (id: string, direction: 'up' | 'down', token: string) =>
+    post<{ ok: boolean; profile: MyOrganiserProfile }>(`/api/pro/gallery/${id}/move`, { direction }, bearer(token)),
+  remove: (id: string, token: string) =>
+    del<{ ok: boolean; profile: MyOrganiserProfile }>(`/api/pro/gallery/${id}`, bearer(token)),
 };

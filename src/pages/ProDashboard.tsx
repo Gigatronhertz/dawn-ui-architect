@@ -7,6 +7,7 @@ import {
   type AgencyTripDetail, type DashboardData, type TripRow, type TripTemplate, type ProMoneyTrip, type ProPayout,
 } from "@/lib/api";
 import ProShell, { type ProNav } from "@/components/ProShell";
+import ProfileEditor from "@/components/pro/ProfileEditor";
 import { PREMIUM_LOCKED, PremiumTag } from "@/lib/premium";
 import { Cover, MoneyBar, MoneyStrip, Panel, PlacesStrip, Pill, Spinner, type PillTone } from "@/components/pro/kit";
 import { daysUntil, feeSentence, fmtDate, fmtNGN, fmtTripDate, moneySplit, timeLeft, useFeePercent, type Places } from "@/lib/organiser";
@@ -444,11 +445,12 @@ const TAB_META: Record<ProNav, { title: string }> = {
   completed: { title: "Completed" },
   money:     { title: "Money" },
   templates: { title: "Templates" },
+  profile:   { title: "Public page" },
   settings:  { title: "Settings" },
 };
 
 const isTab = (v: string | null): v is ProNav =>
-  v === "overview" || v === "trips" || v === "completed" || v === "money" || v === "templates" || v === "settings";
+  v === "overview" || v === "trips" || v === "completed" || v === "money" || v === "templates" || v === "profile" || v === "settings";
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
@@ -667,6 +669,7 @@ const ProDashboard = () => {
     : activeTab === "completed" ? "Trips you've marked done. Share links and receipts keep working."
     : activeTab === "money" ? "What travellers paid, what Karije keeps, and what's yours."
     : activeTab === "templates" ? "A trip you run again: the same stops, only the dates move."
+    : activeTab === "profile" ? "Your page on Karije: who you are, what's on sale, and photos from trips you've run."
     : "How you show up to travellers, and how Karije pays you.";
 
   return (
@@ -936,6 +939,8 @@ const ProDashboard = () => {
       )}
 
       {/* ── Settings ─────────────────────────────────────────────────────── */}
+      {activeTab === "profile" && <ProfileEditor getToken={getIdToken} />}
+
       {activeTab === "settings" && agent && (
         <SettingsSummary agent={agent} email={user.email} feePercent={feePercent} />
       )}
@@ -976,7 +981,10 @@ function SettingsSummary({ agent, email, feePercent }: { agent: DashboardData["a
               <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="font-semibold text-right truncate">{v || "—"}</dd></div>
             ))}
           </dl>
-          <Link to="/pro/setup" className="kp-btn-ink kp-btn-sm">Edit profile and verification</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/pro/setup" className="kp-btn-ink kp-btn-sm">Edit profile and verification</Link>
+            <Link to="/pro/dashboard?tab=profile" className="kp-btn-ghost kp-btn-sm">Public page and photos</Link>
+          </div>
         </div>
       </div>
 
