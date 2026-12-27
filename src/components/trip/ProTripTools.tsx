@@ -8,19 +8,19 @@ import { Link } from "react-router-dom";
 import { Plus, Trash2, Printer } from "lucide-react";
 import { pro, money, type DiscountCode, type FormQuestion } from "@/lib/together";
 
-const input = "w-full rounded-xl bg-secondary px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-signal";
+const input = "kp-input";
 
 export default function ProTripTools({ tripId }: { tripId: string }) {
   return (
-    <div className="mt-8 grid gap-6 lg:grid-cols-2">
+    <div className="mt-5 grid gap-6 lg:grid-cols-2 items-start">
       <Discounts tripId={tripId} />
       <Questions tripId={tripId} />
-      <div className="rounded-2xl border border-border p-5 lg:col-span-2 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display font-semibold">Flyer</h2>
-          <p className="text-sm text-muted-foreground">A one-page poster with the trip's photo, price and a QR code people scan to join. Print it or save it as a PDF to share.</p>
+      <div className="kp-panel p-5 lg:col-span-2 flex flex-wrap items-center justify-between gap-4">
+        <div className="max-w-[60ch]">
+          <h3 className="kp-h2">Flyer</h3>
+          <p className="kp-help">A one-page poster with the trip's photo, price and a QR code people scan to book. Print it or save it as a PDF for WhatsApp status.</p>
         </div>
-        <Link to={`/pro/trips/${tripId}/flyer`} className="kj-btn-ink text-sm"><Printer className="w-4 h-4" /> Make the flyer</Link>
+        <Link to={`/pro/trips/${tripId}/flyer`} className="kp-btn-ink"><Printer className="w-4 h-4" /> Make the flyer</Link>
       </div>
     </div>
   );
@@ -49,15 +49,15 @@ function Discounts({ tripId }: { tripId: string }) {
   }
 
   return (
-    <section className="rounded-2xl border border-border p-5" aria-labelledby="h-codes">
-      <h2 id="h-codes" className="font-display font-semibold">Discount codes</h2>
-      <p className="text-sm text-muted-foreground">Travellers enter a code after joining, before their first payment.</p>
+    <section className="kp-panel p-5" aria-labelledby="h-codes">
+      <h3 id="h-codes" className="kp-h2">Discount codes</h3>
+      <p className="kp-help">Travellers enter a code after booking, before their first payment.</p>
       {mine.length > 0 && (
-        <ul className="mt-3 divide-y divide-border">
+        <ul className="mt-3 kp-rows">
           {mine.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
-              <b className={c.active ? "" : "line-through opacity-50"}>{c.code}</b>
-              <span className="flex-1 text-muted-foreground">
+            <li key={c.id} className="flex items-center gap-3 py-2.5 text-sm">
+              <b className={`tracking-wide ${c.active ? "" : "line-through opacity-50"}`}>{c.code}</b>
+              <span className="flex-1 text-[13px] text-muted-foreground">
                 {c.percentOff ? `${c.percentOff}% off` : `${money(c.amountOff || 0)} off`} · used {c.used}{c.maxUses ? ` of ${c.maxUses}` : ""}{c.expiresOn ? ` · until ${c.expiresOn}` : ""}{c.tripId ? "" : " · all your trips"}
               </span>
               {c.active && <button type="button" aria-label={`Stop ${c.code}`} onClick={async () => setCodes((await pro.stopDiscount(c.id)).codes)} className="w-8 h-8 grid place-items-center rounded-lg hover:bg-secondary"><Trash2 className="w-4 h-4" /></button>}
@@ -74,11 +74,11 @@ function Discounts({ tripId }: { tripId: string }) {
           <input aria-label={kind === "percent" ? "Percent off" : "Naira off"} inputMode="numeric" className={input} placeholder={kind === "percent" ? "10" : "5000"} value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))} />
         </div>
         <div className="flex gap-2">
-          <input aria-label="Most uses" inputMode="numeric" className={input} placeholder="Most uses (optional)" value={maxUses} onChange={(e) => setMaxUses(e.target.value.replace(/\D/g, ""))} />
+          <input aria-label="Most uses" inputMode="numeric" className={input} placeholder="Max uses" value={maxUses} onChange={(e) => setMaxUses(e.target.value.replace(/\D/g, ""))} />
           <input aria-label="Last day" type="date" className={input} value={expires} onChange={(e) => setExpires(e.target.value)} />
         </div>
-        {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
-        <button type="button" onClick={add} className="kj-btn text-sm"><Plus className="w-4 h-4" /> Add code</button>
+        {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+        <button type="button" onClick={add} className="kp-btn-ink"><Plus className="w-4 h-4" /> Add code</button>
       </div>
     </section>
   );
@@ -98,15 +98,15 @@ function Questions({ tripId }: { tripId: string }) {
   }
 
   return (
-    <section className="rounded-2xl border border-border p-5" aria-labelledby="h-questions">
-      <h2 id="h-questions" className="font-display font-semibold">Sign-up questions</h2>
-      <p className="text-sm text-muted-foreground">Ask everyone who joins: allergies, T-shirt size, emergency contact.</p>
+    <section className="kp-panel p-5" aria-labelledby="h-questions">
+      <h3 id="h-questions" className="kp-h2">Sign-up questions</h3>
+      <p className="kp-help">Ask everyone who books: allergies, T-shirt size, emergency contact.</p>
       <div className="mt-3 space-y-3">
         {qs.map((q, i) => (
-          <div key={i} className="rounded-xl bg-secondary/60 p-3 space-y-2">
+          <div key={i} className="kp-well !p-3 space-y-2">
             <div className="flex gap-2">
               <input aria-label="Question" className={input} value={q.label} onChange={(e) => set(i, { label: e.target.value })} />
-              <button type="button" aria-label="Remove question" onClick={() => setQs(qs.filter((_, j) => j !== i))} className="w-10 shrink-0 grid place-items-center rounded-xl hover:bg-card"><Trash2 className="w-4 h-4" /></button>
+              <button type="button" aria-label="Remove question" onClick={() => setQs(qs.filter((_, j) => j !== i))} className="w-[42px] shrink-0 grid place-items-center rounded-[10px] hover:bg-secondary"><Trash2 className="w-4 h-4" /></button>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <select aria-label="Answer type" className={`${input} !w-auto`} value={q.type} onChange={(e) => set(i, { type: e.target.value as FormQuestion["type"], options: e.target.value === "choice" ? (q.options?.length ? q.options : ["", ""]) : undefined })}>
@@ -120,19 +120,19 @@ function Questions({ tripId }: { tripId: string }) {
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setQs([...qs, { id: `q${Date.now().toString(36)}`, label: "", type: "text", required: false }])} className="kj-btn-outline text-sm"><Plus className="w-4 h-4" /> Add a question</button>
-          <button type="button" onClick={save} className="kj-btn text-sm">Save questions</button>
+          <button type="button" onClick={() => setQs([...qs, { id: `q${Date.now().toString(36)}`, label: "", type: "text", required: false }])} className="kp-btn-ghost"><Plus className="w-4 h-4" /> Add a question</button>
+          <button type="button" onClick={save} className="kp-btn-ink">Save questions</button>
         </div>
-        {msg && <p role="status" className="text-sm">{msg}</p>}
+        {msg && <p role="status" className="text-[13px] text-muted-foreground">{msg}</p>}
       </div>
       {answers.some((a) => Object.keys(a.answers).length) && (
         <div className="mt-5 overflow-x-auto">
-          <h3 className="text-sm font-semibold mb-2">Answers</h3>
+          <h4 className="text-sm font-bold mb-2">Answers</h4>
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-3">Traveller</th>{qs.map((q) => <th key={q.id} className="py-1 pr-3">{q.label}</th>)}</tr></thead>
+            <thead><tr className="text-left text-[13px] text-muted-foreground"><th className="py-1.5 pr-3 font-normal">Traveller</th>{qs.map((q) => <th key={q.id} className="py-1.5 pr-3 font-normal">{q.label}</th>)}</tr></thead>
             <tbody>
               {answers.map((a, i) => (
-                <tr key={i} className="border-t border-border"><td className="py-1.5 pr-3">{a.name || a.email || "Traveller"}</td>{qs.map((q) => <td key={q.id} className="py-1.5 pr-3">{a.answers[q.id] || ""}</td>)}</tr>
+                <tr key={i} className="border-t border-border/70"><td className="py-2 pr-3 font-semibold">{a.name || a.email || "Traveller"}</td>{qs.map((q) => <td key={q.id} className="py-2 pr-3">{a.answers[q.id] || ""}</td>)}</tr>
               ))}
             </tbody>
           </table>

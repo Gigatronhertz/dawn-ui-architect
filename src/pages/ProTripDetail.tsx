@@ -1,177 +1,132 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, Printer, MessageCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { api, imageUrl, session, type AgencySquadMember, type AgencyTripDetail } from "@/lib/api";
+import { api, imageUrl, session, type AgencySquadMember, type AgencyTripDetail, type ProPayout } from "@/lib/api";
 import ProShell from "@/components/ProShell";
 import ProTripTools from "@/components/trip/ProTripTools";
-import { Premium } from "@/lib/premium";
+import { Premium, PREMIUM_LOCKED } from "@/lib/premium";
+import { Cover, Initials, MoneyBar, MoneyStrip, Panel, PlacesKey, PlacesStrip, Pill, Spinner } from "@/components/pro/kit";
+import { feeSentence, fmtDate, fmtDateTime, fmtNGN, fmtTripDate, moneySplit, timeLeft, useFeePercent, type Places } from "@/lib/organiser";
 
 /**
- * One agency trip: who joined, who paid, and who still needs chasing.
+ * One organiser trip: who booked, who paid, and who still needs chasing,
+ * with the money beside it. The trip's settings (price, monthly payments,
+ * cover photo, listing) sit below, then the selling tools.
  *
  * Every contact detail a traveller gave is shown — email and phone, never one
  * or the other. Paid rows carry the amount, the moment it landed and the
  * Paystack reference, so a payment can be matched against a statement.
  */
 
-const fmtNGN = (n: number) =>
-  new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(n || 0);
-
-const fmtDate = (unix: number | null) =>
-  unix ? new Date(unix * 1000).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" }) : "—";
-
-const fmtDateTime = (unix: number | null) =>
-  unix
-    ? new Date(unix * 1000).toLocaleString("en-NG", {
-        day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
-      })
-    : "—";
-
 /** Digits only — what wa.me expects, and what tel: is happiest with. */
 const waDigits = (n: string) => n.replace(/[^\d]/g, "");
 
 type Tab = "all" | "paid" | "pending";
 
-/** A contact line you can read, copy, and act on. */
-function Contact({ label, value, href, action }: {
-  label: string;
-  value: string;
-  href: string;
-  action?: { href: string; label: string };
-}) {
+/** The trip's ledger position; the server adds Karije's fee to it. */
+type TripMoney = NonNullable<AgencyTripDetail["money"]> & { karijeFee?: number; feePercent?: number; readyToDisburse?: boolean };
+
+function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex items-center gap-2 min-w-0">
-      <span className="text-xs font-jost text-muted-foreground/70 w-10 shrink-0">
-        {label}
-      </span>
-      <a href={href} className="font-jost text-xs text-foreground hover:underline truncate">
-        {value}
-      </a>
-      <button
-        type="button"
-        onClick={() => {
-          navigator.clipboard?.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
-        aria-label={`Copy ${label.toLowerCase()}`}
-        className="text-xs font-jost text-muted-foreground hover:text-foreground transition-colors shrink-0"
-      >
-        {copied ? <Check className="w-3 h-3 inline" /> : "copy"}
-      </button>
-      {action && (
-        <a
-          href={action.href}
-          target="_blank"
-          rel="noreferrer"
-          className="text-xs font-jost text-muted-foreground hover:text-foreground transition-colors shrink-0"
-        >
-          {action.label}
-        </a>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={() => { navigator.clipboard?.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+      aria-label={`Copy ${label}`}
+      className="w-7 h-7 grid place-items-center rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary shrink-0"
+    >
+      {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+    </button>
   );
+}
+
+function statusOf(m: AgencySquadMember): { label: string; tone: "good" | "signal" | "warn" | "neutral" | "bad" } {
+  if (m.paid) return { label: "Paid", tone: "good" };
+  if (m.status === "confirmed") return { label: m.paymentPlan === "installment" ? `Paying monthly${m.installmentMonths ? ` · ${m.installmentMonths} mo` : ""}` : "Part paid", tone: "signal" };
+  if (m.status === "released") return { label: "Released", tone: "neutral" };
+  if (m.status === "reserved" && m.reservedUntil) return { label: `Held, released ${timeLeft(m.reservedUntil)}`, tone: "warn" };
+  return { label: "Not paid", tone: "warn" };
 }
 
 /** One traveller, with everything they gave us. */
 function TravellerRow({ m, perPerson, onRemind, sending }: {
-  m: AgencySquadMember;
-  perPerson: number;
-  onRemind: () => void;
-  sending: boolean;
+  m: AgencySquadMember; perPerson: number; onRemind: () => void; sending: boolean;
 }) {
+  const st = statusOf(m);
+  const total = m.amount ?? perPerson;
+  const paidSoFar = m.paid ? total : (m.paidAmount ?? 0);
   return (
-    // first:border-t-0 — the card header above already draws that line.
-    <div className="border-t border-border first:border-t-0 px-5 py-4 grid md:grid-cols-[1.4fr,1fr,auto] gap-4 items-start">
-      {/* Who */}
-      <div className="min-w-0 space-y-1.5">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="font-jost text-sm font-medium">{m.name || "Unnamed traveller"}</span>
-          <span className={`inline-flex items-center gap-1.5 text-xs font-jost font-medium ${m.paid || m.status === "confirmed" ? "text-foreground" : "text-muted-foreground"}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${m.paid ? "bg-primary" : m.status === "confirmed" ? "bg-signal" : "bg-muted-foreground/50"}`} />
-            {m.paid
-              ? "Paid in full"
-              : m.status === "confirmed" ? "Confirmed · paying"
-              : m.status === "released" ? "Released · never paid"
-              : m.status === "reserved" && m.reservedUntil ? `Reserved until ${fmtDate(m.reservedUntil)}`
-              : "Pending"}
-          </span>
-          {m.paymentPlan === "installment" && (
-            <span className="inline-flex items-center gap-1 text-xs font-jost font-medium border border-primary/30 bg-primary/10 text-foreground px-2 py-0.5">
-              Installment{m.installmentMonths ? ` · ${m.installmentMonths}mo` : ""}
+    <li className={`px-4 sm:px-5 py-4 grid grid-cols-[36px,minmax(0,1fr)] sm:grid-cols-[36px,minmax(0,1fr),auto] gap-x-3 gap-y-2 items-start ${m.status === "released" ? "opacity-70" : ""}`}>
+      <Initials name={m.name || "?"} />
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[15px] font-bold">{m.name || "Unnamed traveller"}</span>
+          <Pill tone={st.tone}>{st.label}</Pill>
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-muted-foreground">
+          {m.email && (
+            <span className="inline-flex items-center gap-1 min-w-0 max-w-full">
+              <a href={`mailto:${m.email}`} className="truncate hover:text-foreground hover:underline">{m.email}</a>
+              <CopyButton value={m.email} label="email" />
             </span>
           )}
+          {m.waNumber && (
+            <span className="inline-flex items-center gap-1">
+              <a href={`tel:${waDigits(m.waNumber)}`} className="hover:text-foreground hover:underline tabular-nums">{m.waNumber}</a>
+              <CopyButton value={m.waNumber} label="phone" />
+              <a href={`https://wa.me/${waDigits(m.waNumber)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${m.name || "traveller"}`} className="w-7 h-7 grid place-items-center rounded-md hover:text-foreground hover:bg-secondary">
+                <MessageCircle className="w-3.5 h-3.5" />
+              </a>
+            </span>
+          )}
+          {!m.email && !m.waNumber && <span>No contact details given</span>}
         </div>
-
-        {/* Email and phone both, always — never one or the other. */}
-        {m.email && (
-          <Contact label="Email" value={m.email} href={`mailto:${m.email}`} />
+        {/* Money and the chase history, on the phone under the name. */}
+        <div className="mt-1.5 text-[13px] text-muted-foreground sm:hidden tabular-nums">
+          <b className="text-foreground">{fmtNGN(paidSoFar)}</b> of {fmtNGN(total)}
+          {m.paid ? ` · ${fmtDateTime(m.paidAt)}` : m.remindersSent > 0 ? ` · chased ${m.remindersSent}×` : " · not chased yet"}
+        </div>
+        {m.paid && m.reference && (
+          <div className="mt-0.5 text-xs text-muted-foreground truncate" title={m.reference}>Ref {m.reference}</div>
         )}
-        {m.waNumber && (
-          <Contact
-            label="Phone"
-            value={m.waNumber}
-            href={`tel:${waDigits(m.waNumber)}`}
-            action={{ href: `https://wa.me/${waDigits(m.waNumber)}`, label: "WhatsApp ↗" }}
-          />
-        )}
-        {!m.email && !m.waNumber && (
-          <div className="font-jost text-xs text-muted-foreground">No contact details given</div>
-        )}
-      </div>
-
-      {/* Money, or the chase history */}
-      <div className="font-jost text-xs space-y-0.5 min-w-0">
-        {m.paid ? (
-          <>
-            <div className="text-sm font-medium tabular-nums">{fmtNGN(m.amount ?? perPerson)}</div>
-            <div className="text-muted-foreground">{fmtDateTime(m.paidAt)}</div>
-            {m.reference && (
-              <div className="text-muted-foreground/70 font-mono text-xs truncate" title={m.reference}>
-                ref {m.reference}
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            {m.paymentPlan === "installment" || (m.paidAmount ?? 0) > 0 ? (
-              <div className="text-sm font-medium tabular-nums">
-                {fmtNGN(m.paidAmount ?? 0)} <span className="text-muted-foreground font-normal">/ {fmtNGN(m.amount ?? perPerson)}</span>
-              </div>
-            ) : (
-              <div className="text-muted-foreground">Joined {fmtDate(m.joinedAt)}</div>
-            )}
-            <div className="text-muted-foreground">
-              {m.remindersSent > 0
-                ? `Chased ${m.remindersSent}× · last ${fmtDate(m.lastRemindedAt)}`
-                : "Not chased yet"}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Act */}
-      <div className="md:text-right">
         {!m.paid && m.status !== "released" && (
-          <button
-            onClick={onRemind}
-            disabled={sending}
-            className="text-xs font-jost border border-border px-3 py-1.5 hover:border-signal transition-colors disabled:opacity-40 whitespace-nowrap"
-          >
+          <button onClick={onRemind} disabled={sending} className="kp-btn-ghost kp-btn-sm mt-2.5 sm:hidden">
             {sending ? "Sending…" : "Remind"}
           </button>
         )}
       </div>
-    </div>
+      <div className="hidden sm:flex items-start gap-4">
+        <div className="text-right tabular-nums min-w-[9rem]">
+          <div className="text-[15px] font-bold">{fmtNGN(paidSoFar)} <span className="font-normal text-muted-foreground text-[13px]">of {fmtNGN(total)}</span></div>
+          <div className="text-[13px] text-muted-foreground">
+            {m.paid ? fmtDateTime(m.paidAt)
+              : m.nextDueAt ? `Next due ${fmtDate(m.nextDueAt)}`
+              : m.remindersSent > 0 ? `Chased ${m.remindersSent}× · ${fmtDate(m.lastRemindedAt)}`
+              : `Booked ${fmtDate(m.joinedAt)}`}
+          </div>
+        </div>
+        <div className="w-[84px] flex justify-end">
+          {!m.paid && m.status !== "released" && (
+            <button onClick={onRemind} disabled={sending} className="kp-btn-ghost kp-btn-sm">
+              {sending ? <Spinner className="w-3.5 h-3.5" /> : "Remind"}
+            </button>
+          )}
+        </div>
+      </div>
+    </li>
   );
+}
+
+function Switch({ on, onClick, disabled, label }: { on: boolean; onClick: () => void; disabled?: boolean; label: string }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onClick} disabled={disabled} className="kp-switch" />;
 }
 
 export default function ProTripDetail() {
   const { tripId } = useParams<{ tripId: string }>();
   const { user, loading, getIdToken } = useAuth();
   const navigate = useNavigate();
+  const feePercentDefault = useFeePercent();
 
   const [data, setData]       = useState<AgencyTripDetail | null>(null);
   const [busy, setBusy]       = useState(true);
@@ -182,16 +137,19 @@ export default function ProTripDetail() {
   const [tab, setTab]         = useState<Tab>("all");
   const [exporting, setExporting] = useState(false);
   const [completedBusy, setCompletedBusy] = useState(false);
+  const [listedBusy, setListedBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
   const [coverErr, setCoverErr]   = useState("");
+  const [payouts, setPayouts] = useState<ProPayout[] | null>(null);
 
   const [instBusy, setInstBusy]         = useState(false);
-  // Price, what it includes, and when payment closes.
   const [priceInput, setPriceInput]       = useState("");
   const [includedInput, setIncludedInput] = useState("");
   const [payByInput, setPayByInput]       = useState("");
   const [holdHours, setHoldHours]         = useState("24");
   const [priceBusy, setPriceBusy]         = useState(false);
+  const [priceNote, setPriceNote]         = useState("");
+  const [instNote, setInstNote]           = useState("");
   const [instMinMonths, setInstMinMonths] = useState("2");
   const [instMaxMonths, setInstMaxMonths] = useState("12");
   const [instMinAmount, setInstMinAmount] = useState("");
@@ -233,15 +191,27 @@ export default function ProTripDetail() {
     load();
   }, [user, loading, load, navigate]);
 
-  // Name the tab after the trip, so several open at once stay tellable apart.
+  // Payout history for this trip (read-only; Karije records payouts).
+  useEffect(() => {
+    if (loading || !user || PREMIUM_LOCKED || !tripId) return;
+    const token = session.get();
+    if (!token) return;
+    api.getProMoneyTrip(tripId, token).then(d => setPayouts(d.payouts)).catch(() => setPayouts(null));
+  }, [tripId, user, loading]);
+
   useEffect(() => {
     const name = data?.trip.title || data?.trip.city;
-    document.title = name ? `${name} · Karije Pro` : "Trip · Karije Pro";
+    document.title = name ? `${name} · Karije for organisers` : "Trip · Karije for organisers";
   }, [data]);
 
-  // Re-seed the editable installment fields whenever fresh data lands —
-  // including right after this same form saves, so it reflects what's
-  // actually stored rather than whatever's still sitting in the inputs.
+  // Arriving from "Add photo" on the overview: go to the settings below.
+  useEffect(() => {
+    if (data && window.location.hash === "#settings") {
+      document.getElementById("settings")?.scrollIntoView({ block: "start" });
+    }
+  }, [data]);
+
+  // Re-seed the editable fields whenever fresh data lands, so they show what's stored.
   useEffect(() => {
     if (!data) return;
     setInstMinMonths(String(data.trip.installmentMinMonths));
@@ -256,8 +226,9 @@ export default function ProTripDetail() {
   async function savePrice() {
     if (!data) return;
     const price = Math.round(Number(priceInput));
-    if (!Number.isFinite(price) || price <= 0) { setNote("Set a price per person above zero."); return; }
+    if (!Number.isFinite(price) || price <= 0) { setPriceNote("Set a price per person above zero."); return; }
     setPriceBusy(true);
+    setPriceNote("");
     try {
       const token = await getIdToken();
       if (!token) throw new Error("Please sign in again.");
@@ -268,10 +239,10 @@ export default function ProTripDetail() {
         payBy: payByInput || null,
         reservationHours: Number(holdHours),
       }, token);
-      setNote("Price and details saved.");
+      setPriceNote("Saved.");
       await load();
     } catch (e) {
-      setNote(e instanceof Error ? e.message : "Could not save the price.");
+      setPriceNote(e instanceof Error ? e.message : "Could not save the price.");
     } finally {
       setPriceBusy(false);
     }
@@ -281,14 +252,15 @@ export default function ProTripDetail() {
     if (!data) return;
     const next = !data.trip.installmentsEnabled;
     setInstBusy(true);
+    setInstNote("");
     try {
       const token = await getIdToken();
       if (!token) throw new Error("Please sign in again.");
       await api.updateAgencyTrip(tripId!, { installmentsEnabled: next }, token);
-      setNote(next ? "Monthly payments turned on for this trip." : "Monthly payments turned off.");
+      setInstNote(next ? "Monthly payments are on for this trip." : "Monthly payments are off.");
       await load();
     } catch (e) {
-      setNote(e instanceof Error ? e.message : "Could not update the trip.");
+      setInstNote(e instanceof Error ? e.message : "Could not update the trip.");
     } finally {
       setInstBusy(false);
     }
@@ -297,6 +269,7 @@ export default function ProTripDetail() {
   async function saveInstallmentSettings() {
     if (!data) return;
     setInstBusy(true);
+    setInstNote("");
     try {
       const token = await getIdToken();
       if (!token) throw new Error("Please sign in again.");
@@ -307,16 +280,16 @@ export default function ProTripDetail() {
         installmentMaxMonths: maxMonths,
         installmentMinAmount: instMinAmount.trim() ? Math.round(Number(instMinAmount)) : null,
       }, token);
-      setNote("Monthly payment settings saved.");
+      setInstNote("Saved.");
       await load();
     } catch (e) {
-      setNote(e instanceof Error ? e.message : "Could not save those settings.");
+      setInstNote(e instanceof Error ? e.message : "Could not save those settings.");
     } finally {
       setInstBusy(false);
     }
   }
 
-  const squad   = data?.squad ?? [];
+  const squad   = useMemo(() => data?.squad ?? [], [data]);
   const paid    = useMemo(() => squad.filter(s => s.paid),  [squad]);
   // Released reservations (never paid in time) aren't anyone to chase.
   const pending = useMemo(() => squad.filter(s => !s.paid && s.status !== "released"), [squad]);
@@ -329,15 +302,14 @@ export default function ProTripDetail() {
       const token = await getIdToken();
       if (!token) throw new Error("Please sign in again.");
       const res = await api.remindAgencyTrip(tripId!, participantIds, token);
-
       if (res.message)   setNote(res.message);
       else if (res.sent) setNote(`Reminder sent to ${res.sent} ${res.sent === 1 ? "person" : "people"}.`);
       else {
         const reason = res.results?.[0]?.reason;
         setNote(
-          reason === "too_soon"      ? "Already chased in the last hour — give it a moment."
+          reason === "too_soon"      ? "Already chased in the last hour. Give it a moment."
           : reason === "already_paid" ? "They have already paid."
-          : reason === "unreachable"  ? "No way to reach them yet — email delivery isn't configured."
+          : reason === "unreachable"  ? "No way to reach them yet: email delivery isn't set up."
           : "Nothing was sent."
         );
       }
@@ -349,10 +321,7 @@ export default function ProTripDetail() {
     }
   }
 
-  /**
-   * The CSV route is behind the bearer token, so a plain link cannot fetch it.
-   * Pull it with the header, then hand the browser a blob to save.
-   */
+  /** The CSV route is behind the bearer token, so pull it with the header and hand the browser a blob. */
   async function exportCsv() {
     setExporting(true);
     setNote("");
@@ -361,7 +330,6 @@ export default function ProTripDetail() {
       if (!token) throw new Error("Please sign in again.");
       const res = await fetch(api.agencyTripCsvUrl(tripId!), { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) throw new Error("Could not build the export.");
-
       const blob = await res.blob();
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement("a");
@@ -381,20 +349,21 @@ export default function ProTripDetail() {
   async function toggleListed() {
     if (!data) return;
     const next = !data.trip.listed;
+    setListedBusy(true);
     try {
       const token = await getIdToken();
       if (!token) throw new Error("Please sign in again.");
       await api.updateAgencyTrip(tripId!, { listed: next }, token);
-      setNote(next ? "Now showing in the Karije catalog." : "Removed from the catalog — the share link still works.");
+      setNote(next ? "Now showing in the Karije listings." : "Taken off the listings. The share link still works.");
       await load();
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Could not update the trip.");
+    } finally {
+      setListedBusy(false);
     }
   }
 
-  /** Purely organisational — moves the trip to the Completed tab without
-   *  touching its status, so a traveller who already paid keeps their
-   *  itinerary and receipt exactly as before. */
+  /** Purely organisational: moves the trip to Completed without touching its status. */
   async function toggleCompleted() {
     if (!data) return;
     const next = !data.trip.completedAt;
@@ -403,7 +372,7 @@ export default function ProTripDetail() {
       const token = await getIdToken();
       if (!token) throw new Error("Please sign in again.");
       await api.updateAgencyTrip(tripId!, { completed: next }, token);
-      setNote(next ? "Marked completed — it's moved to the Completed tab." : "Reopened — it's back in your Trips list.");
+      setNote(next ? "Marked completed. It's moved to the Completed list." : "Reopened. It's back in your Trips list.");
       await load();
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Could not update the trip.");
@@ -424,348 +393,332 @@ export default function ProTripDetail() {
     return (
       <main className="min-h-screen bg-background grid place-items-center px-6">
         <div className="text-center space-y-4 max-w-sm">
-          <p className="text-muted-foreground font-jost font-light">{err || "Trip not found."}</p>
-          <Link to="/pro/dashboard" className="inline-block text-sm text-foreground hover:underline">
-            ← Back to the dashboard
-          </Link>
+          <p className="text-muted-foreground">{err || "Trip not found."}</p>
+          <Link to="/pro/dashboard" className="kp-link">Back to the dashboard</Link>
         </div>
       </main>
     );
   }
 
-  const { trip, summary, money, agency } = data;
+  const { trip, summary } = data;
+  const money = data.money as TripMoney | null;
+  const feePercent = money?.feePercent ?? feePercentDefault;
+  const live = squad.filter(s => s.status !== "released");
+  const places: Places = {
+    paid: live.filter(s => s.paid).length,
+    paying: live.filter(s => !s.paid && s.status === "confirmed").length,
+    holding: live.filter(s => !s.paid && s.status !== "confirmed").length,
+    size: Number(trip.squadSize) || 0,
+  };
+  const open = Math.max(0, places.size - places.paid - places.paying - places.holding);
+  const fig = { collected: money?.collected ?? summary.collected, karijeFee: money?.karijeFee ?? 0, paidOut: money?.paidOut ?? 0 };
+  const split = moneySplit(fig);
+  const fullValue = places.size * (trip.pricePerPerson || trip.perPerson || 0);
+  const date = fmtTripDate(trip.selectedDate);
+  const backTo = trip.completedAt ? "/pro/dashboard?tab=completed" : "/pro/dashboard?tab=trips";
 
   const emptyCopy =
-    tab === "paid"    ? "Nobody has paid yet. Chase the pending list and they'll appear here."
-    : tab === "pending" ? "Everyone who joined has paid. Nothing to chase."
-    : "Nobody has joined yet. Share the link above and they'll show up here as they join.";
+    tab === "paid"    ? "Nobody has paid yet. Chase the people still paying and they'll appear here."
+    : tab === "pending" ? "Everyone who booked has paid. Nothing to chase."
+    : "Nobody has booked yet. Copy the link and share it in your WhatsApp groups; people show up here as they book.";
 
-  return (
-    <ProShell
-      active={trip.completedAt ? "completed" : "trips"}
-      backTo={trip.completedAt ? "/pro/dashboard?tab=completed" : "/pro/dashboard?tab=trips"}
-      title={trip.title || trip.city}
-      subtitle={
-        `${trip.city} · ${trip.days} ${trip.days === 1 ? "day" : "days"} · ${fmtNGN(trip.perPerson)} per person`
-        + (trip.selectedDate ? ` · ${trip.selectedDate}` : "")
-      }
-      actions={
-        <>
-          <button
-            onClick={toggleCompleted}
-            disabled={completedBusy}
-            className={`text-xs font-medium rounded-lg px-3 py-2 border transition-colors whitespace-nowrap disabled:opacity-40 ${
- trip.completedAt
- ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
- : "border-border text-muted-foreground hover:border-signal hover:text-foreground"
- }`}
-          >
-            {completedBusy ? "Saving…" : trip.completedAt ? (<span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Completed</span>) : "Mark completed"}
-          </button>
-          <button
-            onClick={toggleListed}
-            className={`text-xs font-medium rounded-lg px-3 py-2 border transition-colors whitespace-nowrap ${
- trip.listed
- ? "border-primary bg-primary/10 text-foreground"
- : "border-border text-muted-foreground hover:border-signal hover:text-foreground"
- }`}
-          >
-            {trip.listed ? "Listed on Karije" : "Link only"}
-          </button>
-        </>
-      }
-    >
-        {/* This organisational flag never touches status, so a trip marked
-            done stays exactly as viewable/payable as it always was — this
-            banner is the only place that fact needs saying out loud. */}
-        {trip.completedAt && (
-          <div className="rounded-2xl bg-emerald-500/10 ring-1 ring-emerald-500/20 px-5 py-3 mb-5 text-xs text-emerald-700 dark:text-emerald-400">
-            Marked completed {fmtDate(trip.completedAt)}. The share link and everyone's receipts still work as before.
-          </div>
-        )}
-
-        {/* The agency running it — the same branding a traveller sees. */}
-        {agency && imageUrl(agency.logoUrl) && (
-          <div className="flex items-center gap-2.5 mb-5">
-            <img
-              src={imageUrl(agency.logoUrl)!}
-              alt={agency.name}
-              className="h-7 w-auto max-w-[6rem] object-contain"
-            />
-            <span className="kj-label text-xs text-muted-foreground">
-              {agency.name}
-            </span>
-          </div>
-        )}
-
-        {/* ── Cover photo ───────────────────────────────────────────────── */}
-        {/* /api/listings already reads cover_image_id — a trip card with no
-            photo is close to unsellable, so this is the highest-leverage
-            single field this page was missing. */}
-        <div className="rounded-2xl bg-card ring-hairline p-5 mb-6 flex flex-wrap items-center gap-4">
-          <div
-            className="w-28 h-20 rounded-xl overflow-hidden shrink-0 bg-secondary/60 grid place-items-center"
-            style={{ backgroundColor: trip.coverUrl ? undefined : (agency?.color || "#6B7280") + "22" }}
-          >
-            {trip.coverUrl
-              ? <img src={imageUrl(trip.coverUrl)!} alt="" className="w-full h-full object-cover" />
-              : <span className="text-xs text-muted-foreground">No photo</span>}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-muted-foreground mb-1">Cover photo</div>
-            <p className="text-xs text-muted-foreground mb-2">
-              Shown on this trip's card in the Karije catalog.
-            </p>
-            <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer rounded-lg bg-foreground text-background px-3 py-2 hover:opacity-90 transition-opacity">
-              {coverBusy ? "Uploading…" : trip.coverUrl ? "Replace photo" : "Add a photo"}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={coverBusy}
-                className="hidden"
-                onChange={(e) => { uploadCover(e.target.files?.[0]); e.target.value = ""; }}
-              />
-            </label>
-            {coverErr && <p className="text-xs text-destructive mt-1.5">{coverErr}</p>}
+  const header = (
+    <div className="mb-6 sm:mb-8">
+      <div className="grid grid-cols-[auto,minmax(0,1fr)] lg:grid-cols-[auto,minmax(0,1fr),auto] gap-x-4 sm:gap-x-5 gap-y-4 items-start">
+        <div className="flex items-start gap-1 sm:gap-3">
+          <Link to={backTo} aria-label="Back to trips" className="-ml-2 w-9 h-9 grid place-items-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary shrink-0 sm:mt-1">
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <Cover src={imageUrl(trip.coverUrl)} city={trip.city} className="w-[88px] h-[88px] sm:w-[168px] sm:h-[112px] rounded-xl shrink-0 [&>span]:text-base" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="kp-h1">{trip.title || trip.city}</h1>
+          <p className="mt-1.5 text-[14px] sm:text-[15px] text-muted-foreground">
+            {[trip.city, `${trip.days} ${trip.days === 1 ? "day" : "days"}`, date, `${fmtNGN(trip.pricePerPerson || trip.perPerson)} a person`].filter(Boolean).join(" · ")}
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <Pill tone={trip.listed ? "good" : "neutral"}>{trip.listed ? "Listed on Karije" : "Link only"}</Pill>
+            {trip.installmentsEnabled && <Pill tone="neutral">Pay monthly on</Pill>}
+            {trip.completedAt && <Pill tone="neutral">Completed {fmtDate(trip.completedAt)}</Pill>}
           </div>
         </div>
+        <div className="col-span-2 lg:col-span-1 flex flex-wrap items-center gap-2 lg:justify-end">
+          <button
+            type="button"
+            onClick={() => { navigator.clipboard?.writeText(shareUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
+            className="kp-btn"
+          >
+            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copied ? "Copied" : "Copy link"}
+          </button>
+          <Link to={`/pro/trips/${trip.id}/flyer`} className="kp-btn-ghost"><Printer className="w-4 h-4" /> Flyer</Link>
+          <button onClick={toggleCompleted} disabled={completedBusy} className="kp-btn-ghost">
+            {completedBusy ? "Saving…" : trip.completedAt ? "Reopen" : "Mark completed"}
+          </button>
+        </div>
+      </div>
 
-        {/* ── Price ─────────────────────────────────────────────────────── */}
-        <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
-          <div className="text-xs font-medium text-muted-foreground mb-3">Price</div>
-          <div className="grid sm:grid-cols-2 gap-4">
+      {/* The trip's places, one cell each. */}
+      <div className="mt-6 kp-well !p-4 sm:!p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 mb-3">
+          <p className="text-[15px]">
+            <b className="tabular-nums">{places.paid + places.paying + places.holding}</b> of <span className="tabular-nums">{places.size}</span> places taken
+            <span className="text-muted-foreground"> · {open} open</span>
+          </p>
+          <p className="text-[13px] text-muted-foreground tabular-nums">
+            {fmtNGN(split.collected)} collected of {fmtNGN(fullValue)} if every place pays
+          </p>
+        </div>
+        <PlacesStrip places={places} />
+        <div className="mt-3"><PlacesKey places={places} /></div>
+      </div>
+    </div>
+  );
+
+  return (
+    <ProShell active={trip.completedAt ? "completed" : "trips"} backTo={backTo} title={trip.title || trip.city} header={header}>
+      {trip.completedAt && (
+        <p className="mb-5 rounded-xl bg-secondary/70 px-4 py-3 text-sm">
+          Marked completed {fmtDate(trip.completedAt)}. The share link and everyone's receipts still work as before.
+        </p>
+      )}
+
+      {/* On a phone: the money first (it's short), then everyone, then the link. */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1.75fr),minmax(0,1fr)] items-start">
+        {/* ── Travellers ─────────────────────────────────────────────── */}
+        <Panel
+          title="Travellers"
+          id="h-travellers"
+          className="overflow-hidden order-2 lg:order-none w-full"
+          action={
+            <>
+              <Premium inline>
+                <button onClick={exportCsv} disabled={exporting || squad.length === 0} className="kp-btn-ghost kp-btn-sm" aria-label="Export the traveller list as CSV">
+                  {exporting ? <Spinner className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
+                  <span className="hidden sm:inline">CSV</span>
+                </button>
+              </Premium>
+              {pending.length > 0 && (
+                <button onClick={() => remind()} disabled={sending !== null} className="kp-btn-ink kp-btn-sm">
+                  {sending === "all" ? "Sending…" : `Chase ${pending.length} unpaid`}
+                </button>
+              )}
+            </>
+          }
+        >
+          <div className="kp-tabs px-4 sm:px-5">
+            {([
+              { key: "all",     label: "Everyone",     n: squad.length },
+              { key: "paid",    label: "Paid",         n: paid.length },
+              { key: "pending", label: "Still paying", n: pending.length },
+            ] as const).map(t => (
+              <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={tab === t.key}>
+                {t.label} <span className="tabular-nums text-muted-foreground font-normal">{t.n}</span>
+              </button>
+            ))}
+          </div>
+
+          {note && <p role="status" className="text-sm bg-secondary/60 px-5 py-2.5">{note}</p>}
+
+          {shown.length === 0 ? (
+            <p className="m-5 rounded-xl border border-dashed border-input px-4 py-4 text-[15px] text-muted-foreground">{emptyCopy}</p>
+          ) : (
+            <ul className="kp-rows">
+              {shown.map(m => (
+                <TravellerRow key={m.id} m={m} perPerson={trip.perPerson} sending={sending === m.id} onRemind={() => remind([m.id])} />
+              ))}
+            </ul>
+          )}
+          <p className="px-5 py-3 text-[13px] text-muted-foreground border-t border-border/70">
+            Reminders go out by email. WhatsApp check-ins switch on by themselves once WhatsApp is connected.
+          </p>
+        </Panel>
+
+        {/* ── Money and the link ─────────────────────────────────────── */}
+        <div className="contents lg:grid gap-6">
+          <Panel title="Money" id="h-trip-money" className="order-1 lg:order-none w-full" bodyClassName="px-5 pb-5 space-y-4">
+            <MoneyStrip m={fig} feePercent={feePercent} compact />
             <div>
-              <label htmlFor="edit-price" className="text-xs text-muted-foreground block mb-1.5">Price per person (₦)</label>
-              <input
-                id="edit-price" type="number" inputMode="numeric" min={1}
-                value={priceInput} onChange={(e) => setPriceInput(e.target.value)}
-                disabled={trip.priceLocked}
-                className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
-              />
-              <p className="text-xs text-muted-foreground mt-1.5">
-                {trip.priceLocked
-                  ? "Locked — someone has already paid at this price."
-                  : trip.stopCosts > 0
-                    ? `Your stop costs come to ${fmtNGN(trip.stopCosts)} per person.`
-                    : "What each traveller pays."}
-              </p>
+              <MoneyBar m={fig} />
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <li className="inline-flex items-center gap-1.5"><span className="kp-swatch kp-m-fee" aria-hidden="true" />Karije's fee</li>
+                <li className="inline-flex items-center gap-1.5"><span className="kp-swatch kp-m-out" aria-hidden="true" />Paid out</li>
+                <li className="inline-flex items-center gap-1.5"><span className="kp-swatch kp-m-come" aria-hidden="true" />Still to come</li>
+              </ul>
             </div>
-            <div>
-              <label htmlFor="edit-payby" className="text-xs text-muted-foreground block mb-1.5">Pay by</label>
-              <input
-                id="edit-payby" type="date"
-                value={payByInput} onChange={(e) => setPayByInput(e.target.value)}
-                className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
-              <p className="text-xs text-muted-foreground mt-1.5">The last day travellers can pay. Optional.</p>
-            </div>
-            <div>
-              <label htmlFor="edit-hold" className="text-xs text-muted-foreground block mb-1.5">Hold an unpaid place for</label>
-              <select
-                id="edit-hold"
-                value={holdHours} onChange={(e) => setHoldHours(e.target.value)}
-                className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            {payouts && payouts.length > 0 && (
+              <div>
+                <h3 className="text-[13px] text-muted-foreground mb-1.5">Payouts</h3>
+                <ul className="space-y-1.5 text-sm">
+                  {payouts.map(p => (
+                    <li key={p.id} className="flex items-center gap-3">
+                      <span className="font-bold tabular-nums">{fmtNGN(p.amount)}</span>
+                      <span className="flex-1 truncate text-muted-foreground">{p.note || "Payout"}</span>
+                      <span className="text-[13px] text-muted-foreground">{p.paid_at ? fmtDate(p.paid_at) : "Pending"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p className="text-[13px] text-muted-foreground leading-relaxed">
+              {feeSentence(feePercent)}{" "}
+              {money?.readyToDisburse ? "Every place is paid: this trip is ready to pay out." : "Karije holds the money until the trip is paid up, so it can refund if the trip doesn't run."}
+            </p>
+          </Panel>
+
+          <Panel title="Share link" id="h-share" className="order-3 lg:order-none w-full" bodyClassName="px-5 pb-5">
+            <div className="flex items-stretch">
+              <input readOnly value={shareUrl} aria-label="Share link" className="kp-input !rounded-r-none !text-[13px] min-w-0" onFocus={e => e.currentTarget.select()} />
+              <button
+                type="button"
+                onClick={() => { navigator.clipboard?.writeText(shareUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
+                className="kp-btn-ink !rounded-l-none !h-[42px]"
               >
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <dl className="mt-4 grid grid-cols-3 gap-3 text-center">
+              {[
+                ["Opens", trip.viewCount],
+                ["Booked", summary.joined],
+                ["Paying", summary.confirmed ?? summary.paid],
+              ].map(([k, v]) => (
+                <div key={String(k)} className="rounded-xl bg-secondary/50 py-2.5">
+                  <dd className={`text-lg font-bold tabular-nums ${Number(v) === 0 ? "text-muted-foreground" : ""}`}>{v}</dd>
+                  <dt className="text-xs text-muted-foreground">{k}</dt>
+                </div>
+              ))}
+            </dl>
+          </Panel>
+        </div>
+      </div>
+
+      {/* ── Trip settings ─────────────────────────────────────────────── */}
+      <section id="settings" aria-labelledby="h-settings" className="mt-12 scroll-mt-6">
+        <h2 id="h-settings" className="kp-h1 !text-[22px] mb-4">Trip settings</h2>
+
+        <div className="kp-settings-row">
+          <div>
+            <h3 className="kp-h2">Price and what's included</h3>
+            <p className="kp-help">
+              {trip.priceLocked
+                ? "The price is locked: someone has already paid at it. Everything else can still change."
+                : "What each traveller pays, and what they get for it."}
+            </p>
+            {(trip.pricePerPerson || 0) > 0 && (
+              <p className="kp-help">
+                Per traveller, Karije pays you <b className="text-foreground tabular-nums">{fmtNGN(Math.round(trip.pricePerPerson * (100 - feePercent) / 100))}</b> after its {feePercent}%.
+              </p>
+            )}
+          </div>
+          <div className="kp-well grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="edit-price" className="kp-label">Price per person (₦)</label>
+              <input id="edit-price" type="number" inputMode="numeric" min={1} value={priceInput} onChange={(e) => setPriceInput(e.target.value)} disabled={trip.priceLocked} className="kp-input" />
+              <p className="kp-help">{trip.stopCosts > 0 ? `Your stop costs come to ${fmtNGN(trip.stopCosts)} a person.` : "Fixed once anyone has paid."}</p>
+            </div>
+            <div>
+              <label htmlFor="edit-payby" className="kp-label">Pay by</label>
+              <input id="edit-payby" type="date" value={payByInput} onChange={(e) => setPayByInput(e.target.value)} className="kp-input" />
+              <p className="kp-help">The last day travellers can pay. Optional.</p>
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="edit-hold" className="kp-label">Hold an unpaid place for</label>
+              <select id="edit-hold" value={holdHours} onChange={(e) => setHoldHours(e.target.value)} className="kp-input sm:max-w-[16rem]">
                 {[["6", "6 hours"], ["12", "12 hours"], ["24", "1 day"], ["48", "2 days"], ["72", "3 days"], ["168", "7 days"]].map(([v, l]) => (
                   <option key={v} value={v}>{l}</option>
                 ))}
               </select>
-              <p className="text-xs text-muted-foreground mt-1.5">
-                Someone who joins has this long to pay (in full or a first instalment) before their place is released.
-              </p>
+              <p className="kp-help">Someone who books has this long to pay (in full or a first instalment) before their place is released.</p>
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="edit-included" className="text-xs text-muted-foreground block mb-1.5">What's included</label>
-              <textarea
-                id="edit-included" rows={4}
-                value={includedInput} onChange={(e) => setIncludedInput(e.target.value)}
-                placeholder={"Return flights\n3 nights hotel\nCarnival tickets"}
-                className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-muted-foreground/50"
-              />
-              <p className="text-xs text-muted-foreground mt-1">One item per line. Travellers see this on the trip page.</p>
+              <label htmlFor="edit-included" className="kp-label">What's included</label>
+              <textarea id="edit-included" rows={4} value={includedInput} onChange={(e) => setIncludedInput(e.target.value)} placeholder={"Return transport\n2 nights hotel\nCarnival tickets"} className="kp-input" />
+              <p className="kp-help">One item per line. Travellers see this on the trip page.</p>
             </div>
-            <button
-              onClick={savePrice}
-              disabled={priceBusy}
-              className="sm:col-span-2 rounded-lg bg-foreground text-background px-4 py-2 text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-40"
-            >
-              {priceBusy ? "Saving…" : "Save price and details"}
-            </button>
+            <div className="sm:col-span-2 flex items-center gap-3">
+              <button onClick={savePrice} disabled={priceBusy} className="kp-btn-ink">{priceBusy ? "Saving…" : "Save price and details"}</button>
+              {priceNote && <span role="status" className="text-[13px] text-muted-foreground">{priceNote}</span>}
+            </div>
           </div>
         </div>
 
-        {/* ── Monthly payments ──────────────────────────────────────────── */}
-        <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-medium text-muted-foreground mb-1">Monthly payments</div>
-              <p className="text-xs text-muted-foreground">
-                Let travellers subscribe and pay their share off over several months instead of all at once.
-              </p>
-            </div>
-            <Premium className="shrink-0">
-              <button
-                onClick={toggleInstallments}
-                disabled={instBusy}
-                className={`shrink-0 text-xs font-medium rounded-lg px-3 py-2 border transition-colors whitespace-nowrap disabled:opacity-40 ${
- trip.installmentsEnabled
- ? "border-primary bg-primary/10 text-foreground"
- : "border-border text-muted-foreground hover:border-signal hover:text-foreground"
- }`}
-              >
-                {trip.installmentsEnabled ? "On" : "Off"}
-              </button>
-            </Premium>
+        <div className="kp-settings-row">
+          <div>
+            <h3 className="kp-h2">Pay small small</h3>
+            <p className="kp-help">Let travellers pay their share monthly instead of all at once. Karije collects each month and holds it with the rest.</p>
           </div>
-          {trip.installmentsEnabled && (
-            <div className="mt-4 pt-4 border-t border-border grid grid-cols-3 gap-3 items-end">
+          <div className="kp-well">
+            <div className="flex items-center justify-between gap-4">
               <div>
-                <label htmlFor="edit-inst-min" className="text-xs text-muted-foreground block mb-1">Min. months</label>
-                <input
-                  id="edit-inst-min" type="number" min={2} max={24}
-                  value={instMinMonths} onChange={(e) => setInstMinMonths(e.target.value)}
-                  className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
+                <p className="text-sm font-bold">Monthly payments</p>
+                <p className="text-[13px] text-muted-foreground">{trip.installmentsEnabled ? "On for this trip" : "Off: travellers pay in full"}</p>
               </div>
-              <div>
-                <label htmlFor="edit-inst-max" className="text-xs text-muted-foreground block mb-1">Max. months</label>
-                <input
-                  id="edit-inst-max" type="number" min={2} max={24}
-                  value={instMaxMonths} onChange={(e) => setInstMaxMonths(e.target.value)}
-                  className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
+              <Premium inline>
+                <Switch on={trip.installmentsEnabled} onClick={toggleInstallments} disabled={instBusy} label="Monthly payments" />
+              </Premium>
+            </div>
+            {trip.installmentsEnabled && (
+              <div className="mt-4 pt-4 border-t border-border grid grid-cols-3 gap-3 items-end">
+                <div>
+                  <label htmlFor="edit-inst-min" className="kp-label !text-[13px]">Fewest months</label>
+                  <input id="edit-inst-min" type="number" min={2} max={24} value={instMinMonths} onChange={(e) => setInstMinMonths(e.target.value)} className="kp-input" />
+                </div>
+                <div>
+                  <label htmlFor="edit-inst-max" className="kp-label !text-[13px]">Most months</label>
+                  <input id="edit-inst-max" type="number" min={2} max={24} value={instMaxMonths} onChange={(e) => setInstMaxMonths(e.target.value)} className="kp-input" />
+                </div>
+                <div>
+                  <label htmlFor="edit-inst-amount" className="kp-label !text-[13px]">Least ₦ a month</label>
+                  <input id="edit-inst-amount" type="number" min={0} placeholder="None" value={instMinAmount} onChange={(e) => setInstMinAmount(e.target.value)} className="kp-input" />
+                </div>
+                <div className="col-span-3 flex items-center gap-3">
+                  <button onClick={saveInstallmentSettings} disabled={instBusy} className="kp-btn-ink">{instBusy ? "Saving…" : "Save monthly settings"}</button>
+                </div>
               </div>
-              <div>
-                <label htmlFor="edit-inst-amount" className="text-xs text-muted-foreground block mb-1">Min. ₦/month</label>
-                <input
-                  id="edit-inst-amount" type="number" min={0} placeholder="No minimum"
-                  value={instMinAmount} onChange={(e) => setInstMinAmount(e.target.value)}
-                  className="w-full rounded-lg bg-secondary/60 ring-hairline px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-muted-foreground/50"
-                />
-              </div>
-              <button
-                onClick={saveInstallmentSettings}
-                disabled={instBusy}
-                className="col-span-3 rounded-lg bg-foreground text-background px-4 py-2 text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-40"
-              >
-                {instBusy ? "Saving…" : "Save monthly-payment settings"}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* ── Share link ────────────────────────────────────────────────── */}
-        <div className="rounded-2xl bg-card ring-hairline p-5 mb-6 flex flex-wrap items-center gap-3 justify-between">
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-muted-foreground mb-1">
-              Share this link
-            </div>
-            <div className="text-sm truncate">{shareUrl}</div>
-          </div>
-          <button
-            onClick={() => {
-              navigator.clipboard?.writeText(shareUrl);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            }}
-            className="rounded-lg bg-foreground text-background px-4 py-2 text-xs font-medium hover:opacity-90 transition-opacity shrink-0"
-          >
-            {copied ? (<span className="inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Copied</span>) : "Copy link"}
-          </button>
-        </div>
-
-        {/* ── Money ─────────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4 mb-6">
-          {[
-            { label: "Link views",  value: String(trip.viewCount) },
-            // Confirmed = paid in full or a first instalment; reserved = joined, not paid yet.
-            { label: "Confirmed",   value: `${summary.confirmed ?? summary.paid} of ${summary.joined}` },
-            { label: "Reserved",    value: String(summary.reserved ?? Math.max(0, summary.joined - summary.paid)) },
-            { label: "Collected",   value: fmtNGN(summary.collected) },
-            { label: "Due to you",  value: fmtNGN(money?.dueToOrganiser ?? summary.collected) },
-          ].map(s => (
-            <div key={s.label} className="rounded-2xl bg-card ring-hairline p-5">
-              <div className="text-xs font-medium text-muted-foreground mb-1">
-                {s.label}
-              </div>
-              <div className="font-display text-2xl font-semibold tabular-nums truncate">{s.value}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* ── Travellers ────────────────────────────────────────────────── */}
-        <div className="rounded-3xl bg-card ring-hairline overflow-hidden">
-          <div className="flex flex-wrap items-center gap-3 px-5 py-4 border-b border-border">
-            <h2 className="font-display font-semibold">Travellers</h2>
-            {/* Tabs */}
-            <div className="flex items-center gap-0.5 rounded-lg bg-secondary/60 p-0.5">
-              {([
-                { key: "all",     label: "All",     n: squad.length },
-                { key: "paid",    label: "Paid",    n: paid.length },
-                { key: "pending", label: "Pending", n: pending.length },
-              ] as const).map(t => (
-                <button
-                  key={t.key}
-                  onClick={() => setTab(t.key)}
-                  aria-pressed={tab === t.key}
-                  className={`text-xs px-3 py-1.5 rounded-md transition-colors ${
- tab === t.key
- ? "bg-background text-foreground font-medium shadow-sm"
- : "text-muted-foreground hover:text-foreground"
- }`}
-                >
-                  {t.label} <span className="tabular-nums opacity-60">{t.n}</span>
-                </button>
-              ))}
-            </div>
-            <div className="flex-1" />
-            <Premium inline>
-              <button
-                onClick={exportCsv}
-                disabled={exporting || squad.length === 0}
-                className="text-xs rounded-lg border border-border px-3 py-2 hover:border-signal transition-colors disabled:opacity-40 whitespace-nowrap"
-              >
-                {exporting ? "Preparing…" : "↓ Export CSV"}
-              </button>
-            </Premium>
-            {pending.length > 0 && (
-              <button
-                onClick={() => remind()}
-                disabled={sending !== null}
-                className="text-xs font-medium rounded-lg bg-foreground text-background px-3 py-2 hover:opacity-90 transition-opacity disabled:opacity-40 whitespace-nowrap"
-              >
-                {sending === "all" ? "Sending…" : `Chase all ${pending.length} unpaid`}
-              </button>
             )}
+            {instNote && <p role="status" className="kp-help">{instNote}</p>}
           </div>
-
-          {note && (
-            <p className="text-xs bg-secondary/60 px-5 py-2.5 border-b border-border">{note}</p>
-          )}
-
-          {shown.length === 0 ? (
-            <div className="p-12 text-center">
-              <p className="text-sm text-muted-foreground max-w-sm mx-auto">{emptyCopy}</p>
-            </div>
-          ) : (
-            shown.map(m => (
-              <TravellerRow
-                key={m.id}
-                m={m}
-                perPerson={trip.perPerson}
-                sending={sending === m.id}
-                onRemind={() => remind([m.id])}
-              />
-            ))
-          )}
         </div>
 
-        <p className="text-xs text-muted-foreground mt-4">
-          Reminders go out by email. WhatsApp check-ins switch on automatically once
-          the WhatsApp provider is configured — no change needed here.
-        </p>
+        <div className="kp-settings-row">
+          <div>
+            <h3 className="kp-h2">Cover photo</h3>
+            <p className="kp-help">Shown on the trip page, on its card in the listings, and on the flyer. A real photo of the place sells the trip.</p>
+          </div>
+          <div className="kp-well flex flex-wrap items-center gap-4">
+            <Cover src={imageUrl(trip.coverUrl)} city={trip.city} className="w-40 h-28 rounded-xl" />
+            <div>
+              <label className="kp-btn-ink cursor-pointer">
+                {coverBusy ? "Uploading…" : trip.coverUrl ? "Replace photo" : "Add a photo"}
+                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={coverBusy} className="sr-only" onChange={(e) => { uploadCover(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              <p className="kp-help">JPEG, PNG or WebP.</p>
+              {coverErr && <p className="text-[13px] text-destructive mt-1">{coverErr}</p>}
+            </div>
+          </div>
+        </div>
 
+        <div className="kp-settings-row">
+          <div>
+            <h3 className="kp-h2">Where people find it</h3>
+            <p className="kp-help">The share link always works. Listing also shows the trip in Karije's public listings under your name.</p>
+          </div>
+          <div className="kp-well flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-bold">List on Karije</p>
+              <p className="text-[13px] text-muted-foreground">{trip.listed ? "Showing in the listings" : "Link only"}</p>
+            </div>
+            <Switch on={trip.listed} onClick={toggleListed} disabled={listedBusy} label="List on Karije" />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-tools" className="mt-12">
+        <h2 id="h-tools" className="kp-h1 !text-[22px]">Selling tools</h2>
+        <p className="text-[15px] text-muted-foreground mt-1.5">Codes for early birds, questions for everyone who books, and a flyer for the office notice board.</p>
         <ProTripTools tripId={trip.id} />
+      </section>
     </ProShell>
   );
 }

@@ -44,8 +44,8 @@ export default function ProFlyer() {
   return (
     <main className="min-h-screen bg-secondary print:bg-white py-8 print:py-0">
       <div className="mx-auto max-w-[210mm] mb-4 px-4 flex flex-wrap gap-2 print:hidden">
-        <button type="button" onClick={() => window.print()} className="kj-btn text-sm">Print or save as PDF</button>
-        <Link to={`/pro/trips/${tripId}`} className="kj-btn-outline text-sm">Back to the trip</Link>
+        <button type="button" onClick={() => window.print()} className="kp-btn">Print or save as PDF</button>
+        <Link to={`/pro/trips/${tripId}`} className="kp-btn-ghost">Back to the trip</Link>
       </div>
       <article className="mx-auto bg-white text-[#141210] w-full max-w-[210mm] min-h-[297mm] flex flex-col shadow-card print:shadow-none">
         <img src={photo} alt="" className="w-full h-[120mm] object-cover" />

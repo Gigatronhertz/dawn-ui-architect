@@ -6,6 +6,7 @@ import { api, session, type TripTemplate } from "@/lib/api";
 import ProShell from "@/components/ProShell";
 import { BuildYourOwn } from "@/pages/Explore";
 import { Premium } from "@/lib/premium";
+import { feeSentence, fmtNGN, useFeePercent } from "@/lib/organiser";
 
 /**
  * Where an agency authors a trip it owns.
@@ -24,6 +25,7 @@ const CITY_SUGGESTIONS = ["Lagos", "Abuja", "Calabar", "Enugu", "Port Harcourt",
 export default function ProTripBuilder() {
   const { user, loading, getIdToken } = useAuth();
   const navigate = useNavigate();
+  const feePercent = useFeePercent();
 
   const [checking, setChecking] = useState(true);
   const [city, setCity]         = useState("Lagos");
@@ -55,7 +57,7 @@ export default function ProTripBuilder() {
   const [saveAsTemplate, setSaveAsTemplate] = useState(false);
   const [templateName, setTemplateName]     = useState("");
 
-  useEffect(() => { document.title = "New trip · Karije Pro"; }, []);
+  useEffect(() => { document.title = "New trip · Karije for organisers"; }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setBuilderCity(city.trim() || "Lagos"), 600);
@@ -168,30 +170,34 @@ export default function ProTripBuilder() {
     );
   }
 
-  const inputCls =
-    "w-full rounded-xl bg-secondary/60 ring-hairline px-4 py-2.5 text-sm placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40 transition";
+  const inputCls = "kp-input";
+  const priceNum = Math.max(0, Math.round(Number(price)) || 0);
+  const perTraveller = Math.round(priceNum * (100 - feePercent) / 100);
 
   return (
     <ProShell
       active="trips"
       backTo="/pro/dashboard?tab=trips"
       title="New trip"
-      subtitle="Set your price, then add the days and stops travellers will see."
+      subtitle="Name it, price it, then add the days and stops travellers will see."
     >
+      <div>
         {/* ── Start from a template ─────────────────────────────────────── */}
         {templates.length > 0 && (
-          <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
-            <div className="text-xs font-medium text-muted-foreground mb-3">
-              Start from a saved template
+          <div className="kp-settings-row">
+            <div>
+              <h2 className="kp-h2">Start from a template</h2>
+              <p className="kp-help">A trip you've run before: the stops, price and inclusions load below.</p>
             </div>
+            <div className="kp-well">
             <div className="flex flex-wrap gap-2">
               {templates.map(t => (
                 <div
                   key={t.id}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors ${
+                  className={`flex items-center gap-2 rounded-xl border bg-card px-3 py-2 transition-colors ${
  usedTemplate === t.id
- ? "border-primary bg-primary/10"
- : "border-border hover:border-signal"
+ ? "border-foreground ring-2 ring-signal"
+ : "border-border hover:border-foreground/50"
  }`}
                 >
                   <button
@@ -199,8 +205,8 @@ export default function ProTripBuilder() {
                     onClick={() => applyTemplate(t)}
                     className="text-left"
                   >
-                    <div className="text-sm font-medium">{t.name}</div>
-                    <div className="text-xs text-muted-foreground tabular-nums">
+                    <div className="text-sm font-bold">{t.name}</div>
+                    <div className="text-[13px] text-muted-foreground tabular-nums">
                       {t.city ? `${t.city} · ` : ""}{t.dayCount}{t.dayCount === 1 ? " day" : " days"}
                       {t.perPerson > 0 ? ` · ₦${t.perPerson.toLocaleString()}` : ""}
                     </div>
@@ -215,21 +221,23 @@ export default function ProTripBuilder() {
               ))}
             </div>
             {usedTemplate && (
-              <p className="text-xs text-muted-foreground mt-3">
-                Loaded. Edit anything below — the template stays as it is.
+              <p className="kp-help mt-3">
+                Loaded. Edit anything below; the template stays as it is.
               </p>
             )}
+            </div>
           </div>
         )}
 
         {/* ── Trip identity ─────────────────────────────────────────────── */}
-        <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
-          <div className="text-xs font-medium text-muted-foreground mb-4">
-            What travellers see
+        <div className="kp-settings-row">
+          <div>
+            <h2 className="kp-h2">What travellers see</h2>
+            <p className="kp-help">The name and line people read when you drop the link in a WhatsApp group.</p>
           </div>
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="kp-well grid md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="trip-title" className="text-xs text-muted-foreground block mb-1.5">
+              <label htmlFor="trip-title" className="kp-label">
                 Trip name *
               </label>
               <input
@@ -241,7 +249,7 @@ export default function ProTripBuilder() {
               />
             </div>
             <div>
-              <label htmlFor="trip-city" className="text-xs text-muted-foreground block mb-1.5">
+              <label htmlFor="trip-city" className="kp-label">
                 City
               </label>
               <input
@@ -258,7 +266,7 @@ export default function ProTripBuilder() {
               </datalist>
             </div>
             <div className="md:col-span-2">
-              <label htmlFor="trip-summary" className="text-xs text-muted-foreground block mb-1.5">
+              <label htmlFor="trip-summary" className="kp-label">
                 One-line description
               </label>
               <input
@@ -271,7 +279,7 @@ export default function ProTripBuilder() {
               />
             </div>
             <div>
-              <label htmlFor="trip-date" className="text-xs text-muted-foreground block mb-1.5">
+              <label htmlFor="trip-date" className="kp-label">
                 Start date
               </label>
               <input
@@ -286,13 +294,19 @@ export default function ProTripBuilder() {
         </div>
 
         {/* ── Price ─────────────────────────────────────────────────────── */}
-        <div className="rounded-2xl bg-card ring-hairline p-5 mb-6">
-          <div className="text-xs font-medium text-muted-foreground mb-4">
-            Price
+        <div className="kp-settings-row">
+          <div>
+            <h2 className="kp-h2">Price</h2>
+            <p className="kp-help">{feeSentence(feePercent)}</p>
+            {priceNum > 0 && (
+              <p className="mt-3 text-[15px]">
+                Each traveller pays <b className="tabular-nums">{fmtNGN(priceNum)}</b>. Karije pays you <b className="tabular-nums">{fmtNGN(perTraveller)}</b> of it.
+              </p>
+            )}
           </div>
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="kp-well grid md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="trip-price" className="text-xs text-muted-foreground block mb-1.5">
+              <label htmlFor="trip-price" className="kp-label">
                 Price per person (₦) *
               </label>
               <input
@@ -305,12 +319,12 @@ export default function ProTripBuilder() {
                 placeholder="650000"
                 className={inputCls}
               />
-              <p className="text-xs text-muted-foreground mt-1.5">
+              <p className="kp-help">
                 What each traveller pays. It's fixed once anyone has paid.
               </p>
             </div>
             <div>
-              <label htmlFor="trip-payby" className="text-xs text-muted-foreground block mb-1.5">
+              <label htmlFor="trip-payby" className="kp-label">
                 Pay by
               </label>
               <input
@@ -320,12 +334,12 @@ export default function ProTripBuilder() {
                 onChange={(e) => { setPayBy(e.target.value); setErr(""); }}
                 className={inputCls}
               />
-              <p className="text-xs text-muted-foreground mt-1.5">
+              <p className="kp-help">
                 The last day travellers can pay. Optional.
               </p>
             </div>
             <div className="md:col-span-2">
-              <label htmlFor="trip-included" className="text-xs text-muted-foreground block mb-1.5">
+              <label htmlFor="trip-included" className="kp-label">
                 What's included
               </label>
               <textarea
@@ -336,7 +350,7 @@ export default function ProTripBuilder() {
                 placeholder={"Return flights Lagos – Calabar\n3 nights hotel\nCarnival tickets"}
                 className={inputCls}
               />
-              <p className="text-xs text-muted-foreground mt-1.5">
+              <p className="kp-help">
                 One item per line. Travellers see this list; they don't see your stop costs.
               </p>
             </div>
@@ -344,8 +358,13 @@ export default function ProTripBuilder() {
         </div>
 
         {err && (
-          <p className="text-xs text-destructive bg-destructive/10 rounded-lg px-3 py-2 mb-6">{err}</p>
+          <p role="alert" className="text-sm text-[#831c1e] bg-[#ffedea] rounded-xl px-4 py-3 mb-6">{err}</p>
         )}
+
+        <div className="border-t border-border pt-7 mb-4">
+          <h2 className="kp-h2">Days and stops</h2>
+          <p className="kp-help">Add each day and what happens when. Stop costs are your own notes; travellers never see them.</p>
+        </div>
 
         {/* ── The builder, shared with the squad flow ───────────────────── */}
         <BuildYourOwn
@@ -459,6 +478,7 @@ export default function ProTripBuilder() {
             </>
           }
         />
+      </div>
     </ProShell>
   );
 }

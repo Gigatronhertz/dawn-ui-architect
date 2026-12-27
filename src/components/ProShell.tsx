@@ -1,33 +1,31 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { LayoutGrid, Compass, CheckCircle2, LayoutTemplate, Settings, Menu, LogOut, ArrowLeft, Wallet } from "lucide-react";
+import { LayoutGrid, Compass, CheckCircle2, LayoutTemplate, Settings, Menu, LogOut, ArrowLeft, Wallet, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { api, imageUrl, session, type AgentProfile } from "@/lib/api";
 import { PREMIUM_LOCKED, PremiumTag } from "@/lib/premium";
+import { KarijeLogo } from "@/components/Nav";
 
 /**
- * The shell every signed-in Karije Pro page sits inside — sidebar, top bar,
- * and the mobile drawer.
+ * The shell every signed-in organiser page sits inside: a cream frame with the
+ * sidebar, and the work on a white sheet beside it. On a phone the frame folds
+ * to a top bar and a full-screen menu.
  *
  * It lives here rather than in ProDashboard because the builder and the trip
- * detail page are the same product: an agency that clicks "New trip" should
- * not land somewhere that looks like a different app with a "← Dashboard"
- * link as its only way back. One shell, three pages, one set of navigation.
+ * detail page are the same product: an organiser who clicks "New trip" should
+ * not land somewhere that looks like a different app. One shell, one set of
+ * navigation.
  */
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
-// One icon language sitewide — lucide-react, same package shadcn's own
-// primitives already pull in. Re-exported under these names so every
-// existing call site (ProDashboard's KPI icons, empty states) stays put.
+// One icon language sitewide (lucide-react). Re-exported under these names so
+// existing call sites keep working.
 export const IconOverview = LayoutGrid;
 export const IconTrips = Compass;
 export const IconCompleted = CheckCircle2;
 export const IconTemplates = LayoutTemplate;
 export const IconSettings = Settings;
 export const IconMoney = Wallet;
-const IconMenu = Menu;
-const IconLogout = LogOut;
-const IconBack = ArrowLeft;
 
 export type ProNav = "overview" | "trips" | "completed" | "money" | "templates" | "settings";
 
@@ -46,58 +44,62 @@ const NAV: { id: ProNav; label: string; icon: ComponentType<{ className?: string
   { id: "settings",  label: "Settings",  icon: IconSettings  },
 ];
 
+function AgencyMark({ agent, size = 36 }: { agent: ProAgent | null; size?: number }) {
+  const name = agent?.agency_name || "";
+  const logo = imageUrl(agent?.logo_image_id ? `/api/trip-image/${agent.logo_image_id}` : null);
+  const initials = name.trim().split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "··";
+  return (
+    <span
+      className="grid place-items-center rounded-[10px] overflow-hidden text-white font-display font-medium shrink-0"
+      style={{ width: size, height: size, fontSize: size * 0.38, backgroundColor: logo ? "#fff" : (agent?.color || "#161412") }}
+    >
+      {logo ? <img src={logo} alt="" className="w-full h-full object-contain" /> : initials}
+    </span>
+  );
+}
+
 function SidebarContent({
-  agent, active, tripCount, completedCount, templateCount, userEmail, onSignOut, onNavigate,
+  agent, active, attentionCount, userEmail, onSignOut, onNavigate,
 }: {
   agent: ProAgent | null;
   active: ProNav | null;
-  tripCount?: number;
-  completedCount?: number;
-  templateCount?: number;
+  attentionCount?: number;
   userEmail: string;
   onSignOut: () => void;
   onNavigate: () => void;
 }) {
-  const agencyName = agent?.agency_name || "";
-  const agencyLogo = imageUrl(agent?.logo_image_id ? `/api/trip-image/${agent.logo_image_id}` : null);
-  const agentColor = agent?.color || "#0B0B0B";
-  const initials   = agencyName.trim().split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "??";
-
+  const status = agent?.verification_status;
   return (
     <div className="flex flex-col h-full">
-      <div className="px-5 h-16 flex items-center gap-3 border-b border-border shrink-0">
-        <div
-          className="w-9 h-9 rounded-xl border border-line-strong grid place-items-center text-white font-display font-bold text-xs shrink-0 overflow-hidden"
-          style={agencyLogo ? undefined : { backgroundColor: agentColor }}
-        >
-          {agencyLogo
-            ? <img src={agencyLogo} alt={agencyName} className="w-full h-full object-contain" />
-            : initials}
-        </div>
-        <div className="min-w-0">
-          <div className="font-display font-semibold text-sm leading-tight truncate">{agencyName || "Your agency"}</div>
-          <div className="text-xs text-muted-foreground ">Karije Pro</div>
-        </div>
+      <div className="flex items-center gap-2 px-3 pb-5">
+        <KarijeLogo size="sm" className="text-foreground" />
+        <span className="text-[13px] font-semibold text-muted-foreground leading-tight">for organisers</span>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      {/* The scope: which organiser this is, and where they stand with Karije. */}
+      <Link
+        to="/pro/setup"
+        onClick={onNavigate}
+        className="flex items-center gap-3 rounded-xl px-2.5 py-2 mb-4 hover:bg-secondary/60 transition-colors"
+      >
+        <AgencyMark agent={agent} />
+        <span className="min-w-0">
+          <span className="block text-sm font-bold truncate">{agent?.agency_name || "Your organisation"}</span>
+          <span className="block text-xs text-muted-foreground truncate">
+            {status === "verified" ? "Verified organiser" : status === "rejected" ? "Verification not approved" : "Verification pending"}
+          </span>
+        </span>
+      </Link>
+
+      <nav className="kp-nav flex-1 space-y-0.5 overflow-y-auto" aria-label="Organiser">
         {NAV.map(({ id, label, icon: Icon }) => {
-          const badge =
-            id === "trips"     ? tripCount :
-            id === "completed" ? completedCount :
-            id === "templates" ? templateCount : undefined;
-          // Bookkeeping is premium — shown, dimmed and tagged, not clickable.
+          // Bookkeeping is premium while locked: shown, dimmed and tagged, not clickable.
           if (id === "money" && PREMIUM_LOCKED) {
             return (
-              <div
-                key={id}
-                aria-disabled="true"
-                title="Premium — coming soon"
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-muted-foreground cursor-not-allowed"
-              >
-                <span className="flex items-center gap-3 flex-1 opacity-40">
+              <div key={id} aria-disabled="true" title="Premium, coming soon" className="kp-nav-item cursor-not-allowed">
+                <span className="flex items-center gap-2.5 flex-1 opacity-50">
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span className="flex-1 text-left">{label}</span>
+                  {label}
                 </span>
                 <PremiumTag />
               </div>
@@ -108,41 +110,25 @@ function SidebarContent({
               key={id}
               to={`/pro/dashboard?tab=${id}`}
               onClick={onNavigate}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
- active === id
- ? "bg-foreground text-background font-medium"
- : "text-muted-foreground hover:bg-secondary hover:text-foreground"
- }`}
+              aria-current={active === id ? "page" : undefined}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span className="flex-1 text-left">{label}</span>
-              {badge ? (
-                <span className={`text-xs font-semibold px-1.5 py-0.5 ${
- active === id ? "bg-background/20" : "bg-secondary"
- }`}>
-                  {badge}
-                </span>
+              <span className="flex-1">{label}</span>
+              {id === "overview" && attentionCount ? (
+                <span className="kp-count" aria-label={`${attentionCount} things need you`}>{attentionCount}</span>
               ) : null}
             </Link>
           );
         })}
       </nav>
 
-      <div className="px-3 py-4 border-t border-border shrink-0 space-y-1">
-        <Link
-          to="/pro/setup"
-          className="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors truncate"
-        >
-          <span className="w-6 h-6 rounded-full bg-secondary grid place-items-center text-xs font-semibold shrink-0">
-            {initials}
-          </span>
-          <span className="truncate">{userEmail}</span>
-        </Link>
+      <div className="pt-3 space-y-0.5">
+        <div className="px-3 py-1.5 text-xs text-muted-foreground truncate" title={userEmail}>{userEmail}</div>
         <button
           onClick={onSignOut}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+          className="w-full flex items-center gap-2.5 h-9 px-3 rounded-[10px] text-sm text-muted-foreground hover:bg-secondary/60 hover:text-foreground transition-colors"
         >
-          <IconLogout className="w-4 h-4 shrink-0" />
+          <LogOut className="w-4 h-4 shrink-0" />
           Sign out
         </button>
       </div>
@@ -151,22 +137,26 @@ function SidebarContent({
 }
 
 export default function ProShell({
-  active, title, subtitle, actions, backTo, agent: agentProp,
-  tripCount, completedCount, templateCount, children, contentClassName,
+  active, title, subtitle, actions, backTo, agent: agentProp, attentionCount, children, contentClassName, header,
 }: {
   /** Which sidebar item reads as current; null on pages that are not one of them. */
   active: ProNav | null;
   title: string;
-  subtitle?: string;
-  /** Buttons for the top-right of the bar. */
+  subtitle?: ReactNode;
+  /** Buttons for the right of the title row. The first one also sits in the phone's top bar. */
   actions?: ReactNode;
-  /** Shows a back arrow beside the title when this page came from somewhere. */
+  /** Shows a back link beside the title when this page came from somewhere. */
   backTo?: string;
   /** Pages that already loaded the agency pass it in; others let the shell fetch it. */
   agent?: ProAgent | null;
+  /** How many things on the overview need the organiser now; shown on the Overview item. */
+  attentionCount?: number;
+  /** Kept for callers that still pass them; the nav no longer shows plain totals. */
   tripCount?: number;
   completedCount?: number;
   templateCount?: number;
+  /** Replaces the plain title row (the trip page puts its own object header here). */
+  header?: ReactNode;
   children: ReactNode;
   contentClassName?: string;
 }) {
@@ -187,79 +177,86 @@ export default function ProShell({
     return () => { live = false; };
   }, [agentProp, fetched]);
 
+  // The phone menu covers the page; Escape closes it and the page stops scrolling behind it.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawerOpen(false); };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [drawerOpen]);
+
   const agent = agentProp ?? fetched;
 
   const sidebar = (
     <SidebarContent
       agent={agent}
       active={active}
-      tripCount={tripCount}
-      completedCount={completedCount}
-      templateCount={templateCount}
+      attentionCount={attentionCount}
       userEmail={user?.email ?? ""}
       onSignOut={() => { signOut(); navigate("/"); }}
       onNavigate={() => setDrawerOpen(false)}
     />
   );
 
-  return (
-    <main className="min-h-screen bg-background flex">
-      {/* Sidebar — persistent on desktop */}
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-border">
-        <div className="sticky top-0 h-screen">{sidebar}</div>
-      </aside>
+  const status = agent?.verification_status;
 
-      {/* Sidebar — slide-over drawer below lg */}
+  return (
+    <main className="kp-app">
+      <aside className="kp-side">{sidebar}</aside>
+
       {drawerOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <button aria-label="Close menu" onClick={() => setDrawerOpen(false)} className="absolute inset-0 bg-black/50" />
-          <div className="relative w-64 bg-background border-r border-border">{sidebar}</div>
+        <div className="lg:hidden fixed inset-0 z-50 bg-background flex flex-col" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="h-[52px] flex items-center justify-end px-2 shrink-0">
+            <button onClick={() => setDrawerOpen(false)} aria-label="Close menu" className="w-11 h-11 grid place-items-center rounded-xl hover:bg-secondary">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 px-3 pb-5">{sidebar}</div>
         </div>
       )}
 
-      <div className="flex-1 min-w-0">
-        <header className="sticky top-0 z-30 bg-background/90 backdrop-blur border-b border-border">
-          <div className="px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Open menu"
-                className="lg:hidden w-9 h-9 grid place-items-center rounded-lg hover:bg-secondary transition-colors shrink-0"
-              >
-                <IconMenu className="w-5 h-5" />
-              </button>
-              {backTo && (
-                <Link
-                  to={backTo}
-                  aria-label="Back"
-                  className="hidden lg:grid w-9 h-9 place-items-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors shrink-0"
-                >
-                  <IconBack className="w-4 h-4" />
-                </Link>
-              )}
-              <div className="min-w-0">
-                <h1 className="font-display text-lg sm:text-xl font-semibold truncate">{title}</h1>
-                {subtitle && <p className="hidden sm:block text-xs text-muted-foreground truncate">{subtitle}</p>}
-              </div>
+      <div className="kp-main">
+        <div className="kp-sheet">
+          {/* Phone: the frame folds to one bar — menu, the organiser, one action. */}
+          <div className="kp-topbar">
+            <button onClick={() => setDrawerOpen(true)} aria-label="Open menu" className="w-11 h-11 grid place-items-center rounded-xl hover:bg-secondary shrink-0">
+              <Menu className="w-5 h-5" />
+            </button>
+            <AgencyMark agent={agent} size={28} />
+            <span className="text-sm font-bold truncate flex-1 min-w-0">{agent?.agency_name || "Karije for organisers"}</span>
+          </div>
+
+          {status && status !== "verified" && (
+            <div className={`mx-4 mt-3 sm:mx-7 lg:mt-5 xl:mx-9 rounded-xl px-4 py-3 text-[13px] leading-snug ${
+              status === "rejected" ? "bg-[#ffedea] text-[#831c1e]" : "bg-[#fff4d6] text-[#5c3a05]"
+            }`}>
+              {status === "rejected"
+                ? "Verification was not approved. Reach out to Karije to sort out what is missing."
+                : <>Verification pending. Your trips work by link today; they join the public Karije listings once we verify you. <Link to="/pro/setup" className="font-bold underline underline-offset-2">Finish verification</Link></>}
             </div>
-            {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
-          </div>
-        </header>
+          )}
 
-        {agent?.verification_status && agent.verification_status !== 'verified' && (
-          <div className={`px-5 sm:px-8 py-2.5 text-xs font-medium border-b ${
- agent.verification_status === 'rejected'
- ? 'bg-destructive/10 text-destructive border-destructive/20'
- : 'bg-signal/15 text-foreground border-signal/30'
- }`}>
-            {agent.verification_status === 'rejected'
-              ? 'Verification was not approved — reach out to Karije to sort out what’s missing.'
-              : 'Verification pending — your trips are buildable and shareable by link, but won’t show in the public Karije catalog until an admin verifies your agency.'}
+          <div className={contentClassName ?? "kp-content"}>
+            {header ?? (
+              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 mb-6 sm:mb-8">
+                <div className="min-w-0 flex items-start gap-2">
+                  {backTo && (
+                    <Link to={backTo} aria-label="Back" className="mt-0.5 -ml-2 w-9 h-9 grid place-items-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary shrink-0">
+                      <ArrowLeft className="w-4 h-4" />
+                    </Link>
+                  )}
+                  <div className="min-w-0">
+                    <h1 className="kp-h1">{title}</h1>
+                    {subtitle && <p className="mt-1.5 text-[15px] text-muted-foreground leading-snug max-w-[62ch]">{subtitle}</p>}
+                  </div>
+                </div>
+                {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
+              </div>
+            )}
+            {children}
           </div>
-        )}
-
-        <div className={contentClassName ?? "px-5 sm:px-8 py-6 sm:py-8 max-w-6xl"}>
-          {children}
         </div>
       </div>
     </main>
