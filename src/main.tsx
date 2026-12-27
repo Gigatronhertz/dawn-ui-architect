@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 // Brand fonts, bundled rather than pulled from Google Fonts at runtime.
+import "@fontsource/bebas-neue/400.css";
 import "@fontsource/fredoka/500.css";
 import "@fontsource/fredoka/600.css";
 import "@fontsource/nunito/400.css";

@@ -1,256 +1,422 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Nav } from "@/components/Nav";
-import { Face } from "@/components/city/Face";
-import { CREW, WalkthroughRow } from "@/components/home/Explainers";
-import { SiteFooter } from "@/components/home/SiteFooter";
-import { useReveal } from "@/lib/reveal";
-import { api } from "@/lib/api";
-import { art } from "@/lib/community";
-import { LAGOS_EXPERIENCES } from "@/data/experiences";
-import type { Experience, EventItem } from "@/lib/experienceTypes";
-import {
-  BALOGUN_PHOTO, BEACH_CROWD_PHOTO, CARNIVAL_PHOTO, FREEDOM_PARK_PHOTO, HERO_PHOTO, LAGOS_BEACH_PHOTO, LAGOS_BRIDGE_PHOTO,
-  LAGOS_SKYLINE_PHOTO, NIKE_GALLERY_PHOTO, OBUDU_PHOTO, ELEGUSHI_RIDE_PHOTO, SURF_PHOTO,
-} from "@/lib/photos";
-
 /**
- * The homepage sells two things, in this order: going on a trip (the ones
- * Karije runs, the ones organisers sell on Karije, or one you build with AI),
- * and, for organisers, selling trips on Karije. Each promise is acted out in
- * a short story that ends on its payoff. Everything here reads complete with
- * no API data: the trips fall back to Karije's own catalogue.
+ * The homepage: a ride on a danfo.
+ *
+ * "Where we dey go?" is split across the windscreen corners and holds while
+ * the first stops slide past, then the page releases into the trip itself:
+ * the trips Karije runs (each a full photograph with its fare card), the four
+ * verbs of a trip, the departure board, planning together, the tickets (the
+ * live thing: pick a trip and see your share, in full or small small; or, for
+ * organisers, what you'd be paid), and one word to board.
+ *
+ * Pictures: Karije trip photos and Nigerian places from Wikimedia Commons
+ * (credited in the footer), plus Karije's own drawings: the danfo (3D, with a
+ * drawn fallback), the road, stamps and doodles.
  */
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Minus, Plus } from "lucide-react";
+import { Nav } from "@/components/Nav";
+import { useReveal } from "@/lib/reveal";
+import { api, type AgencyListing } from "@/lib/api";
+import { LAGOS_EXPERIENCES } from "@/data/experiences";
+import type { Experience } from "@/lib/experienceTypes";
+import { PHOTO_CREDITS, OBUDU_PHOTO, CARNIVAL_PHOTO } from "@/lib/photos";
+import { ORGANISER_PHOTO_CREDITS, OLUMO_ROCK_PHOTO, WATERFALL_GROUP_PHOTO, HILLTOP_GROUP_PHOTO, IDANRE_SUMMIT_PHOTO } from "@/lib/organiserPhotos";
+import { DanfoDrawing, Doodle, RoadLine, Stamp } from "@/components/home/Drawings";
+import { tripImageUrl } from "@/lib/tripImage";
+import "@/styles/ride.css";
 
-/** Places to put in a day out, with honest photos of each. */
-const PLACES = [
-  { name: "Freedom Park", note: "Live music and food on weekends", img: FREEDOM_PARK_PHOTO, alt: "Palm trees in Freedom Park, Lagos Island" },
-  { name: "Nike Art Gallery", note: "Four floors of Nigerian art, free to visit", img: NIKE_GALLERY_PHOTO, alt: "A metal horse sculpture at Nike Art Gallery, Lekki" },
-  { name: "Balogun Market", note: "Fabric, shoes and everything else", img: BALOGUN_PHOTO, alt: "Stalls and shoppers at Balogun Market, Lagos Island" },
-  { name: "Elegushi Beach", note: "Cabanas, music and the Atlantic", img: LAGOS_BEACH_PHOTO, alt: "Elegushi Beach, Lagos, at sunset" },
-  { name: "Third Mainland Bridge", note: "The city across the lagoon", img: LAGOS_BRIDGE_PHOTO, alt: "Third Mainland Bridge over the Lagos lagoon" },
-];
+const Danfo3D = lazy(() => import("@/components/home/Danfo3D"));
 
 const CITY = "Lagos";
 const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
-const day = (d: string | null) =>
-  d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" }) : "";
-
-/** Karije's own trips until the live list arrives (and if it never does). */
 const CATALOGUE = LAGOS_EXPERIENCES as unknown as Experience[];
-/** A trip with no photo gets a field in one of the brand's colours, by name. */
-const FIELDS = ["is-sun", "is-coral", "is-wine", "is-bone"];
-const fieldOf = (name: string) => FIELDS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % FIELDS.length];
 
-const STORIES: { id: string; title: string; text: string; cta: string; to: string; layout: "left" | "right" | "wide" }[] = [
-  { id: "ai", title: "Plan a trip with AI", cta: "Plan a trip", to: "/start", layout: "left",
-    text: "One sentence in, a whole weekend out, with real places, real prices and each person's share." },
-  { id: "pay", title: "Everyone pays their own share", cta: "How paying works", to: "/pricing", layout: "wide",
-    text: "Nobody fronts the money for the group. Each person pays for their own place, in full or monthly." },
-  { id: "sell", title: "Sell your trips on Karije", cta: "Sell your trips", to: "/pro", layout: "right",
-    text: "For travel clubs, hiking groups, promoters and agencies: your trip page, payments and reminders in one link." },
+/** Honest photos of Karije's own trips, kept in the project (credited in the footer). */
+const TRIP_PHOTO: Record<string, string> = {
+  "beach-camp": "/images/trips/tarkwa-bay-beach.jpg",
+  "water-park": "/images/trips/water-park-slides.jpg",
+  "upside-down": "/images/trips/upside-down-room.jpg",
+  "sneaker-art": "/images/trips/lagos-mural-ojodu-berger.jpg",
+  "lekki-conservation": "/images/trips/lekki-canopy-walk.jpg",
+  "island-food": "/images/trips/balogun-market-lagos-island.jpg",
+};
+const photoOf = (t: Experience) => TRIP_PHOTO[t.id] || tripImageUrl(t.imageId, 1600, 1200) || HILLTOP_GROUP_PHOTO;
+
+const FEE_PCT = 2;
+const FEE_CAP = 30000;
+
+/** The stops the bus passes under the windscreen words. */
+const STOPS = [
+  { place: "Tarkwa Bay", line: "Boat from Falomo jetty, a night camping on the beach.", img: "/images/trips/tarkwa-bay-beach.jpg", ground: "is-yellow", alt: "Huts and sand at Tarkwa Bay beach, with Eko Atlantic towers across the water" },
+  { place: "Olumo Rock", line: "A day up the rock at Abeokuta, ninety minutes from Lagos.", img: OLUMO_ROCK_PHOTO, ground: "is-sand", alt: "Visitors climbing Olumo Rock in Abeokuta" },
+];
+
+const VERBS = [
+  { verb: "Pick", line: "A trip Karije runs, an organiser's trip, or your own, planned with AI.", img: "/images/lagos-elegushi-crowd.jpg", alt: "A crowd enjoying Elegushi Beach, Lagos" },
+  { verb: "Share", line: "Send one link to the squad. Everyone sees the plan and their own share.", img: HILLTOP_GROUP_PHOTO, alt: "Friends sitting together on a hilltop" },
+  { verb: "Pay", line: "Each person pays their own place, in full or small small before the trip.", img: "/images/trips/balogun-market-lagos-island.jpg", alt: "Balogun Market on Lagos Island from above" },
+  { verb: "Go", line: "Karije chases the payments. You just pack and show up.", img: "/images/lagos-tarkwa-surf.jpg", alt: "Two people surfing at Tarkwa Bay" },
+];
+
+const TOGETHER = [
+  { line: "Every trip gets a group chat", icon: "chat" as const, card: { t: "Tarkwa squad", b: "Ada: boat leaves 9am, don't be late" } },
+  { line: "Vote on dates and places", icon: "vote" as const, card: { t: "Which Saturday?", b: "14 Feb: 5 votes · 21 Feb: 2" } },
+  { line: "Split what you spend", icon: "split" as const, card: { t: "Suya and drinks", b: "₦24,000 · ₦4,000 each" } },
+  { line: "Edit the plan together", icon: "pen" as const, card: { t: "Day 1", b: "10:00 Boat from Falomo" } },
+  { line: "Bookings and papers in one place", icon: "bag" as const, card: { t: "Air Peace to Abuja", b: "Ref QX7P2L · 14 Feb" } },
+  { line: "Opens with no signal", icon: "offline" as const, card: { t: "Saved on this phone", b: "Your trip, offline" } },
 ];
 
 export default function Index() {
   const [trips, setTrips] = useState<Experience[]>(CATALOGUE);
-  const [events, setEvents] = useState<EventItem[]>([]);
-  useReveal([trips.length, events.length]);
+  const [org, setOrg] = useState<AgencyListing[]>([]);
+  useReveal([trips.length, org.length]);
 
   useEffect(() => {
-    document.title = "Karije · Group trips in Lagos, paid your way";
+    document.title = "Karije · Group trips in Lagos and beyond";
     api.getListings(CITY).then((d) => {
-      const live = (d.experiences ?? []).filter((e) => !e.state || e.state === CITY);
-      if (live.length) setTrips(live);
+      const ex = (d.experiences ?? []).filter((e) => !e.state || e.state === CITY);
+      if (ex.length) setTrips(ex);
+      setOrg(d.agencyTrips ?? []);
     }).catch(() => {});
-    api.getEvents(CITY).then((r) => setEvents(r.events ?? [])).catch(() => {});
   }, []);
 
-  return (
-    <main className="home bg-background text-foreground">
-      <Nav />
+  // The road down the left edge draws itself as the page scrolls.
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = page.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { el.style.setProperty("--road", "1"); return; }
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const max = document.documentElement.scrollHeight - innerHeight;
+        el.style.setProperty("--road", String(Math.min(1, Math.max(0, scrollY / Math.max(1, max)))));
+      });
+    };
+    on();
+    addEventListener("scroll", on, { passive: true });
+    return () => { removeEventListener("scroll", on); cancelAnimationFrame(raf); };
+  }, []);
 
-      {/* First screen: a full Lagos beach, what Karije is, and a trip as it looks on Karije */}
-      <section className="ih" aria-labelledby="h-top">
-        <img src={BEACH_CROWD_PHOTO} alt="A crowded Sunday at Elegushi Beach, Lagos, with horses on the sand" className="ih-bg" fetchPriority="high" />
-        <div className="ih-in">
-          <div className="ih-text">
-            <h1 id="h-top" className="home-h1 home-load">Where we dey go?</h1>
-            <p className="home-lead home-load">Join a trip Karije runs, book one from an organiser, or build your own with AI. Everyone pays their own share, in full or small small.</p>
-            <div className="flex flex-wrap items-center gap-3 mt-8 home-load">
-              <Link to="/start/explore?view=list&tab=ours" className="home-btn">Find a trip</Link>
-              <Link to="/pro" className="home-btn is-light">Sell your trips</Link>
-            </div>
-          </div>
-          <div className="ih-trip home-load" data-ui aria-hidden="true">
-            <img src={SURF_PHOTO} alt="" />
-            <div className="ih-trip-body">
-              <b>Tarkwa Bay weekend</b>
-              <span>{naira(45000)} each, or {naira(15000)} a month</span>
-              <span className="ih-trip-who">
-                <span className="st-faces">{CREW.slice(0, 5).map((p) => <Face key={p.name} face={p.face} size={30} />)}</span>
-                9 of 12 places paid
-              </span>
-              <span className="ih-trip-bar"><i /></span>
-            </div>
+  const showcase = trips.slice(0, 3);
+
+  return (
+    <main ref={page} className="home ride bg-background text-foreground">
+      <Nav />
+      <RoadLine className="kh-road" />
+
+      {/* ── The windscreen: the title split to the corners, held over the first stops ── */}
+      <section className="kh-wind" aria-labelledby="h-title">
+        <div className="kh-pin-track">
+          <div className="kh-pin">
+            <h1 id="h-title" className="kh-title">
+              <span className="kh-title-a">Where we</span>
+              <span className="kh-title-b">dey go?</span>
+            </h1>
           </div>
         </div>
-      </section>
 
-      {/* Two ways in: go on a trip, or sell yours. Building one with AI sits under them. */}
-      <section className="home-wrap paths" aria-labelledby="h-ways">
-        <h2 data-rise id="h-ways" className="home-h2">Go on a trip, or run one</h2>
-        <div className="paths-grid">
-          <article data-rise className="path-go" aria-labelledby="h-path-go">
-            <img src={ELEGUSHI_RIDE_PHOTO} alt="A horse rider under a palm tree at Elegushi Beach, Lagos" loading="lazy" />
-            <div className="path-go-text">
-              <h3 id="h-path-go" className="path-name">Go on a trip</h3>
-              <p>Trips Karije runs and trips by organisers: beaches, hills, festivals. Pay in full or monthly, finished before you go.</p>
-              <div className="flex flex-wrap gap-3">
-                <Link to="/start/explore?view=list&tab=ours" className="home-btn">Trips we run</Link>
-                <Link to="/trips/organisers" className="home-btn is-light">Trips by organisers</Link>
+        <div className="kh-panel kh-hero">
+          <div className="kh-hero-paper">
+            <div className="kh-hero-copy">
+              <p className="kh-lead home-load">Group trips in Lagos and beyond. Join one Karije runs, book an organiser's trip, or build your own. Everyone pays their own share, in full or small small.</p>
+              <div className="kh-hero-acts home-load">
+                <Link to="/start/explore?view=list&tab=ours" className="kh-btn">Find a trip</Link>
+                <Link to="/pro" className="kh-link">Sell your trips <ArrowUpRight className="w-4 h-4" aria-hidden="true" /></Link>
               </div>
             </div>
-          </article>
-          <article data-rise className="path-sell" aria-labelledby="h-path-sell">
-            <h3 id="h-path-sell" className="path-name">Run trips? Sell them on Karije</h3>
-            <p className="path-fee"><b>2%</b><span>when you sell, never more than ₦30,000 a month. Free to list.</span></p>
-            <ul className="path-list">
-              <li>Your trip page and one link to share</li>
-              <li>Your travellers pay small small</li>
-              <li>Karije sends the reminders</li>
-              <li>Paid out to your bank after the trip</li>
-            </ul>
-            <Link to="/pro" className="home-btn is-ink">Sell your trips</Link>
-          </article>
-          <Link data-rise to="/start" className="path-ai">
-            <img src={HERO_PHOTO} alt="The view over Idanre Hills, Ondo" loading="lazy" />
-            <span><b>Or build your own with AI</b>Say where, who and what each can spend. Your first plan is free.</span>
-            <i>Plan a trip</i>
-          </Link>
-        </div>
-      </section>
-
-      {/* Trips Karije runs, as reels */}
-      <section id="trips" className="hr kj-dark" aria-labelledby="h-trips">
-        <img src={LAGOS_SKYLINE_PHOTO} alt="Lagos Island skyline across the marina" className="hr-sky" width={1920} height={512} loading="lazy" />
-        <div className="home-wrap relative hr-head">
-          <div>
-            <h2 data-rise id="h-trips" className="home-h2">Trips we run</h2>
-            <p data-rise className="home-p !text-white/85">Picked, priced and run by Karije. Bring your squad; each person pays for their own place.</p>
+            <nav className="kh-hero-links" aria-label="Quick links">
+              <a href="#trips-we-run">Trips we run <Doodle name="palm" /></a>
+              <Link to="/trips/organisers">Organiser trips <Doodle name="flag" /></Link>
+              <a href="#ticket">What it costs <Doodle name="ticket" /></a>
+            </nav>
+            <div className="kh-hero-bus">
+              <Suspense fallback={<div className="kh-danfo"><DanfoDrawing className="kh-danfo-fallback" /></div>}>
+                <Danfo3D />
+              </Suspense>
+              <span className="kh-hero-road" aria-hidden="true" />
+              <Stamp text="Lagos" sub="next stop: the beach" rotate={-10} className="kh-hero-stamp" />
+            </div>
           </div>
-          <Link data-rise to="/trips/organisers" className="home-link hr-more">Trips by organisers</Link>
+          <figure className="kh-hero-photo">
+            <img src="/images/lagos-elegushi-ride.jpg" alt="A horse ride along Elegushi Beach, Lagos" width={1600} height={1067} />
+          </figure>
         </div>
-        <div className="home-wrap"><div className="hr-rail" aria-label="Trips">
-          {trips.slice(0, 10).map((t) => {
-            const src = art(t.imageId, 440, 780);
-            return (
-              <Link key={t.id} to={`/start/explore?view=list&trip=${encodeURIComponent(t.id)}`} className={`hr-tile ${fieldOf(t.name)}${src ? "" : " no-pic"}`}>
-                <span className="hr-fallback" aria-hidden="true"><b>{t.name}</b></span>
-                {src && <img src={src} alt="" loading="lazy" onError={(e) => { e.currentTarget.parentElement?.classList.add("no-pic"); e.currentTarget.style.display = "none"; }} />}
-                <span className="hr-cap"><b>{t.name}</b><span>{naira(t.pricePerPersonPerDay)} a day · {t.location}</span></span>
-              </Link>
-            );
-          })}
-        </div></div>
+
+        {STOPS.map((s) => (
+          <div key={s.place} className={`kh-panel kh-stop ${s.ground}`}>
+            <figure className="kh-stop-fig" data-rise>
+              <img src={s.img} alt={s.alt} loading="lazy" width={1200} height={1500} />
+              <figcaption><b>{s.place}.</b> {s.line}</figcaption>
+            </figure>
+          </div>
+        ))}
       </section>
 
-      {/* Each promise, acted out to its payoff */}
-      <section className="home-wrap hw" aria-labelledby="h-how">
-        <h2 data-rise id="h-how" className="home-h2 hw-title">How Karije works</h2>
-        {STORIES.map((f) => <WalkthroughRow key={f.id} id={f.id} title={f.title} text={f.text} cta={f.cta} to={f.to} layout={f.layout} />)}
-      </section>
-
-      {/* Places to put in a day */}
-      <section className="home-wrap pl" aria-labelledby="h-places">
-        <div className="pl-head">
-          <h2 data-rise id="h-places" className="home-h2">Put these in your day</h2>
-          <Link data-rise to="/start/explore?tab=own" className="home-link">Build a day out</Link>
-        </div>
-        <ul className="pl-row">
-          {PLACES.map((pl) => (
-            <li key={pl.name} data-rise>
-              <Link to="/start/explore?tab=own" className="pl-card">
-                <img src={pl.img} alt={pl.alt} loading="lazy" />
-                <span><b>{pl.name}</b>{pl.note}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Planning together: what the group gets once a trip has people on it */}
-      <section className="home-wrap tg" aria-labelledby="h-together">
-        <div className="tg-text">
-          <h2 data-rise id="h-together" className="home-h2">Plan it together</h2>
-          <p data-rise className="home-p">Everyone who joins your trip gets its group chat. The rest you decide together, on the trip's own page.</p>
-          <dl data-rise className="tg-list">
-            <div><dt>Vote on it</dt><dd>Dates, places, hotels, what to do. Close the poll and the date is set.</dd></div>
-            <div><dt>Split what you spend</dt><dd>Fuel, suya, tickets on the day. Karije keeps the count and says who pays whom.</dd></div>
-            <div><dt>Edit the plan together</dt><dd>Let friends change it, or keep them view-only. Everyone sees the latest.</dd></div>
-            <div><dt>Bookings in one place</dt><dd>Tickets and stays on your phone, even with no signal.</dd></div>
-          </dl>
-          <Link data-rise to="/start" className="home-btn">Start a trip</Link>
-        </div>
-        <img data-rise src={CARNIVAL_PHOTO} alt="Dancers at the Calabar Carnival, Cross River" loading="lazy" className="tg-pic" />
-      </section>
-
-      {events.length > 0 && (
-        <section className="home-wrap home-sec" aria-labelledby="h-events">
-          <h2 data-rise id="h-events" className="home-h2">What's on in Lagos</h2>
-          <ul data-rise className="home-events" data-ui>
-            {events.slice(0, 4).map((e) => (
-              <li key={e.id}>
-                <Link to={`/events/${e.id}`} className="home-event">
-                  {art(e.imageId, 240, 240) ? <img src={art(e.imageId, 240, 240)!} alt="" loading="lazy" className="home-event-pic" onError={(ev) => { ev.currentTarget.style.visibility = "hidden"; }} /> : null}
-                  <span className="home-event-date">{day(e.eventDate)}</span>
-                  <span className="min-w-0"><span className="home-menu-name">{e.name}</span><span className="home-menu-note">{e.location}</span></span>
-                  <span className="home-link">Make a plan</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* What it costs: two fields, each with what you get */}
-      <section className="home-plans2" aria-labelledby="h-pricing">
-        <h2 id="h-pricing" className="sr-only">What it costs</h2>
-        <div className="home-field home-field-squad">
-          <h3 data-rise className="home-field-name">For travellers</h3>
-          <p data-rise className="home-field-price">Free</p>
-          <p data-rise className="home-field-per">to join a trip and pay your share. You pay for the trip, not for Karije.</p>
-          <ul data-rise className="home-field-list">
-            <li><b>Pay in full or monthly</b>Instalments finish before the trip, by card, transfer or USSD.</li>
-            <li><b>Your own share only</b>Nobody fronts the money for the group.</li>
-            <li><b>The group chat, polls and split costs</b>On every trip you join.</li>
-            <li><b>Plan with AI</b>Your first trip free, then {naira(500)} for three.</li>
-          </ul>
-          <Link data-rise to="/start/explore?view=list&tab=ours" className="home-btn">Find a trip</Link>
-        </div>
-        <div className="home-field home-field-pro kj-dark">
-          <h3 data-rise className="home-field-name">For organisers</h3>
-          <p data-rise className="home-field-price">2%</p>
-          <p data-rise className="home-field-per">of each booking, kept when we pay you out. Free to list, no monthly fee.</p>
-          <ul data-rise className="home-field-list">
-            <li><b>A trip page and link</b>With your name on it, ready for WhatsApp and Instagram.</li>
-            <li><b>Pay small small for your travellers</b>Monthly plans that finish before the trip.</li>
-            <li><b>Reminders sent for you</b>You never chase a payment.</li>
-            <li><b>Payouts and the books</b>Paid to your bank after the trip, every payment recorded.</li>
-          </ul>
-          <Link data-rise to="/pro" className="home-btn">Sell your trips</Link>
+      {/* ── Trips we run: each a full photograph with its fare card, moving a column each time ── */}
+      <section id="trips-we-run" className="kh-show" aria-labelledby="h-run">
+        {showcase.map((t, i) => (
+          <article key={t.id} className="kh-show-frame" style={{ ["--col" as string]: String(i + 1) }}>
+            <img src={photoOf(t)} alt={`${t.name}, ${t.location}`} loading="lazy" className="kh-show-img" />
+            <div className="kh-card" data-rise>
+              {i === 0 ? <h2 id="h-run" className="kh-card-head">Trips we run</h2> : null}
+              <h3 className="kh-card-trip">{t.name}</h3>
+              <p className="kh-card-sub">{t.location}</p>
+              <p className="kh-card-price"><b>{naira(t.pricePerPersonPerDay)}</b> a person, or {naira(Math.ceil(t.pricePerPersonPerDay / 3))} a month</p>
+              <img src={photoOf(t)} alt="" aria-hidden="true" loading="lazy" className="kh-card-thumb" />
+              <Link to="/start/explore?view=list&tab=ours" className="kh-card-act">See the trip</Link>
+            </div>
+          </article>
+        ))}
+        <div className="kh-show-more">
+          <p>Picked, priced and run by Karije: {trips.length} trips in Lagos, on a Saturday you choose.</p>
+          <Link to="/start/explore?view=list&tab=ours" className="kh-link">All trips we run <ArrowUpRight className="w-4 h-4" aria-hidden="true" /></Link>
         </div>
       </section>
 
-      <section className="home-wrap home-cta" aria-labelledby="h-cta">
-        <div>
-          <h2 data-rise id="h-cta" className="home-h2">Further than Lagos</h2>
-          <p data-rise className="home-p">Tell us where the squad wants to go, from Calabar for the carnival to Obudu or Idanre, and we'll build the trip around it, hotels and buses included.</p>
-          <Link data-rise to="/start" className="home-btn mt-6">Plan a trip</Link>
-        </div>
-        <img data-rise src={OBUDU_PHOTO} alt="The Obudu Mountains, Cross River" className="home-pic home-cta-pic" loading="lazy" />
+      {/* ── The four verbs of a trip ── */}
+      <section className="kh-verbs" aria-label="How a trip works: pick, share, pay, go">
+        {VERBS.map((v) => (
+          <div key={v.verb} className="kh-verb">
+            <img src={v.img} alt={v.alt} loading="lazy" className="kh-verb-img" />
+            <div className="kh-verb-word"><h2>{v.verb}</h2></div>
+            <p className="kh-verb-line">{v.line}</p>
+          </div>
+        ))}
       </section>
 
-      <SiteFooter />
+      <Board trips={trips} org={org} />
+      <Together />
+      <Tickets trips={trips} />
+
+      {/* ── One word to board ── */}
+      <Link to="/start/explore?view=list&tab=ours" className="kh-board" aria-label="Board: find a trip and pay your own share">
+        <span className="kh-board-say">Find your trip and pay your own share, in full or small small.</span>
+        <svg className="kh-board-arrow" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 36L36 12M16 12h20v20" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <span className="kh-board-word" aria-hidden="true">Board</span>
+      </Link>
+
+      <Foot />
     </main>
+  );
+}
+
+/* ── Departure board: Karije's trips and organisers' trips, one size of type ── */
+type Row = { key: string; name: string; who: string; where: string; when: string; price: number; href: string };
+function Board({ trips, org }: { trips: Experience[]; org: AgencyListing[] }) {
+  const orgRows: Row[] = org.slice(0, 8).map((t) => ({
+    key: t.id, name: t.name, who: t.agency, where: t.location,
+    when: t.date ? new Date(`${t.date}T12:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short" }) : "Date to come",
+    price: t.perPerson, href: t.href,
+  }));
+  const ourRows: Row[] = trips.slice(0, 6).map((t) => ({
+    key: t.id, name: t.name, who: "Karije", where: t.location.split(",")[0].split("(")[0].trim(), when: "Any Saturday", price: t.pricePerPersonPerDay, href: "/start/explore?view=list&tab=ours",
+  }));
+  return (
+    <section className="kh-board-sec" aria-labelledby="h-board">
+      <div className="kh-wrap">
+        <div className="kh-board-head">
+          <h2 id="h-board" className="kh-h2">Departures</h2>
+          <p className="kh-sub">Every trip on Karije, like the board at the motor park. Tap one to see it.</p>
+        </div>
+        <div className="kh-table" role="table" aria-label="Trips leaving">
+          <div className="kh-tr kh-th" role="row">
+            <span role="columnheader">Trip</span><span role="columnheader">Run by</span><span role="columnheader">Where</span><span role="columnheader">When</span><span role="columnheader">Fare</span>
+          </div>
+          {orgRows.length > 0 && <p className="kh-tday">By organisers</p>}
+          {orgRows.map((r) => <BoardRow key={r.key} {...r} />)}
+          <p className="kh-tday">By Karije</p>
+          {ourRows.map((r) => <BoardRow key={r.key} {...r} />)}
+        </div>
+        <div className="kh-board-foot">
+          <Link to="/trips/organisers" className="kh-link">All organiser trips <ArrowUpRight className="w-4 h-4" aria-hidden="true" /></Link>
+          <Link to="/start" className="kh-link">Or build your own with AI <ArrowUpRight className="w-4 h-4" aria-hidden="true" /></Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+function BoardRow({ name, who, where, when, price, href }: Omit<Row, "key">) {
+  return (
+    <Link to={href} className="kh-tr" role="row">
+      <span role="cell" className="kh-td-name">{name}</span>
+      <span role="cell" className="kh-td-who">{who}</span>
+      <span role="cell" className="kh-td-where">{where}</span>
+      <span role="cell" className="kh-td-when">{when}</span>
+      <span role="cell" className="kh-td-fare">{naira(price)}</span>
+    </Link>
+  );
+}
+
+/* ── Planning together: a held photograph, statements stepping, small app pieces arriving ── */
+function Together() {
+  const [on, setOn] = useState(0);
+  const marks = useRef<(HTMLDivElement | null)[]>([]);
+  useEffect(() => {
+    if (!("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) if (e.isIntersecting) setOn(Number((e.target as HTMLElement).dataset.i));
+    }, { rootMargin: "-45% 0px -45% 0px" });
+    marks.current.forEach((m) => m && io.observe(m));
+    return () => io.disconnect();
+  }, []);
+  return (
+    <section className="kh-tog" aria-labelledby="h-tog">
+      <div className="kh-tog-stage">
+        <img src={WATERFALL_GROUP_PHOTO} alt="A group of friends under the Erin-Ijesha waterfall, Osun" loading="lazy" className="kh-tog-img" />
+        <div className="kh-tog-scrim" aria-hidden="true" />
+        <div className="kh-tog-text">
+          <h2 id="h-tog" className="kh-tog-h">Plan it together</h2>
+          <ul className="kh-tog-lines">
+            {TOGETHER.map((s, i) => <li key={s.line} className={i === on ? "is-on" : ""}>{s.line}</li>)}
+          </ul>
+        </div>
+        {TOGETHER.map((s, i) => (
+          <div key={s.line} className={`kh-tog-pop ${i % 2 ? "is-right" : "is-left"} ${i === on ? "is-on" : ""}`} data-ui aria-hidden={i !== on}>
+            <Doodle name={s.icon} className="kh-tog-ico" />
+            <b>{s.card.t}</b>
+            <span>{s.card.b}</span>
+          </div>
+        ))}
+      </div>
+      <div className="kh-tog-marks" aria-hidden="true">
+        {TOGETHER.map((s, i) => <div key={s.line} ref={(el) => { marks.current[i] = el; }} data-i={i} className="kh-tog-mark" />)}
+      </div>
+    </section>
+  );
+}
+
+/* ── The tickets: pick a trip and see your share; or, for organisers, what you'd be paid ── */
+function Tickets({ trips }: { trips: Experience[] }) {
+  const options = trips.slice(0, 6);
+  const [pick, setPick] = useState(options[0]?.id);
+  const [months, setMonths] = useState(3);
+  const trip = options.find((t) => t.id === pick) || options[0];
+  const price = trip?.pricePerPersonPerDay || 0;
+  const monthly = Math.ceil(price / months);
+
+  const [orgPrice, setOrgPrice] = useState(150000);
+  const [people, setPeople] = useState(10);
+  const sold = orgPrice * people;
+  const fee = Math.min(Math.round(sold * FEE_PCT / 100), FEE_CAP);
+  const yours = sold - fee;
+
+  return (
+    <section id="ticket" className="kh-tix" aria-labelledby="h-tix">
+      <div className="kh-wrap">
+        <div className="kh-tix-head">
+          <h2 id="h-tix" className="kh-h2">Your ticket</h2>
+          <p className="kh-sub">Pick a trip and how you'll pay. The fare is the trip's price, nothing added on top.</p>
+        </div>
+        <div className="kh-tix-controls">
+          <div role="radiogroup" aria-label="Trip" className="kh-chips">
+            {options.map((t) => (
+              <button key={t.id} type="button" role="radio" aria-checked={t.id === trip?.id} onClick={() => setPick(t.id)} className={`kh-chip ${t.id === trip?.id ? "is-on" : ""}`}>{t.name}</button>
+            ))}
+          </div>
+          <div role="radiogroup" aria-label="How you'll pay" className="kh-chips">
+            {[1, 2, 3].map((m) => (
+              <button key={m} type="button" role="radio" aria-checked={months === m} onClick={() => setMonths(m)} className={`kh-chip ${months === m ? "is-on" : ""}`}>{m === 1 ? "In full" : `${m} months`}</button>
+            ))}
+          </div>
+        </div>
+
+        {trip && (
+          <div className="kh-ticket" data-ui aria-live="polite">
+            <div className="kh-ticket-main">
+              <p className="kh-ticket-what">Lagos to {trip.location.split(",")[0].split("(")[0].trim()}</p>
+              <p className="kh-ticket-trip">{trip.name}</p>
+              <ul className="kh-ticket-lines">
+                <li>A Saturday you choose</li>
+                <li>Each person pays their own place</li>
+                <li>{months === 1 ? "Paid in full today" : `${months} monthly payments, done before the trip`}</li>
+                <li>Karije sends the reminders</li>
+              </ul>
+              <Stamp text={months === 1 ? "Paid" : "Small small"} sub={months === 1 ? "in full" : `${months} months`} rotate={-12} className="kh-ticket-stamp" />
+            </div>
+            <div className="kh-ticket-stub">
+              <p className="kh-ticket-price">{naira(months === 1 ? price : monthly)}</p>
+              <p className="kh-ticket-per">{months === 1 ? "a person" : `a month for ${months} months`}</p>
+              <Link to="/start/explore?view=list&tab=ours" className="kh-ticket-act">Book this trip</Link>
+            </div>
+          </div>
+        )}
+
+        <div className="kh-tix-head is-org">
+          <h3 className="kh-h3">Running a trip? Here's yours</h3>
+          <p className="kh-sub">Free to list. Karije keeps 2% when it pays you out, never more than {naira(FEE_CAP)} in a month.</p>
+        </div>
+        <div className="kh-ticket is-org" data-ui aria-live="polite">
+          <div className="kh-ticket-main">
+            <p className="kh-ticket-what">Your trip on Karije</p>
+            <div className="kh-org-inputs">
+              <div className="kh-step-row">
+                <span>Price per person</span>
+                <span className="kh-step">
+                  <button type="button" aria-label="Lower the price" onClick={() => setOrgPrice((p) => Math.max(10000, p - 10000))}><Minus className="w-4 h-4" /></button>
+                  <output>{naira(orgPrice)}</output>
+                  <button type="button" aria-label="Raise the price" onClick={() => setOrgPrice((p) => Math.min(1000000, p + 10000))}><Plus className="w-4 h-4" /></button>
+                </span>
+              </div>
+              <div className="kh-step-row">
+                <span>People</span>
+                <span className="kh-step">
+                  <button type="button" aria-label="Fewer people" onClick={() => setPeople((n) => Math.max(2, n - 1))}><Minus className="w-4 h-4" /></button>
+                  <output>{people}</output>
+                  <button type="button" aria-label="More people" onClick={() => setPeople((n) => Math.min(200, n + 1))}><Plus className="w-4 h-4" /></button>
+                </span>
+              </div>
+            </div>
+            <ul className="kh-ticket-lines">
+              <li>Collected: {naira(sold)}</li>
+              <li>Karije keeps {naira(fee)}{fee === FEE_CAP ? ", the monthly cap" : ", 2%"}</li>
+            </ul>
+          </div>
+          <div className="kh-ticket-stub">
+            <p className="kh-ticket-price">{naira(yours)}</p>
+            <p className="kh-ticket-per">paid to your bank</p>
+            <Link to="/pro" className="kh-ticket-act">List your trip free</Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── Footer: a photograph half, the menu half ── */
+function Foot() {
+  const credits = [...PHOTO_CREDITS, ...ORGANISER_PHOTO_CREDITS.filter((o) => !PHOTO_CREDITS.some((p) => p.page === o.page))];
+  return (
+    <footer className="kh-foot">
+      <figure className="kh-foot-fig">
+        <img src={CARNIVAL_PHOTO} alt="Dancers at the Calabar Carnival, Cross River" loading="lazy" />
+      </figure>
+      <div className="kh-foot-menu">
+        <p className="kh-foot-mark">Karije</p>
+        <nav aria-label="Footer menu" className="kh-foot-nav">
+          <a href="#trips-we-run">Trips we run</a>
+          <Link to="/trips/organisers">Organiser trips</Link>
+          <Link to="/start">Build your own</Link>
+          <Link to="/pro">For organisers</Link>
+          <Link to="/pricing">Pricing</Link>
+          <Link to="/my-plans">My plans</Link>
+        </nav>
+        <div className="kh-foot-blocks">
+          <p>Further than Lagos too: <img src={OBUDU_PHOTO} alt="" aria-hidden="true" className="kh-foot-mini" /> Obudu, <img src={IDANRE_SUMMIT_PHOTO} alt="" aria-hidden="true" className="kh-foot-mini" /> Idanre and more.</p>
+          <p><Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link></p>
+        </div>
+        <p className="kh-foot-legal">© {new Date().getFullYear()} Karije, Lagos.</p>
+        <p className="kh-foot-credits">
+          Photos:{" "}
+          {credits.map((c, i) => (
+            <span key={c.page}>{i > 0 ? "; " : ""}<a href={c.page} target="_blank" rel="noopener noreferrer">{c.title}</a> by {c.artist}, {c.license}</span>
+          ))}
+          .
+        </p>
+      </div>
+    </footer>
   );
 }
