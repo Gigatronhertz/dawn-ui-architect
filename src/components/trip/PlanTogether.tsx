@@ -15,7 +15,15 @@ import {
   type Together, type Poll, type Member, type Comment,
 } from "@/lib/together";
 
-const input = "w-full rounded-xl bg-secondary px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-signal";
+const input = "tv-field";
+/** Each person keeps one pale tint, the same one the trip page uses. */
+const TINTS = [47, 150, 15, 195, 340, 95];
+function tint(name: string) {
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const hue = TINTS[h % TINTS.length];
+  return { background: `hsl(${hue} 75% 86%)`, color: `hsl(${hue} 45% 22%)` };
+}
 type Tab = "group" | "polls" | "costs" | "talk";
 
 export default function PlanTogether({ tripId, days, version, past, onPlanChanged }: {
@@ -47,9 +55,12 @@ export default function PlanTogether({ tripId, days, version, past, onPlanChange
 
   if (blocked) {
     return (
-      <section className="kj-card p-5 print:hidden" aria-labelledby="h-together">
-        <h2 id="h-together" className="font-display text-lg">Plan it together</h2>
-        <p className="text-sm text-muted-foreground mt-1">Join the trip to get the group chat, vote on dates and places, and split costs with everyone going.</p>
+      <section className="tv-soft p-5 lg:p-7 print:hidden" aria-labelledby="h-together">
+        <h2 id="h-together" className="font-display text-[26px] lg:text-[32px] leading-tight">Plan it together</h2>
+        <p className="text-[15px] mt-2 max-w-[34rem]">Once you join, you get the group chat, polls on dates and places, and a shared list of costs with everyone going.</p>
+        <ul className="mt-4 flex flex-wrap gap-2 text-sm font-bold">
+          {["Group chat", "Polls", "Split costs", "Comments on the plan"].map((x) => <li key={x} className="rounded-full bg-card px-3.5 py-2">{x}</li>)}
+        </ul>
       </section>
     );
   }
@@ -64,23 +75,25 @@ export default function PlanTogether({ tripId, days, version, past, onPlanChange
   ];
 
   return (
-    <section className="kj-card p-5 print:hidden" aria-labelledby="h-together">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="h-together" className="font-display text-lg">Plan it together</h2>
-        <Link to={`/city/rooms/${encodeURIComponent(t.chatRoom)}`} className="kj-btn text-sm !py-2 !px-4">
-          <MessageCircle className="w-4 h-4" /> Group chat
+    <section className="tv-panel p-5 lg:p-7 print:hidden" aria-labelledby="h-together">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 id="h-together" className="font-display text-[26px] lg:text-[32px] leading-tight">Plan it together</h2>
+          <p className="text-[15px] text-muted-foreground mt-1">Everyone going, in one place: talk, vote and keep count of costs.</p>
+        </div>
+        <Link to={`/city/rooms/${encodeURIComponent(t.chatRoom)}`} className="kj-btn text-sm !py-3 !px-5 shrink-0">
+          <MessageCircle className="w-4 h-4" aria-hidden="true" /> Group chat
         </Link>
       </div>
-      <div role="tablist" aria-label="Plan it together" className="flex gap-2 mt-4 overflow-x-auto -mx-1 px-1 pb-1">
+      <div role="tablist" aria-label="Plan it together" className="tv-seg mt-5">
         {tabs.map(({ id, label, icon: I, n }) => (
-          <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => setTab(id)}
-            className={`kj-chip shrink-0 inline-flex items-center gap-1.5 ${tab === id ? "is-active" : ""}`}>
-            <I className="w-4 h-4" /> {label}{n ? <span className="opacity-70">{n}</span> : null}
+          <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => setTab(id)}>
+            <I className="w-4 h-4" aria-hidden="true" /> {label}{n ? <span className="tv-count tabular-nums">{n}</span> : null}
           </button>
         ))}
       </div>
 
-      <div className="mt-4">
+      <div className="mt-5">
         {tab === "group" && (
           <GroupTab t={t} tripId={tripId} days={days} version={version} editing={editing} setEditing={setEditing}
             onSaved={() => { onPlanChanged(); load(); }} reload={load} />
@@ -109,14 +122,14 @@ function GroupTab({ t, tripId, days, version, editing, setEditing, onSaved, relo
     <div className="space-y-4">
       <ul className="divide-y divide-line">
         {t.members.map((m) => (
-          <li key={m.key} className="flex items-center gap-3 py-2.5">
-            <span className="w-9 h-9 rounded-full bg-secondary grid place-items-center font-semibold" aria-hidden="true">{m.name.slice(0, 1).toUpperCase()}</span>
+          <li key={m.key} className="flex items-center gap-3 py-3">
+            <span className="w-10 h-10 rounded-full grid place-items-center font-bold shrink-0" style={tint(m.name)} aria-hidden="true">{m.name.slice(0, 1).toUpperCase()}</span>
             <span className="flex-1 min-w-0">
-              <span className="block font-medium truncate">{m.name}{m.key === t.me.key ? " (you)" : ""}</span>
-              <span className="block text-xs text-muted-foreground">{m.role === "owner" ? "Organiser" : m.role === "editor" ? "Can edit the plan" : "Can view, vote and comment"}</span>
+              <span className="block font-bold truncate">{m.name}{m.key === t.me.key ? " (you)" : ""}</span>
+              <span className="block text-sm text-muted-foreground">{m.role === "owner" ? "Organiser" : m.role === "editor" ? "Can edit the plan" : "Can view, vote and comment"}</span>
             </span>
             {owner && m.role !== "owner" && (
-              <button type="button" disabled={busy === m.key} onClick={() => role(m)} className="kj-btn-outline text-xs !py-1.5 !px-3">
+              <button type="button" disabled={busy === m.key} onClick={() => role(m)} className="kj-btn-outline text-sm !py-2 !px-3.5 shrink-0">
                 {m.role === "editor" ? "Make view-only" : "Let them edit"}
               </button>
             )}
@@ -165,20 +178,20 @@ function PlanEditor({ tripId, days, version, onClose, onSaved }: {
   }
 
   return (
-    <div className="rounded-2xl bg-secondary/60 p-4 space-y-4">
+    <div className="rounded-[18px] bg-secondary p-4 space-y-4">
       {draft.map((d, di) => (
         <div key={di} className="space-y-2">
           <div className="flex gap-2">
             <input aria-label={`Day ${di + 1} title`} className={input} value={d.title} onChange={(e) => set((x) => { x[di].title = e.target.value; })} />
             {draft.length > 1 && (
-              <button type="button" aria-label={`Remove day ${di + 1}`} onClick={() => set((x) => { x.splice(di, 1); })} className="shrink-0 w-10 grid place-items-center rounded-xl hover:bg-card"><Trash2 className="w-4 h-4" /></button>
+              <button type="button" aria-label={`Remove day ${di + 1}`} onClick={() => set((x) => { x.splice(di, 1); })} className="shrink-0 w-11 grid place-items-center rounded-full hover:bg-card"><Trash2 className="w-4 h-4" /></button>
             )}
           </div>
           {d.activities.map((a, ai) => (
             <div key={ai} className="flex gap-2">
               <input aria-label="Time" className={`${input} !w-20`} value={a.time} placeholder="10:00" onChange={(e) => set((x) => { x[di].activities[ai].time = e.target.value; })} />
               <input aria-label="What happens" className={input} value={a.title} onChange={(e) => set((x) => { x[di].activities[ai].title = e.target.value; })} />
-              <button type="button" aria-label="Remove stop" onClick={() => set((x) => { x[di].activities.splice(ai, 1); })} className="shrink-0 w-10 grid place-items-center rounded-xl hover:bg-card"><X className="w-4 h-4" /></button>
+              <button type="button" aria-label="Remove stop" onClick={() => set((x) => { x[di].activities.splice(ai, 1); })} className="shrink-0 w-11 grid place-items-center rounded-full hover:bg-card"><X className="w-4 h-4" /></button>
             </div>
           ))}
           <button type="button" onClick={() => set((x) => { x[di].activities.push({ time: "", title: "", cost_per_person: 0 }); })} className="text-sm font-semibold inline-flex items-center gap-1"><Plus className="w-4 h-4" /> Add a stop</button>
@@ -223,14 +236,14 @@ function PollsTab({ t, tripId, past, onChange, onDateSet }: { t: Together; tripI
 
   return (
     <div className="space-y-4">
-      {t.polls.length === 0 && <p className="text-sm text-muted-foreground">No polls yet. {canAsk ? "Ask the group about dates, places, hotels or what to do." : "The organiser or an editor can start one."}</p>}
+      {t.polls.length === 0 && <p className="text-[15px] text-muted-foreground">No polls yet. {canAsk ? "Ask the group about dates, places, hotels or what to do." : "The organiser or an editor can start one."}</p>}
       {t.polls.map((p) => <PollCard key={p.id} p={p} t={t} tripId={tripId} onChange={onChange} onDateSet={onDateSet} />)}
       {canAsk && !open && <button type="button" onClick={() => setOpen(true)} className="kj-btn-ink w-full text-sm"><Plus className="w-4 h-4" /> Ask the group</button>}
       {canAsk && open && (
-        <div className="rounded-2xl bg-secondary/60 p-4 space-y-3">
-          <div className="flex gap-2 flex-wrap">
+        <div className="rounded-[18px] bg-secondary p-4 space-y-3">
+          <div className="tv-seg !bg-card" role="group" aria-label="What to ask about">
             {KINDS.map((k) => (
-              <button key={k.id} type="button" onClick={() => { setKind(k.id); setQuestion(k.q); setOpts(["", ""]); }} className={`kj-chip ${kind === k.id ? "is-active" : ""}`}>{k.label}</button>
+              <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setQuestion(k.q); setOpts(["", ""]); }} className={kind === k.id ? "!bg-ink !text-white" : ""}>{k.label}</button>
             ))}
           </div>
           <input aria-label="Question" className={input} value={question} onChange={(e) => setQuestion(e.target.value)} />
@@ -262,9 +275,9 @@ function PollCard({ p, t, tripId, onChange, onDateSet }: { p: Poll; t: Together;
     if (r.dateSet) { setNote(`The trip date is now ${fmtDay(r.dateSet)}.`); onDateSet(); }
   }
   return (
-    <div className="rounded-2xl bg-secondary/60 p-4">
-      <p className="font-semibold">{p.question}</p>
-      <p className="text-xs text-muted-foreground mt-0.5">{p.total} vote{p.total === 1 ? "" : "s"}{p.closed ? " · closed" : ""}</p>
+    <div className="rounded-[18px] bg-secondary p-4">
+      <p className="font-display text-lg leading-tight">{p.question}</p>
+      <p className="text-sm text-muted-foreground mt-1 tabular-nums">{p.total} vote{p.total === 1 ? "" : "s"}{p.closed ? " · closed" : ""}</p>
       <ul className="mt-3 space-y-2">
         {p.options.map((o, i) => {
           const pct = p.total ? Math.round((p.counts[i] / p.total) * 100) : 0;
@@ -272,11 +285,11 @@ function PollCard({ p, t, tripId, onChange, onDateSet }: { p: Poll; t: Together;
           return (
             <li key={i}>
               <button type="button" disabled={p.closed} onClick={() => vote(i)} aria-pressed={p.myVote === i}
-                className={`relative w-full text-left rounded-xl overflow-hidden bg-card px-3 py-2.5 text-sm ${p.myVote === i ? "ring-2 ring-signal" : ""}`}>
-                <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-signal/25" style={{ width: `${pct}%` }} />
+                className={`relative w-full text-left rounded-[14px] overflow-hidden bg-card px-4 py-3 text-[15px] transition active:scale-[0.99] ${p.myVote === i ? "ring-2 ring-ink" : "hover:ring-1 hover:ring-line-strong"}`}>
+                <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-signal/40 transition-[width] duration-500" style={{ width: `${pct}%` }} />
                 <span className="relative flex items-center justify-between gap-2">
                   <span className="font-medium">{won && <Check className="inline w-4 h-4 mr-1" />}{label(o)}</span>
-                  <span className="text-muted-foreground">{p.counts[i]}</span>
+                  <span className="tabular-nums font-bold">{p.counts[i]}</span>
                 </span>
               </button>
             </li>
@@ -315,20 +328,20 @@ function CostsTab({ t, tripId, name, onChange }: { t: Together; tripId: string; 
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">For money spent on the trip itself: fuel, food, tickets on the day. Karije doesn't hold this money; it keeps the count so nobody has to.</p>
+      <p className="text-[15px] text-muted-foreground">For money spent on the trip itself: fuel, food, tickets on the day. Karije doesn't hold this money; it keeps the count so nobody has to.</p>
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-secondary/60 p-3"><span className="block text-xs text-muted-foreground">Spent so far</span><span className="font-display text-xl">{money(t.costs.spent, cur)}</span></div>
-        <div className="rounded-2xl bg-secondary/60 p-3"><span className="block text-xs text-muted-foreground">{mine >= 0 ? "You're owed" : "You owe"}</span><span className="font-display text-xl">{money(Math.abs(mine), cur)}</span></div>
+        <div className="rounded-[18px] bg-secondary p-4"><span className="block text-sm text-muted-foreground">Spent so far</span><span className="font-display text-2xl tabular-nums">{money(t.costs.spent, cur)}</span></div>
+        <div className="rounded-[18px] bg-secondary p-4"><span className="block text-sm text-muted-foreground">{mine >= 0 ? "You're owed" : "You owe"}</span><span className={`font-display text-2xl tabular-nums ${mine < 0 ? "text-destructive" : ""}`}>{money(Math.abs(mine), cur)}</span></div>
       </div>
       {t.costs.transfers.length > 0 && (
         <div>
           <h3 className="text-sm font-semibold mb-2">To settle up</h3>
           <ul className="space-y-2">
             {t.costs.transfers.map((x, i) => (
-              <li key={i} className="flex items-center justify-between gap-3 rounded-xl bg-secondary/60 px-3 py-2.5 text-sm">
+              <li key={i} className="flex items-center justify-between gap-3 rounded-[14px] bg-secondary px-4 py-3 text-[15px]">
                 <span><b>{name(x.from)}</b> pays <b>{name(x.to)}</b> {money(x.amount, cur)}</span>
                 {(t.me.key === x.from || t.me.key === x.to || t.me.role === "owner") && (
-                  <button type="button" onClick={() => settle(x.from, x.to, x.amount)} className="kj-btn-outline text-xs !py-1.5 !px-3 shrink-0">Mark paid</button>
+                  <button type="button" onClick={() => settle(x.from, x.to, x.amount)} className="kj-btn-outline text-sm !py-2 !px-3.5 shrink-0">Mark paid</button>
                 )}
               </li>
             ))}
@@ -337,7 +350,7 @@ function CostsTab({ t, tripId, name, onChange }: { t: Together; tripId: string; 
       )}
       {!open && <button type="button" onClick={() => setOpen(true)} className="kj-btn-ink w-full text-sm"><Plus className="w-4 h-4" /> Add a cost</button>}
       {open && (
-        <div className="rounded-2xl bg-secondary/60 p-4 space-y-3">
+        <div className="rounded-[18px] bg-secondary p-4 space-y-3">
           <input aria-label="What was it for" className={input} placeholder="What was it for? e.g. Fuel" value={desc} onChange={(e) => setDesc(e.target.value)} />
           <div className="flex gap-2">
             <input aria-label="Amount" inputMode="numeric" className={input} placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))} />
@@ -345,13 +358,13 @@ function CostsTab({ t, tripId, name, onChange }: { t: Together; tripId: string; 
               {t.currencies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
             </select>
           </div>
-          <label className="block text-sm">Paid by
+          <label className="block text-sm font-bold">Paid by
             <select className={`${input} mt-1`} value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
               {t.members.map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
             </select>
           </label>
           <fieldset>
-            <legend className="text-sm mb-1">Split between</legend>
+            <legend className="text-sm font-bold mb-1.5">Split between</legend>
             <div className="flex flex-wrap gap-2">
               {t.members.map((m) => (
                 <button key={m.key} type="button" aria-pressed={among.includes(m.key)} onClick={() => setAmong(among.includes(m.key) ? among.filter((k) => k !== m.key) : [...among, m.key])}
@@ -370,14 +383,14 @@ function CostsTab({ t, tripId, name, onChange }: { t: Together; tripId: string; 
       {t.costs.items.length > 0 && (
         <ul className="divide-y divide-line">
           {t.costs.items.map((e) => (
-            <li key={e.id} className="flex items-center gap-3 py-2.5 text-sm">
+            <li key={e.id} className="flex items-center gap-3 py-3 text-[15px]">
               <span className="flex-1 min-w-0">
                 <span className="block font-medium truncate">{e.description}</span>
                 <span className="block text-xs text-muted-foreground">{e.kind === "settlement" ? "Settled up" : `${name(e.paidBy)} paid · split ${e.splitAmong.length} way${e.splitAmong.length === 1 ? "" : "s"}`}</span>
               </span>
-              <span className="font-semibold">{money(e.amount, e.currency)}</span>
+              <span className="font-bold tabular-nums">{money(e.amount, e.currency)}</span>
               {(e.createdBy === t.me.key || t.me.role === "owner") && (
-                <button type="button" aria-label={`Remove ${e.description}`} onClick={async () => onChange((await together.removeExpense(tripId, e.id)).costs)} className="w-8 h-8 grid place-items-center rounded-lg hover:bg-secondary"><Trash2 className="w-4 h-4" /></button>
+                <button type="button" aria-label={`Remove ${e.description}`} onClick={async () => onChange((await together.removeExpense(tripId, e.id)).costs)} className="w-10 h-10 grid place-items-center rounded-full hover:bg-secondary"><Trash2 className="w-4 h-4" /></button>
               )}
             </li>
           ))}
@@ -411,18 +424,21 @@ function TalkTab({ t, tripId, days, onChange }: { t: Together; tripId: string; d
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Notes on the plan itself. For chatting, open the group chat.</p>
+      <p className="text-[15px] text-muted-foreground">Notes on the plan itself. For chatting, open the group chat.</p>
       {t.comments.length > 0 && (
         <ul className="space-y-3">
           {t.comments.map((c) => (
-            <li key={c.id} className="rounded-2xl bg-secondary/60 px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <li key={c.id} className="flex gap-3">
+              <span className="w-9 h-9 rounded-full grid place-items-center font-bold shrink-0 text-sm" style={tint(c.name)} aria-hidden="true">{c.name.slice(0, 1).toUpperCase()}</span>
+              <div className="flex-1 min-w-0 rounded-[18px] rounded-tl-[6px] bg-secondary px-4 py-3">
+              <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
                 <span><b className="text-foreground">{c.name}</b> on {label(c.target)}</span>
                 {(c.by === t.me.key || t.me.role === "owner") && (
                   <button type="button" aria-label="Delete comment" onClick={async () => { await together.uncomment(tripId, c.id); onChange(t.comments.filter((x) => x.id !== c.id)); }} className="hover:text-foreground"><Trash2 className="w-3.5 h-3.5" /></button>
                 )}
               </div>
-              <p className="text-sm mt-1 whitespace-pre-wrap">{c.body}</p>
+              <p className="text-[15px] mt-1 whitespace-pre-wrap">{c.body}</p>
+              </div>
             </li>
           ))}
         </ul>

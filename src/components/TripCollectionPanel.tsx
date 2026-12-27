@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, Check, Plane, Share2 } from "lucide-react";
+import { Bell, Plane, Share2 } from "lucide-react";
 import { api, session, type CollectionTier, type PaymentsConfig, type TripCollection } from "@/lib/api";
 
 const fmtNGN = (n: number) =>
@@ -72,11 +72,10 @@ export function TripCollectionPanel({ tripId }: { tripId: string }) {
   const payBy = managed?.payBy ? new Date(managed.payBy).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" }) : null;
 
   return (
-    <div className="kj-card p-5 space-y-4 print:hidden">
+    <div className="tv-panel p-5 lg:p-6 space-y-4 print:hidden">
       <div>
-        <div className="text-xs font-semibold text-muted-foreground">Your trip · organiser only</div>
-        <h2 className="text-2xl mt-1">How should this trip work?</h2>
-        {state.feesWaived && <p className="text-sm text-muted-foreground mt-1">Every option is free while Karije is in beta.</p>}
+        <h2 className="font-display text-[22px] leading-tight">How should this trip work?</h2>
+        <p className="text-sm text-muted-foreground mt-1">Only you see this, because you organised the trip.{state.feesWaived ? " Every option is free while Karije is in beta." : ""}</p>
       </div>
 
       <div className="space-y-2" role="radiogroup" aria-label="Collection option">
@@ -91,15 +90,15 @@ export function TripCollectionPanel({ tripId }: { tripId: string }) {
               aria-checked={on}
               onClick={() => choose(tier)}
               disabled={!!busy}
-              className={`w-full text-left flex items-start gap-3 border px-4 py-3 transition-colors ${on ? "border-ink bg-secondary/60" : "border-line-strong hover:border-foreground/50"}`}
+              className={`w-full text-left flex items-start gap-3 rounded-[18px] border px-4 py-3.5 transition-colors active:scale-[0.99] ${on ? "border-ink bg-secondary" : "border-line-strong hover:border-foreground/50"}`}
             >
-              <span className={`w-9 h-9 rounded-full grid place-items-center shrink-0 ${on ? "bg-signal text-ink" : "bg-secondary text-foreground"}`}>
-                {on ? <Check className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
+              <span aria-hidden="true" className={`mt-0.5 w-5 h-5 rounded-full grid place-items-center shrink-0 border-2 ${on ? "border-ink" : "border-line-strong"}`}>
+                {on && <span className="w-2.5 h-2.5 rounded-full bg-ink" />}
               </span>
               <span className="flex-1 min-w-0">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{title}</span>
-                  <span className="text-sm font-semibold tabular-nums">
+                  <span className="font-bold inline-flex items-center gap-1.5"><Icon className="w-4 h-4 text-muted-foreground" aria-hidden="true" />{title}</span>
+                  <span className="text-sm font-bold tabular-nums shrink-0">
                     {tier === "managed" ? "Free to ask" : cost === 0 ? "Free" : state.feesWaived ? <><s className="text-muted-foreground font-normal">{fmtNGN(cost)}</s> Free</> : `${fmtNGN(cost)}/trip`}
                   </span>
                 </span>
@@ -111,14 +110,14 @@ export function TripCollectionPanel({ tripId }: { tripId: string }) {
       </div>
 
       {state.tier === "managed" && managed?.status === "requested" && (
-        <div className="rounded-xl bg-secondary/60 p-4 text-sm">
+        <div className="rounded-[18px] bg-secondary p-4 text-sm">
           <div className="font-semibold">Request sent</div>
           <p className="text-muted-foreground mt-0.5">We'll look at your plan and email you a price per person, usually within 2 business days.</p>
         </div>
       )}
 
       {state.tier === "managed" && managed?.status === "quoted" && managed.price && (
-        <div className="rounded-xl bg-secondary/60 p-4 space-y-3 text-sm">
+        <div className="rounded-[18px] bg-secondary p-4 space-y-3 text-sm">
           <p>
             Karije can book and run this trip for <strong>{fmtNGN(managed.price)} per person</strong>
             {payBy ? <> — everyone pays Karije by <strong>{payBy}</strong></> : null}.
@@ -132,7 +131,7 @@ export function TripCollectionPanel({ tripId }: { tripId: string }) {
               {busy === "managed" ? "Saving…" : "Accept — let friends pay"}
             </button>
             <button type="button" onClick={() => answer(false)} disabled={!!busy}
-              className="border border-line-strong px-4 py-2.5 text-sm font-semibold hover:border-foreground/50">
+              className="rounded-full border border-line-strong px-5 py-2.5 text-sm font-bold hover:border-foreground/50">
               No thanks
             </button>
           </div>
@@ -140,7 +139,7 @@ export function TripCollectionPanel({ tripId }: { tripId: string }) {
       )}
 
       {state.tier === "managed" && managed?.status === "accepted" && managed.price && (
-        <div className="rounded-xl bg-secondary/60 p-4 text-sm">
+        <div className="rounded-[18px] bg-secondary p-4 text-sm">
           <div className="font-semibold">Karije is booking this trip</div>
           <p className="text-muted-foreground mt-0.5">
             Each friend pays Karije {fmtNGN(managed.price)} on this page{payBy ? ` by ${payBy}` : ""}. We'll remind anyone who hasn't paid.
@@ -153,7 +152,7 @@ export function TripCollectionPanel({ tripId }: { tripId: string }) {
       )}
 
       {fee && fee.checkoutUrl && (
-        <div className="rounded-xl bg-secondary/60 p-4 space-y-3">
+        <div className="rounded-[18px] bg-secondary p-4 space-y-3">
           <p className="text-sm">
             To switch on <strong>{OPTIONS.find((o) => o.tier === fee.tier)?.title.toLowerCase()}</strong>, pay{" "}
             <strong>{fmtNGN(fee.amount)}</strong> — by card, bank transfer or USSD.

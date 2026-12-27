@@ -34,33 +34,40 @@ export default function ReviewsBlock({ kind, id, title }: { kind: ReviewKind; id
   }
 
   return (
-    <section className="kj-card p-5 print:hidden" aria-labelledby={`h-reviews-${id}`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={`h-reviews-${id}`} className="font-display text-lg">{title}</h2>
-        {r.avg !== null && <span className="inline-flex items-center gap-2 text-sm"><Stars value={r.avg} /> <b>{r.avg.toFixed(1)}</b> <span className="text-muted-foreground">({r.count})</span></span>}
-      </div>
+    <section className="print:hidden" aria-labelledby={`h-reviews-${id}`}>
+      <h2 id={`h-reviews-${id}`} className="font-display text-[26px] lg:text-[32px] leading-tight">{title}</h2>
+      {r.avg !== null && (
+        <div className="mt-4 flex items-center gap-4">
+          <span className="font-display text-[48px] leading-none tabular-nums">{r.avg.toFixed(1)}</span>
+          <span>
+            <Stars value={r.avg} size={20} />
+            <span className="block text-sm text-muted-foreground mt-1">from {r.count} review{r.count === 1 ? "" : "s"} by people who went</span>
+          </span>
+        </div>
+      )}
       {r.canReview && (
-        <div className="mt-4 rounded-2xl bg-secondary/60 p-4 space-y-3">
-          <p className="text-sm font-semibold">{r.mine ? "Your review" : "You went. How was it?"}</p>
+        <div className="mt-5 rounded-[18px] bg-secondary p-5 space-y-3">
+          <p className="font-display text-lg">{r.mine ? "Your review" : "You went. How was it?"}</p>
           <div className="flex gap-1" role="radiogroup" aria-label="Your rating">
             {[1, 2, 3, 4, 5].map((i) => (
-              <button key={i} type="button" role="radio" aria-checked={rating === i} aria-label={`${i} star${i === 1 ? "" : "s"}`} onClick={() => setRating(i)} className="p-1">
+              <button key={i} type="button" role="radio" aria-checked={rating === i} aria-label={`${i} star${i === 1 ? "" : "s"}`} onClick={() => setRating(i)} className="p-1.5 rounded-full hover:bg-card transition active:scale-90">
                 <Star className={`w-7 h-7 ${i <= rating ? "fill-signal text-signal" : "text-line-strong"}`} />
               </button>
             ))}
           </div>
           <textarea aria-label="Your review" rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="What should the next squad know?"
-            className="w-full rounded-xl bg-card px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-signal" />
+            className="tv-field" />
           <button type="button" disabled={!rating} onClick={send} className="kj-btn text-sm">{r.mine ? "Update review" : "Post review"}</button>
           {msg && <p className="text-sm" role="status">{msg}</p>}
         </div>
       )}
       {r.items.length > 0 && (
-        <ul className="mt-4 space-y-4">
+        <ul className="mt-5 grid gap-3 sm:grid-cols-2">
           {r.items.slice(0, 8).map((x) => (
-            <li key={x.id}>
-              <div className="flex items-center gap-2 text-sm"><Stars value={x.rating} size={14} /> <b>{x.name}</b> <span className="text-muted-foreground">{new Date(x.at * 1000).toLocaleDateString("en-NG", { month: "short", year: "numeric" })}</span></div>
-              {x.body && <p className="text-sm mt-1">{x.body}</p>}
+            <li key={x.id} className="tv-panel p-5">
+              <Stars value={x.rating} size={15} />
+              {x.body && <p className="text-[16px] leading-relaxed mt-2">{x.body}</p>}
+              <p className="text-sm mt-3"><b>{x.name}</b> <span className="text-muted-foreground">· {new Date(x.at * 1000).toLocaleDateString("en-NG", { month: "short", year: "numeric" })}</span></p>
             </li>
           ))}
         </ul>

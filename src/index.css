@@ -900,3 +900,93 @@
   .tg { grid-template-columns: minmax(0, 1fr) 440px; gap: 64px; padding-block: 120px; }
   .tg-list { grid-template-columns: 1fr 1fr; column-gap: 32px; row-gap: 24px; }
 }
+
+/* ── Traveller screens: the trip page and checkout (PlanView, PlanTogether,
+   reviews, bookings, Wallet, Flights). Prefixed tv-. ───────────────────── */
+.tv-hero { position: relative; display: flex; flex-direction: column; min-height: 76svh; overflow: hidden; background: hsl(var(--ink)); color: #fff; }
+@media (min-width: 1024px) { .tv-hero { min-height: min(80vh, 780px); } }
+.tv-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 60% 40%; animation: tvDrift 16s cubic-bezier(.2,.7,.2,1) both; }
+.tv-hero-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, hsl(30 10% 6% / .5) 0%, hsl(30 10% 6% / 0) 22%, hsl(30 10% 6% / .2) 42%, hsl(30 10% 6% / .9) 100%); }
+@media (min-width: 1024px) { .tv-hero-scrim { background: linear-gradient(180deg, hsl(30 10% 6% / .45) 0%, hsl(30 10% 6% / 0) 20%, hsl(30 10% 6% / .15) 45%, hsl(30 10% 6% / .8) 100%), linear-gradient(90deg, hsl(30 10% 6% / .55) 0%, hsl(30 10% 6% / .1) 55%, hsl(30 10% 6% / 0) 100%); } }
+@keyframes tvDrift { from { transform: scale(1.09); } to { transform: scale(1); } }
+.tv-rise > * { animation: tvRise .8s var(--ease-smooth) both; }
+.tv-rise > :nth-child(2) { animation-delay: .08s; }
+.tv-rise > :nth-child(3) { animation-delay: .16s; }
+.tv-rise > :nth-child(4) { animation-delay: .24s; }
+.tv-rise > :nth-child(5) { animation-delay: .32s; }
+@keyframes tvRise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+.tv-panel { background: hsl(var(--card)); border: 1px solid hsl(var(--line)); border-radius: 22px; }
+.tv-soft { background: hsl(var(--secondary)); border-radius: 18px; }
+.tv-sep { border-top: 1px solid hsl(var(--line)); }
+.tv-avatar { outline: 2px solid hsl(var(--card)); }
+.tv-bar { height: 8px; border-radius: 999px; background: hsl(var(--secondary)); overflow: hidden; }
+.tv-bar > span { display: block; height: 100%; border-radius: inherit; background: hsl(var(--signal)); transition: width .6s var(--ease-smooth); }
+@media (min-width: 1024px) {
+  .tv-aside { position: relative; z-index: 2; margin-top: -232px; }
+  .tv-join { border-color: transparent; }
+}
+
+/* The facts row under the photo */
+.tv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: hsl(var(--line)); border: 1px solid hsl(var(--line)); border-radius: 22px; overflow: hidden; }
+.tv-facts > div { background: hsl(var(--card)); padding: 14px 16px; }
+.tv-facts dt { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.tv-facts dd { margin-top: 2px; font: 500 18px/1.2 'Fredoka', 'Nunito', system-ui, sans-serif; }
+.tv-facts > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 640px) {
+  .tv-facts { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+  .tv-facts > div:last-child:nth-child(odd) { grid-column: auto; }
+  .tv-facts > div { padding: 18px 20px; }
+  .tv-facts dd { font-size: 20px; }
+}
+
+/* Day by day as a timeline */
+.tv-timeline { list-style: none; margin: 0; padding: 0; }
+.tv-day { position: relative; padding: 0 0 28px 30px; }
+.tv-day::before { content: ""; position: absolute; left: 0; top: 7px; width: 14px; height: 14px; border-radius: 999px; background: hsl(var(--signal)); box-shadow: 0 0 0 4px hsl(var(--background)); z-index: 1; }
+.tv-day::after { content: ""; position: absolute; left: 6px; top: 14px; bottom: -7px; width: 2px; background: hsl(var(--line-strong)); }
+.tv-day:last-child { padding-bottom: 0; }
+.tv-day:last-child::after, .tv-day:has(+ .tv-day.hidden)::after { display: none; }
+
+/* How paying works */
+.tv-paying { display: grid; gap: 12px; }
+.tv-paying > div { background: hsl(var(--secondary)); border-radius: 18px; padding: 18px 20px; }
+.tv-paying dt { font: 500 19px/1.2 'Fredoka', 'Nunito', system-ui, sans-serif; }
+.tv-paying dd { margin-top: 6px; font-size: 15.5px; line-height: 1.5; }
+@media (min-width: 640px) { .tv-paying { grid-template-columns: 1fr 1fr; } .tv-paying > div:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+.tv-ink-band { display: grid; gap: 20px; align-items: center; background: hsl(var(--ink)); color: #fff; border-radius: 24px; padding: 28px 24px; }
+@media (min-width: 1024px) { .tv-ink-band { padding: 40px; gap: 24px; } }
+
+/* The phone's pay bar; the site's quick-links bar steps aside on a trip page */
+.tv-sticky { position: fixed; inset-inline: 0; bottom: 0; z-index: 45; transition: transform .35s var(--ease-smooth), opacity .25s; }
+.tv-sticky[data-hidden="true"] { transform: translateY(130%); opacity: 0; pointer-events: none; }
+body.tv-plan-page nav[aria-label="Quick links"] { display: none; }
+
+/* Sections rise in once as they enter (added by script only) */
+.tv-reveal > * { opacity: 0; transform: translateY(22px); transition: opacity .6s ease, transform .75s var(--ease-smooth); }
+.tv-reveal.is-in > * { opacity: 1; transform: none; }
+.tv-reveal.is-in > :nth-child(2) { transition-delay: .08s; }
+.tv-reveal.is-in > :nth-child(3) { transition-delay: .16s; }
+
+/* Segmented tabs (Plan it together) and app panels */
+.tv-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: hsl(var(--secondary)); overflow-x: auto; scrollbar-width: none; }
+.tv-seg::-webkit-scrollbar { display: none; }
+.tv-seg > button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: hsl(var(--muted-foreground)); transition: background .2s, color .2s; white-space: nowrap; }
+.tv-seg > button:hover { color: hsl(var(--foreground)); }
+.tv-seg > button[aria-selected="true"], .tv-seg > button[aria-pressed="true"] { background: hsl(var(--card)); color: hsl(var(--foreground)); }
+.tv-seg > button:focus-visible { outline: 2px solid hsl(var(--foreground)); outline-offset: 1px; }
+@media (max-width: 479px) { .tv-seg > button { padding: 0 10px; } .tv-seg > button > svg { display: none; } }
+.tv-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: hsl(var(--background)); font-size: 12px; display: inline-grid; place-items: center; }
+.tv-field { width: 100%; border-radius: 14px; background: hsl(var(--card)); border: 1px solid hsl(var(--line-strong)); padding: 11px 14px; font-size: 15px; outline: none; transition: border-color .2s, box-shadow .2s; }
+.tv-field:focus { border-color: hsl(var(--foreground)); box-shadow: 0 0 0 3px hsl(var(--signal) / .45); }
+.tv-label { display: block; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.tv-page-head { padding-top: 108px; }
+@media (min-width: 1024px) { .tv-page-head { padding-top: 136px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-hero-img, .tv-rise > * { animation: none; }
+  .tv-reveal > * { opacity: 1; transform: none; transition: none; }
+  .tv-sticky, .tv-bar > span { transition: none; }
+}
+@media print { .tv-hero, .tv-sticky { display: none !important; } }

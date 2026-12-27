@@ -304,10 +304,10 @@ function PlanPlace({ p }: { p: Plan }) {
   const role = p.myStatus === "host" ? "You're hosting" : p.myStatus === "approved" ? "You're going" : "Asked to join";
   const link = p.myStatus === "approved" || p.myStatus === "host" ? `/city/rooms/${encodeURIComponent(p.roomId)}` : `/city/plans/${p.id}`;
   return (
-    <li className="rounded-2xl bg-ink text-white p-4 flex flex-col gap-2">
+    <li className="kj-dark rounded-[22px] bg-ink text-white p-5 flex flex-col gap-2">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="font-semibold truncate">{p.title}</div>
+          <div className="font-display text-lg leading-tight truncate">{p.title}</div>
           <div className="text-sm text-white/75 mt-0.5">{when(p.startsAt)}{p.area ? ` · ${p.area}` : ""}</div>
         </div>
         <span className="text-xs font-semibold px-2 py-1 rounded-full bg-signal text-ink shrink-0">{role}</span>
@@ -323,37 +323,46 @@ function PlanPlace({ p }: { p: Plan }) {
 function TripPlace({ t }: { t: MyTrip }) {
   const badge = PLACE[t.status];
   const owes = t.price > 0 && t.paidAmount < t.price && t.status !== "released" && t.status !== "joined" && !t.past;
+  const d = t.date ? new Date(`${t.date}T12:00:00`) : null;
   return (
-    <li className="kj-card p-4 flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-semibold truncate">{t.name}</div>
-          <div className="text-xs text-muted-foreground mt-0.5">
+    <li className="tv-panel p-4 flex gap-4">
+      <span className={`w-14 shrink-0 self-start rounded-[14px] py-2 text-center leading-none ${owes ? "bg-signal text-ink" : "bg-secondary"}`}>
+        {d ? (<>
+          <span className="block font-display text-2xl tabular-nums">{d.getDate()}</span>
+          <span className="block text-xs font-bold mt-1">{d.toLocaleDateString("en-NG", { month: "short" })}</span>
+        </>) : <span className="block text-xs font-bold py-2">Date to come</span>}
+      </span>
+      <div className="flex-1 min-w-0 flex flex-col gap-3">
+        <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="font-display text-lg leading-tight min-w-0">{t.name}</div>
+            <span className={`text-xs font-bold rounded-full px-2.5 py-1 shrink-0 ${badge.cls}`}>{t.past && t.status !== "paid" ? "Ended" : badge.label}</span>
+          </div>
+          <div className="text-sm text-muted-foreground mt-0.5">
             {t.date ? fmtDay(t.date) : "Date to be confirmed"}{t.days ? ` · ${t.days} day${t.days === 1 ? "" : "s"}` : ""}
           </div>
         </div>
-        <span className={`text-xs font-semibold px-2 py-0.5 shrink-0 ${badge.cls}`}>{t.past && t.status !== "paid" ? "Ended" : badge.label}</span>
-      </div>
-      {t.price > 0 && t.status !== "joined" && (
-        <div>
-          <div className="flex justify-between text-xs text-muted-foreground mb-1">
-            <span>{fmtNGN(t.paidAmount)} of {fmtNGN(t.price)} paid</span>
-            {t.status === "paying_monthly" && t.nextDueAt && <span>Next: {fmtUnix(t.nextDueAt)}</span>}
-            {t.status === "reserved" && t.reservedUntil && <span>Pay by {fmtUnix(t.reservedUntil)}</span>}
+        {t.price > 0 && t.status !== "joined" && (
+          <div>
+            <div className="flex justify-between gap-3 text-sm mb-1.5 tabular-nums">
+              <span><b>{fmtNGN(t.paidAmount)}</b> <span className="text-muted-foreground">of {fmtNGN(t.price)} paid</span></span>
+              {t.status === "paying_monthly" && t.nextDueAt && <span className="text-muted-foreground">Next: {fmtUnix(t.nextDueAt)}</span>}
+              {t.status === "reserved" && t.reservedUntil && <span className="text-muted-foreground">Pay by {fmtUnix(t.reservedUntil)}</span>}
+            </div>
+            <div className="tv-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (t.paidAmount / t.price) * 100)}%` }} /></div>
           </div>
-          <div className="h-1.5 rounded-full bg-secondary/60 overflow-hidden">
-            <div className="h-full rounded-full bg-signal" style={{ width: `${Math.min(100, (t.paidAmount / t.price) * 100)}%` }} />
-          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to={`/plan/${t.tripId}`} className={owes ? "kj-btn text-sm !px-4 !py-2.5" : "text-sm font-bold underline underline-offset-4"}>
+            {owes ? (t.status === "reserved" ? "Pay to confirm your place →" : "Pay the next part →") : t.status === "released" ? "Join again →" : "View trip →"}
+          </Link>
+          {t.status !== "released" && (
+            <Link to={`/city/rooms/${encodeURIComponent(`trip:${t.tripId}`)}`} className="text-sm font-bold inline-flex items-center gap-1.5">
+              <MessageCircle className="w-4 h-4" aria-hidden="true" /> Group chat
+            </Link>
+          )}
         </div>
-      )}
-      <Link to={`/plan/${t.tripId}`} className={owes ? "kj-btn rounded-full text-xs px-4 py-2 self-start" : "text-sm font-semibold underline underline-offset-4 self-start"}>
-        {owes ? (t.status === "reserved" ? "Pay to confirm your place →" : "Pay the next part →") : t.status === "released" ? "Join again →" : "View trip →"}
-      </Link>
-      {t.status !== "released" && (
-        <Link to={`/city/rooms/${encodeURIComponent(`trip:${t.tripId}`)}`} className="text-sm font-semibold inline-flex items-center gap-1.5 self-start">
-          <MessageCircle className="w-4 h-4" /> Group chat
-        </Link>
-      )}
+      </div>
     </li>
   );
 }
@@ -429,20 +438,20 @@ function YourDetails() {
     }
   }
   return (
-    <form onSubmit={save} className="kj-card p-5 space-y-3">
+    <form onSubmit={save} className="tv-panel p-5 lg:p-6 space-y-4">
       <div>
-        <h2 className="font-semibold">Your details</h2>
+        <h2 className="font-display text-xl">Your details</h2>
         <p className="text-sm text-muted-foreground">Filled in for you whenever you join a trip.</p>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
-        <label className="text-xs text-muted-foreground">Name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="mt-1 w-full rounded-xl bg-secondary/60 ring-hairline px-3 py-2.5 text-sm text-foreground outline-none" />
+        <label className="text-sm font-bold">Name
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="tv-field mt-1.5 font-normal" />
         </label>
-        <label className="text-xs text-muted-foreground">Email
-          <input value={p.email} disabled className="mt-1 w-full rounded-xl bg-secondary/30 ring-hairline px-3 py-2.5 text-sm text-muted-foreground" />
+        <label className="text-sm font-bold">Email
+          <input value={p.email} disabled className="tv-field mt-1.5 font-normal !bg-secondary text-muted-foreground" />
         </label>
-        <label className="text-xs text-muted-foreground">Phone
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" placeholder="0803 123 4567" className="mt-1 w-full rounded-xl bg-secondary/60 ring-hairline px-3 py-2.5 text-sm text-foreground outline-none" />
+        <label className="text-sm font-bold">Phone
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" placeholder="0803 123 4567" className="tv-field mt-1.5 font-normal" />
         </label>
       </div>
       <div className="flex items-center gap-3">

@@ -8,7 +8,7 @@ import { placeId, signup, money } from "@/lib/together";
 import type { PublicPlanResponse } from "@/lib/api";
 
 type Form = NonNullable<PublicPlanResponse["form"]>;
-const input = "w-full rounded-xl bg-secondary px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-signal";
+const input = "tv-field";
 
 export default function SignupExtras({ tripId, form, paymentsEnabled }: { tripId: string; form: Form | null; paymentsEnabled: boolean }) {
   const [pid, setPid] = useState<string | null>(() => placeId(tripId));
@@ -42,13 +42,16 @@ export default function SignupExtras({ tripId, form, paymentsEnabled }: { tripId
   }
 
   return (
-    <div className="kj-card p-5 space-y-5 print:hidden">
+    <div className="tv-panel p-5 lg:p-6 space-y-6 print:hidden">
       {showForm && (
         <div className="space-y-3">
-          <h2 className="font-display text-lg">A few questions from the organiser</h2>
+          <div>
+            <h2 className="font-display text-lg">A few questions from the organiser</h2>
+            <p className="text-sm text-muted-foreground mt-0.5">Only the organiser sees your answers.</p>
+          </div>
           {form!.map((q) => (
             <label key={q.id} className="block text-sm">
-              <span className="block mb-1">{q.label}{q.required ? " *" : ""}</span>
+              <span className="tv-label">{q.label}{q.required ? " *" : ""}</span>
               {q.type === "text" && <input className={input} value={answers[q.id] || ""} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} />}
               {q.type === "choice" && (
                 <select className={input} value={answers[q.id] || ""} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}>
@@ -66,7 +69,7 @@ export default function SignupExtras({ tripId, form, paymentsEnabled }: { tripId
             </label>
           ))}
           {formMsg && <p role="alert" className="text-sm text-red-600">{formMsg}</p>}
-          <button type="button" onClick={sendForm} className="kj-btn w-full text-sm">Send answers</button>
+          <button type="button" onClick={sendForm} className="kj-btn w-full !py-3.5">Send answers</button>
         </div>
       )}
       {showCode && (
@@ -74,12 +77,12 @@ export default function SignupExtras({ tripId, form, paymentsEnabled }: { tripId
           <h2 className="font-display text-lg">Have a discount code?</h2>
           <div className="flex gap-2">
             <input aria-label="Discount code" className={input} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. EARLYBIRD" />
-            <button type="button" disabled={code.length < 3} onClick={applyCode} className="kj-btn-ink text-sm shrink-0">Apply</button>
+            <button type="button" disabled={code.length < 3} onClick={applyCode} className="kj-btn-ink text-sm shrink-0 !px-5">Apply</button>
           </div>
-          {msg && <p role="status" className="text-sm">{msg}</p>}
+          {msg && <p role="status" className="text-sm font-bold">{msg}</p>}
         </div>
       )}
-      {!showCode && st.discountCode && <p className="text-sm">Code <b>{st.discountCode}</b>: {money(st.discountAmount)} off your place.</p>}
+      {!showCode && st.discountCode && <p className="text-sm rounded-[14px] bg-signal/25 px-4 py-3">Code <b>{st.discountCode}</b>: {money(st.discountAmount)} off your place.</p>}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { booking, money, type Bookable } from "@/lib/together";
 import { loadTraveller } from "@/lib/traveller";
 
-const input = "w-full rounded-xl bg-secondary px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-signal";
+const input = "tv-field";
 const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
 export default function BookNow({ experienceId }: { experienceId: string }) {
@@ -35,28 +35,31 @@ export default function BookNow({ experienceId }: { experienceId: string }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="kj-btn-ink w-full">
+      <button type="button" onClick={() => setOpen(true)} className="kj-btn-ink w-full !py-3.5">
         Book now · {money(info.price)} per person
       </button>
     );
   }
   return (
-    <div className="kj-card p-4 space-y-3">
-      <p className="font-semibold">Book now, confirmed straight away</p>
+    <div className="tv-panel p-5 space-y-4">
+      <div>
+        <p className="font-display text-lg">Book now, confirmed straight away</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Pick a date and how many. You get a confirmation code as soon as you pay.</p>
+      </div>
       <div className="grid grid-cols-2 gap-3">
-        <label className="block text-sm">Date<input type="date" min={day(1)} className={`${input} mt-1`} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-        <label className="block text-sm">People
+        <label className="block text-sm font-bold">Date<input type="date" min={day(1)} className={`${input} mt-1`} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="block text-sm font-bold">People
           <select className={`${input} mt-1`} value={qty} onChange={(e) => setQty(Number(e.target.value))}>
             {Array.from({ length: Math.max(0, (info.max || 1) - (info.min || 1) + 1) }, (_, i) => (info.min || 1) + i).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
       </div>
       {typeof info.left === "number" && info.left < (info.max || 0) && <p className="text-xs text-muted-foreground">{info.left} places left on that date.</p>}
-      <label className="block text-sm">Your name<input className={`${input} mt-1`} value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label className="block text-sm">Email for the confirmation<input type="email" className={`${input} mt-1`} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="block text-sm font-bold">Your name<input className={`${input} mt-1`} value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label className="block text-sm font-bold">Email for the confirmation<input type="email" className={`${input} mt-1`} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
-      <button type="button" disabled={busy} onClick={pay} className="kj-btn w-full">{busy ? "Opening Paystack…" : `Pay ${money(info.price * qty)}`}</button>
-      <button type="button" onClick={() => setOpen(false)} className="text-sm underline underline-offset-4">Cancel</button>
+      <button type="button" disabled={busy} onClick={pay} className="kj-btn w-full !py-3.5">{busy ? "Opening Paystack…" : `Pay ${money(info.price * qty)}`}</button>
+      <button type="button" onClick={() => setOpen(false)} className="w-full text-sm underline underline-offset-4">Cancel</button>
     </div>
   );
 }

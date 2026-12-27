@@ -30,33 +30,54 @@ export default function BookingStatus() {
   return (
     <main className="min-h-screen bg-background pb-24">
       <Nav />
-      <div className="mx-auto max-w-xl px-5 pt-10">
-        {err && <p className="kj-card p-6">{err}</p>}
-        {!b && !err && <p className="text-muted-foreground">Checking your payment…</p>}
+      <div className="mx-auto max-w-xl px-4 tv-page-head">
+        {err && (
+          <div className="tv-panel p-6">
+            <h1 className="font-display text-2xl">We couldn't find that booking</h1>
+            <p className="mt-2">{err}</p>
+            <Link to="/wallet" className="kj-btn text-sm mt-5">See my bookings</Link>
+          </div>
+        )}
+        {!b && !err && (
+          <div className="tv-panel p-6 flex items-center gap-3" role="status">
+            <span aria-hidden="true" className="w-6 h-6 rounded-full border-2 border-signal border-t-transparent animate-spin" />
+            <p className="font-display text-lg">Checking your payment…</p>
+          </div>
+        )}
         {b?.status === "confirmed" && (
-          <div className="kj-card p-6">
-            <CheckCircle2 className="w-10 h-10 text-signal" aria-hidden="true" />
-            <h1 className="font-display text-3xl mt-3">You're booked</h1>
-            <p className="mt-2"><b>{b.item}</b> on {when}, for {b.quantity} {b.quantity === 1 ? "person" : "people"}. {money(b.total)} paid.</p>
-            <p className="mt-5 text-sm text-muted-foreground">Confirmation code</p>
-            <p className="font-display text-4xl tracking-wide">{b.code}</p>
-            <p className="text-sm text-muted-foreground mt-4">We've emailed this to you. Show the code on the day.</p>
-            <div className="flex flex-wrap gap-2 mt-6">
-              <Link to="/wallet" className="kj-btn text-sm">See all my bookings</Link>
-              <Link to="/start/explore" className="kj-btn-outline text-sm">Explore Lagos</Link>
+          <div className="tv-panel overflow-hidden">
+            <div className="kj-dark bg-ink text-white p-6 lg:p-8">
+              <CheckCircle2 className="w-9 h-9 text-signal" aria-hidden="true" />
+              <h1 className="font-display text-[40px] leading-none mt-4">You're booked</h1>
+              <p className="mt-3 text-white/90 text-[17px]"><b className="text-white">{b.item}</b> on {when}, for {b.quantity} {b.quantity === 1 ? "person" : "people"}. {money(b.total)} paid.</p>
+            </div>
+            <div className="p-6 lg:p-8">
+              <p className="text-sm text-muted-foreground">Confirmation code</p>
+              <p className="mt-1 inline-block rounded-[14px] bg-signal text-ink px-4 py-2 font-display text-[40px] leading-none tracking-wide tabular-nums">{b.code}</p>
+              <dl className="mt-6 grid grid-cols-3 gap-4 text-sm">
+                <div><dt className="text-muted-foreground">Date</dt><dd className="font-bold mt-0.5">{when.split(",").slice(1).join(",").trim() || when}</dd></div>
+                <div><dt className="text-muted-foreground">People</dt><dd className="font-bold mt-0.5 tabular-nums">{b.quantity}</dd></div>
+                <div><dt className="text-muted-foreground">Paid</dt><dd className="font-bold mt-0.5 tabular-nums">{money(b.total)}</dd></div>
+              </dl>
+              <p className="text-[15px] mt-6">We've emailed this to you. Show the code on the day.</p>
+              <div className="flex flex-wrap gap-2 mt-6">
+                <Link to="/wallet" className="kj-btn text-sm">See all my bookings</Link>
+                <Link to="/start/explore" className="kj-btn-outline text-sm">Explore Lagos</Link>
+              </div>
             </div>
           </div>
         )}
         {b?.status === "pending" && (
-          <div className="kj-card p-6">
+          <div className="tv-panel p-6">
             <h1 className="font-display text-2xl">We haven't seen your payment yet</h1>
             <p className="mt-2 text-muted-foreground">{tries < 6 ? "Checking again in a moment…" : "If you paid, it can take a few minutes. Refresh this page shortly, or check your email."}</p>
           </div>
         )}
         {b?.status === "failed" && (
-          <div className="kj-card p-6">
+          <div className="tv-panel p-6">
             <h1 className="font-display text-2xl">This booking didn't go through</h1>
             <p className="mt-2 text-muted-foreground">You haven't been charged. Try booking again.</p>
+            <Link to="/start/explore" className="kj-btn text-sm mt-5">Find it again</Link>
           </div>
         )}
       </div>
