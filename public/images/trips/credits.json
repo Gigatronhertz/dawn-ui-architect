@@ -1,0 +1,77 @@
+[
+  {
+    "file": "tarkwa-bay-beach.jpg",
+    "trip": "beach-camp",
+    "title": "Tarkwa Bay Beach Front",
+    "author": "Liesel81",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=79165147",
+    "via": "Wikimedia Commons",
+    "changes": "Resized to 1600px wide and recompressed.",
+    "credit": "\"Tarkwa Bay Beach Front\" by Liesel81, CC BY-SA 4.0, via Wikimedia Commons"
+  },
+  {
+    "file": "water-park-slides.jpg",
+    "trip": "water-park",
+    "title": "Water park slides",
+    "author": "rawpixel (uncredited contributor)",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.rawpixel.com/image/6029238/water-park-slides-free-public-domain-cc0-photo",
+    "via": "rawpixel",
+    "note": "Generic water park, not a Lagos park: no openly licensed photo of a Lekki water park was found.",
+    "changes": "Recompressed.",
+    "credit": "\"Water park slides\", CC0, via rawpixel"
+  },
+  {
+    "file": "upside-down-room.jpg",
+    "trip": "upside-down",
+    "title": "Upside Down Room (3)",
+    "author": "Hamaredha",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=107662499",
+    "via": "Wikimedia Commons",
+    "note": "Generic upside-down room (taken at an illusion museum in Erbil), not the Lagos venue: no openly licensed photo of the Victoria Island house was found.",
+    "changes": "Cropped to the top part (removes the venue's sign), resized to 1600px wide and recompressed. This cropped version is shared under CC BY-SA 4.0.",
+    "credit": "\"Upside Down Room (3)\" by Hamaredha, CC BY-SA 4.0, via Wikimedia Commons, cropped"
+  },
+  {
+    "file": "lagos-mural-ojodu-berger.jpg",
+    "trip": "sneaker-art",
+    "title": "Mural Design at Ojodu-Berger, Lagos State, Nigeria",
+    "author": "Oluwaseyi Gbadebo",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Mural_Design_at_Ojdu-Berger,_Lagos_State,_Nigeria.jpg",
+    "via": "Wikimedia Commons",
+    "note": "Real Lagos street mural, at Ojodu-Berger rather than Yaba or Lagos Island.",
+    "changes": "Resized to 1600px wide and recompressed.",
+    "credit": "\"Mural Design at Ojdu-Berger, Lagos State, Nigeria\" by Oluwaseyi Gbadebo, CC BY-SA 4.0, via Wikimedia Commons"
+  },
+  {
+    "file": "lekki-canopy-walk.jpg",
+    "trip": "lekki-conservation",
+    "title": "WLA P1080740 02 (Lekki Conservation Centre canopy walkway)",
+    "author": "Solasly",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=89168428",
+    "via": "Wikimedia Commons",
+    "changes": "Resized to 1600px wide and recompressed.",
+    "credit": "\"WLA P1080740 02\" by Solasly, CC BY-SA 4.0, via Wikimedia Commons"
+  },
+  {
+    "file": "balogun-market-lagos-island.jpg",
+    "trip": "island-food",
+    "title": "Balogun Market, Lagos Island",
+    "author": "Yellowcrunchy",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=63542538",
+    "via": "Wikimedia Commons",
+    "changes": "Resized to 1600px wide and recompressed.",
+    "credit": "\"Balogun Market, Lagos Island\" by Yellowcrunchy, CC BY-SA 4.0, via Wikimedia Commons"
+  }
+]

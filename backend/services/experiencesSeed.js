@@ -14,7 +14,7 @@ const LAGOS_EXPERIENCES_SEED = [
     maxDays: 3,
     category: 'adventure',
     location: 'Tarkwa Bay, Lagos Harbour',
-    imageId: '/__l5e/assets-v1/c684c6d1-d0bf-433b-825f-3ace5a793984/tarkwa.jpg',
+    imageId: '/images/trips/tarkwa-bay-beach.jpg',
     colorFallback: '#2F4A33',
     included: [
       'Return speedboat ride from CMS Marina',
@@ -68,7 +68,7 @@ const LAGOS_EXPERIENCES_SEED = [
     maxDays: 1,
     category: 'leisure',
     location: 'Lekki, Lagos',
-    imageId: '/__l5e/assets-v1/b875a890-360a-40c7-85f4-45ac0740c7a3/lekki.jpg',
+    imageId: '/images/trips/water-park-slides.jpg',
     colorFallback: '#1E5F8E',
     included: [
       'All-day entry + full slide access',
@@ -106,7 +106,7 @@ const LAGOS_EXPERIENCES_SEED = [
     maxDays: 1,
     category: 'culture',
     location: 'Victoria Island, Lagos',
-    imageId: '/__l5e/assets-v1/ff1a25aa-2bef-4984-b31b-0edf756b4c26/vi.jpg',
+    imageId: '/images/trips/upside-down-room.jpg',
     colorFallback: '#8B4513',
     included: [
       'Entry & full room access',
@@ -143,7 +143,7 @@ const LAGOS_EXPERIENCES_SEED = [
     maxDays: 1,
     category: 'culture',
     location: 'Yaba & Lagos Island',
-    imageId: '/__l5e/assets-v1/48baab68-a41a-42b9-829e-d6ebbc396bc4/yaba.jpg',
+    imageId: '/images/trips/lagos-mural-ojodu-berger.jpg',
     colorFallback: '#4A2F45',
     included: [
       'Sneaker gallery entry (Yaba)',
@@ -181,7 +181,7 @@ const LAGOS_EXPERIENCES_SEED = [
     maxDays: 1,
     category: 'nature',
     location: 'Lekki Phase 2, Lagos',
-    imageId: '/__l5e/assets-v1/a4d3ef8d-6700-4247-8b5b-3df249251f0d/lcc.jpg',
+    imageId: '/images/trips/lekki-canopy-walk.jpg',
     colorFallback: '#2A5C2A',
     included: [
       'Centre entry ticket',
@@ -219,7 +219,7 @@ const LAGOS_EXPERIENCES_SEED = [
     maxDays: 2,
     category: 'food',
     location: 'Lagos Island (CMS, Marina, Balogun)',
-    imageId: '/__l5e/assets-v1/f5f03d55-0622-41b1-a538-73152b882f71/balogun.jpg',
+    imageId: '/images/trips/balogun-market-lagos-island.jpg',
     colorFallback: '#B0682F',
     included: [
       'Guided food tour (5 stops, all food covered)',
