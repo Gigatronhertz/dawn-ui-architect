@@ -29,6 +29,7 @@ api.get('/payments/config', (_req, res) => {
     bankLookup: paystack.available(),
     tiers: Object.fromEntries(Object.entries(TIERS).map(([k, v]) => [k, { ...v, amount: premium.LOCKED ? 0 : v.amount, listAmount: v.amount }])),
     feesWaived: premium.LOCKED,
+    organiserFeePercent: require('../services/fees').percent(),
   });
 });
 

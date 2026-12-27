@@ -101,8 +101,11 @@ db.ready.then(() => {
       require('./services/reminders').start();
       require('./services/installmentReminders').start();
       // Pro billing is a premium feature — no agency is charged while it's locked.
-      if (!require('./services/premium').LOCKED) require('./services/subscriptionBilling').start();
-      else console.log('[subscriptionBilling] premium locked — not charging anyone');
+      // Organisers no longer pay a monthly subscription: Karije keeps a fee
+      // from each payout instead (services/fees.js). The monthly charge only
+      // runs if someone deliberately turns it back on.
+      if (process.env.PRO_SUBSCRIPTION === 'on' && !require('./services/premium').LOCKED) require('./services/subscriptionBilling').start();
+      else console.log('[subscriptionBilling] off: organisers pay a fee per payout, not a subscription');
     }
   });
 });

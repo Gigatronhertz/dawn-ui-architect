@@ -341,7 +341,8 @@ router.get('/money', requireAdmin, async (req, res) => {
       collected:   t.collected   + x.collected,
       paidOut:     t.paidOut     + x.paidOut,
       outstanding: t.outstanding + x.outstanding,
-    }), { collected: 0, paidOut: 0, outstanding: 0 });
+      karijeFee:   t.karijeFee   + (x.karijeFee || 0),
+    }), { collected: 0, paidOut: 0, outstanding: 0, karijeFee: 0 });
     res.json({ trips, totals });
   } catch (err) {
     console.error('[admin] GET money failed:', err.message);

@@ -1092,7 +1092,8 @@ router.get('/pro/money', premium.premiumOnly, requireAuth, requireAgent, async (
       collected:   t.collected   + x.collected,
       paidOut:     t.paidOut     + x.paidOut,
       outstanding: t.outstanding + x.outstanding,
-    }), { collected: 0, paidOut: 0, outstanding: 0 });
+      karijeFee:   t.karijeFee   + (x.karijeFee || 0),
+    }), { collected: 0, paidOut: 0, outstanding: 0, karijeFee: 0 });
     res.json({ trips, totals });
   } catch (err) {
     console.error('[api/pro/money]', err.message);
@@ -1212,6 +1213,9 @@ router.get('/pro/billing', requireAuth, requireAgent, async (req, res) => {
       nextChargeAt:   req.agent.subscription_next_charge_at ? Number(req.agent.subscription_next_charge_at) : null,
       failedAttempts: Number(req.agent.subscription_failed_attempts || 0),
       amount:         SUBSCRIPTION_FEE_NGN,
+      // How Karije is paid now: a share of each payout, no subscription.
+      feePercent:     require('../services/fees').percent(),
+      subscriptionOn: process.env.PRO_SUBSCRIPTION === 'on',
       charges: charges.map(c => ({
         amount:    Number(c.amount),
         reference: c.reference,
@@ -1486,9 +1490,8 @@ router.get('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) => 
       reservedUntil:     reservesPlaces ? reservations.reservedUntil(r.created_at, trip) : null,
     })));
 
-    // The trip's money position. For an agency trip the per-head fee is 0, so
-    // dueToOrganiser equals collected — which is exactly the thing worth
-    // showing them plainly.
+    // The trip's money position: what came in, Karije's fee on it, and what
+    // is the agency's — shown to them plainly.
     const money = await ledger.forTrip(trip.id);
 
     res.json({
@@ -2034,7 +2037,6 @@ router.get('/listings', async (req, res) => {
          JOIN agents a ON a.id = t.agent_id
         WHERE t.listed = 1 AND t.status = 'custom'
           AND a.verification_status = 'verified'
-          ${premium.LOCKED ? '' : "AND a.subscription_status != 'suspended'"}
           AND (? = '' OR t.destination = ?)
         ORDER BY t.created_at DESC`,
       [city, city]
@@ -2081,7 +2083,6 @@ router.get('/agencies', async (req, res) => {
          FROM agents a
          JOIN trips t ON t.agent_id = a.id AND t.listed = 1 AND t.status = 'custom'
         WHERE a.verification_status = 'verified'
-          ${premium.LOCKED ? '' : "AND a.subscription_status != 'suspended'"}
         GROUP BY a.id
         ORDER BY trip_count DESC, a.agency_name ASC`
     );

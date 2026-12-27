@@ -3,8 +3,9 @@
  *
  * Karije is the payment rail for every trip planned on the platform: it
  * collects each person's share and disburses it to whoever is running the
- * trip. Karije takes no cut of what travellers pay: agencies pay a monthly
- * subscription, and Karije's own curated trips are Karije's to run. Money spent
+ * trip. On an organiser's trip Karije keeps its fee (services/fees.js, 2% by
+ * default) from the payout; listing is free and there is no subscription.
+ * Karije's own trips are Karije's to run. Money spent
  * at the venue on the day is not Karije's — the ledger stops at the payout.
  *
  * Every figure here is derived from rows in the database rather than stored as
@@ -12,12 +13,14 @@
  * payments and payouts that produced it.
  */
 const db = require('../db/client');
+const fees = require('./fees');
 
 /**
  * Full money position for one trip.
  *
  * collected      — actually received from squad members
- * dueToOrganiser — all of it; Karije takes no cut
+ * karijeFee      — Karije's fee, on an organiser's trip only
+ * dueToOrganiser — collected less the fee
  * paidOut        — released so far (staged payouts included)
  * outstanding    — still to release
  */
@@ -47,7 +50,8 @@ async function forTrip(tripId) {
   );
   const paidOut = Number(payoutRows[0]?.total ?? 0);
 
-  const dueToOrganiser = collected;
+  const karijeFee      = fees.feeFor(trip, collected);
+  const dueToOrganiser = collected - karijeFee;
   const squadSize      = Number(trip.squad_size) || 0;
 
   return {
@@ -55,6 +59,8 @@ async function forTrip(tripId) {
     paidCount,
     squadSize,
     collected,
+    karijeFee,
+    feePercent: trip.agent_id ? fees.percent() : 0,
     dueToOrganiser,
     paidOut,
     outstanding: Math.max(0, dueToOrganiser - paidOut),
@@ -79,7 +85,7 @@ async function forTrip(tripId) {
  */
 async function outstandingTrips({ agentId } = {}) {
   const rows = await db.rawAll(
-    `SELECT t.id, t.title, t.destination, t.status, t.selected_date, t.plan, t.squad_size,
+    `SELECT t.id, t.title, t.destination, t.status, t.selected_date, t.plan, t.squad_size, t.agent_id,
             t.payout_account_name,
             (SELECT COUNT(*)                  FROM participants p       WHERE p.trip_id = t.id AND p.paid = 1) AS paid_count,
             (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.trip_id = t.id)            AS collected,
@@ -97,7 +103,8 @@ async function outstandingTrips({ agentId } = {}) {
       const paidCount   = Number(r.paid_count ?? 0);
       const squadSize   = Number(r.squad_size) || 0;
       const collected   = Number(r.collected ?? 0);
-      const due         = collected;
+      const karijeFee   = fees.feeFor(r, collected);
+      const due         = collected - karijeFee;
       const paidOut    = Number(r.paid_out ?? 0);
       return {
         tripId:      r.id,
@@ -107,6 +114,7 @@ async function outstandingTrips({ agentId } = {}) {
         paidCount,
         squadSize,
         collected,
+        karijeFee,
         dueToOrganiser: due,
         paidOut,
         outstanding: Math.max(0, due - paidOut),
