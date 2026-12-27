@@ -32,7 +32,7 @@ export default function Terms() {
       <div className="mx-auto max-w-2xl px-6 py-16 pb-24">
 
         <h1 className="font-marcellus text-3xl md:text-4xl text-foreground mb-3">Terms of Service</h1>
-        <p className="font-jost font-light text-sm text-muted-foreground mb-12">Last updated: November 2026</p>
+        <p className="font-jost font-light text-sm text-muted-foreground mb-12">Last updated: December 2026</p>
 
         <div className="space-y-10 font-jost font-light text-foreground leading-relaxed">
 
@@ -128,15 +128,18 @@ export default function Terms() {
             </P>
           </Section>
 
-          <Section title="9. Agencies using Karije Pro">
+          <Section title="9. Organisers and agencies selling trips on Karije">
             <P>
-              Travel agencies can subscribe to Karije Pro for trip-building tools, branded trip pages and bookkeeping. Pro is billed
-              monthly; cancelling takes effect at the end of the billing period, with no partial refunds.
+              Trip organisers and travel agencies can list trips on Karije for free, with trip-building tools, branded trip pages,
+              payment reminders and bookkeeping. There is no monthly fee. When Karije pays an organiser for a trip, it keeps a fee
+              of 2% of the money collected for that trip. The fee is shown in the organiser&apos;s dashboard before any payout, and we
+              will give organisers at least 30 days&apos; notice before changing it. Travellers pay the price the organiser sets, with
+              nothing added by Karije.
             </P>
             <P>
-              When an agency&apos;s trip is sold on Karije, the agency is our supplier for that trip under a separate supplier
-              agreement. Karije sells the trip to travellers and pays the agency under that agreement. Agencies must be verified by
-              us before their trips go on sale, and must keep their business and bank details accurate.
+              When an organiser&apos;s trip is sold on Karije, the organiser is our supplier for that trip under a separate supplier
+              agreement. Karije sells the trip to travellers and pays the organiser under that agreement, less the fee above.
+              Organisers must be verified by us before their trips go on sale, and must keep their business and bank details accurate.
             </P>
           </Section>
 

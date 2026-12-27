@@ -1,13 +1,16 @@
 /**
- * Karije's own income, for the admin Revenue tab. Two streams:
+ * Karije's own income, for the admin Revenue tab. Three streams:
  *
- *   subscriptions — Pro agencies' ₦10,000/month (subscription_charges)
+ *   organiserFees — Karije's fee (services/fees.js) on money collected for
+ *                   organisers' trips, counted in the month it was paid in
+ *   subscriptions — the old ₦10,000/month (subscription_charges), now off
  *   aiPlans       — ₦500 packs of AI trip plans (ai_credit_purchases)
  *
  * Everything is derived from the payment rows themselves, same as ledger.js,
  * so no running total can drift. Months are bucketed in Lagos time (UTC+1).
  */
 const db = require('../db/client');
+const fees = require('./fees');
 
 const LAGOS_OFFSET = 3600;
 const month = (col) => `strftime('%Y-%m', ${col} + ${LAGOS_OFFSET}, 'unixepoch')`;
@@ -62,6 +65,15 @@ async function aiPlans() {
   };
 }
 
+/** Money collected for organisers' trips, per month. Karije's fee is a share of it. */
+async function organiserCollected() {
+  return db.rawAll(
+    `SELECT ${month('pp.created_at')} AS m, SUM(pp.amount) AS v
+       FROM participant_payments pp JOIN trips t ON t.id = pp.trip_id
+      WHERE t.agent_id IS NOT NULL GROUP BY m`);
+}
+const feeOn = (collected) => Math.round(num(collected) * fees.percent() / 100);
+
 /** Revenue per stream per month, last 12 months. */
 async function monthly() {
   const subs = await db.rawAll(
@@ -69,6 +81,7 @@ async function monthly() {
       WHERE status = 'success' GROUP BY m`
   );
   const ai = await db.rawAll(`SELECT ${month('created_at')} AS m, SUM(amount) AS v FROM ai_credit_purchases GROUP BY m`);
+  const org = await organiserCollected();
 
   const months = [];
   const d = new Date(Date.now() + LAGOS_OFFSET * 1000);
@@ -79,23 +92,26 @@ async function monthly() {
   }
   const pick = (rows, m) => Math.round(num(rows.find((r) => r.m === m)?.v));
   return months.map((m) => {
-    const row = { month: m, subscriptions: pick(subs, m), aiPlans: pick(ai, m) };
-    return { ...row, total: row.subscriptions + row.aiPlans };
+    const row = { month: m, organiserFees: feeOn(pick(org, m)), subscriptions: pick(subs, m), aiPlans: pick(ai, m) };
+    return { ...row, total: row.organiserFees + row.subscriptions + row.aiPlans };
   });
 }
 
 async function report() {
   const [s, a, m] = await Promise.all([subscriptions(), aiPlans(), monthly()]);
   const now = thisMonth();
-  const current = m.find((x) => x.month === now) || { subscriptions: 0, aiPlans: 0, total: 0 };
+  const current = m.find((x) => x.month === now) || { organiserFees: 0, subscriptions: 0, aiPlans: 0, total: 0 };
+  const collected = (await organiserCollected()).reduce((t, r) => t + num(r.v), 0);
   const allTime = {
+    organiserFees: feeOn(collected),
     subscriptions: s.agencies.reduce((t, x) => t + x.total_paid, 0),
     aiPlans:       a.revenue,
   };
-  allTime.total = allTime.subscriptions + allTime.aiPlans;
+  allTime.total = allTime.organiserFees + allTime.subscriptions + allTime.aiPlans;
   return {
     thisMonth: current,
     allTime,
+    feePercent: fees.percent(),
     subscriptions: s,
     aiPlans: a,
     monthly: m,

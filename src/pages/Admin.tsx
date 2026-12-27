@@ -31,6 +31,8 @@ type MoneyTrip = {
   tripId: string; name: string; destination: string | null; tripDate: string | null;
   paidCount: number; squadSize: number; collected: number;
   dueToOrganiser: number; paidOut: number; outstanding: number;
+  /** Karije's fee on an organiser's trip (services/fees.js). */
+  karijeFee?: number;
   /** All seats filled and paid — the signal for "safe to release the full balance now". */
   readyToDisburse: boolean;
   payoutAccountName: string | null;
@@ -1102,7 +1104,7 @@ function EventsSection({ adminKey }: { adminKey: string }) {
  */
 function MoneySection({ adminKey }: { adminKey: string }) {
   const [trips, setTrips]   = useState<MoneyTrip[]>([]);
-  const [totals, setTotals] = useState({ collected: 0, paidOut: 0, outstanding: 0 });
+  const [totals, setTotals] = useState({ collected: 0, paidOut: 0, outstanding: 0, karijeFee: 0 });
   const [loading, setLoad]  = useState(true);
   const [err, setErr]       = useState("");
   const [openTrip, setOpen] = useState<string | null>(null);
@@ -1120,9 +1122,10 @@ function MoneySection({ adminKey }: { adminKey: string }) {
   return (
     <div className="mx-auto max-w-6xl px-6 py-8">
       {/* Position at a glance */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         {[
           { label: "Collected",       value: totals.collected,   hint: "from squad members" },
+          { label: "Karije's fees",   value: totals.karijeFee ?? 0, hint: "kept from organisers' payouts" },
           { label: "Paid out",        value: totals.paidOut,     hint: "paid to agencies" },
           { label: "Still to pay",    value: totals.outstanding, hint: "owed right now", accent: true },
         ].map(s => (
@@ -1193,8 +1196,9 @@ function MoneySection({ adminKey }: { adminKey: string }) {
 
 type SubStatus = "exempt" | "active" | "past_due" | "suspended";
 type RevenueReport = {
-  thisMonth: { subscriptions: number; aiPlans: number; total: number };
-  allTime:   { subscriptions: number; aiPlans: number; total: number };
+  thisMonth: { organiserFees?: number; subscriptions: number; aiPlans: number; total: number };
+  allTime:   { organiserFees?: number; subscriptions: number; aiPlans: number; total: number };
+  feePercent?: number;
   subscriptions: {
     counts: Record<SubStatus, number>;
     agencies: {
@@ -1208,7 +1212,7 @@ type RevenueReport = {
     plansGenerated: { free: number; credit: number; pro: number };
     purchases: { id: string; email: string | null; amount: number; credits: number; reference: string; created_at: number }[];
   };
-  monthly: { month: string; subscriptions: number; aiPlans: number; total: number }[];
+  monthly: { month: string; organiserFees?: number; subscriptions: number; aiPlans: number; total: number }[];
 };
 
 const SUB_BADGE: Record<SubStatus, string> = {
@@ -1644,7 +1648,8 @@ function RevenueSection({ adminKey }: { adminKey: string }) {
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         {[
           { label: "This month",        value: data.thisMonth.total,         hint: `${naira(data.allTime.total)} all time`, accent: true },
-          { label: "Pro subscriptions", value: data.thisMonth.subscriptions, hint: `${naira(data.allTime.subscriptions)} all time` },
+          { label: `Organiser fees (${data.feePercent ?? 2}%)`, value: data.thisMonth.organiserFees ?? 0, hint: `${naira(data.allTime.organiserFees ?? 0)} all time` },
+          { label: "Pro subscriptions (old)", value: data.thisMonth.subscriptions, hint: `${naira(data.allTime.subscriptions)} all time` },
           { label: "AI plan packs",     value: data.thisMonth.aiPlans,       hint: `${naira(data.allTime.aiPlans)} all time` },
         ].map(s => (
           <div key={s.label} className={`rounded-xl border p-4 ${s.accent ? "border-green-300 bg-green-50" : "border-gray-200 bg-white"}`}>
@@ -1660,12 +1665,13 @@ function RevenueSection({ adminKey }: { adminKey: string }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px]">
             <thead className="bg-gray-50/60">
-              <tr><th className={th}>Month</th><th className={th}>Subscriptions</th><th className={th}>AI packs</th><th className={th}>Total</th></tr>
+              <tr><th className={th}>Month</th><th className={th}>Organiser fees</th><th className={th}>Subscriptions</th><th className={th}>AI packs</th><th className={th}>Total</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {[...data.monthly].reverse().map(m => (
                 <tr key={m.month}>
                   <td className={td}>{fmtMonth(m.month)}</td>
+                  <td className={`${td} tabular-nums`}>{naira(m.organiserFees ?? 0)}</td>
                   <td className={`${td} tabular-nums`}>{naira(m.subscriptions)}</td>
                   <td className={`${td} tabular-nums`}>{naira(m.aiPlans)}</td>
                   <td className={`${td} tabular-nums font-semibold`}>{naira(m.total)}</td>
@@ -1826,9 +1832,10 @@ function TripMoneyDetail({ tripId, adminKey, onChange }: {
 
   return (
     <div className="border-t border-gray-100 p-4 space-y-4 bg-gray-50/60">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
         {[
           ["Collected", data.collected],
+          ["Karije's fee", data.karijeFee ?? 0],
           ["Due to organiser", data.dueToOrganiser],
           ["Already paid out", data.paidOut],
         ].map(([label, value]) => (
