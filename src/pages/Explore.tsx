@@ -21,7 +21,7 @@ import BookNow from "@/components/trip/BookNow";
 import { tripImageUrl } from "@/lib/tripImage";
 import { toVenue, VENUE_VIBES, VIBE_EMOJI, type VenueItem } from "@/lib/attractions";
 import type { NightlifeVenue, EventItem } from "@/lib/experienceTypes";
-import { genderPrices, fromPrice } from "@/lib/experienceTypes";
+import { genderPrices, fromPrice, genderPriceText } from "@/lib/experienceTypes";
 import { TRIP_CATEGORIES } from "@/lib/categories";
 import { Premium } from "@/lib/premium";
 
@@ -166,7 +166,7 @@ function CuratedNightlifeCard({ v, onSelect }: { v: NightlifeVenue; onSelect: ()
       tag={v.vibe}
       title={v.name}
       sub={v.location}
-      price={v.feeNote || (v.feeMax > 0 ? `₦${v.feeMin.toLocaleString()}–₦${v.feeMax.toLocaleString()}` : "Free entry")}
+      price={genderPriceText(v) || v.feeNote || (v.feeMax > 0 ? `₦${v.feeMin.toLocaleString()}–₦${v.feeMax.toLocaleString()}` : "Free entry")}
       onSelect={onSelect}
     />
   );
@@ -242,7 +242,7 @@ function EventCard({ ev, onSelect }: { ev: EventItem; onSelect: () => void }) {
       corner={dateLabel}
       title={ev.name}
       sub={ev.location}
-      price={ev.priceNote || (ev.priceMax > 0 ? `₦${ev.priceMin.toLocaleString()}–₦${ev.priceMax.toLocaleString()}` : "Free")}
+      price={genderPriceText(ev) || ev.priceNote || (ev.priceMax > 0 ? `₦${ev.priceMin.toLocaleString()}–₦${ev.priceMax.toLocaleString()}` : "Free")}
       onSelect={onSelect}
     />
   );
@@ -383,7 +383,7 @@ function NightlifeVenueDetail({ venue, onClose }: { venue: NightlifeVenue; onClo
           <div className="text-right shrink-0">
             <div className="kj-label text-xs text-muted-foreground mb-1">Entry</div>
             <div className="font-marcellus text-base text-foreground">
-              {venue.feeNote || (venue.feeMax > 0 ? `₦${venue.feeMin.toLocaleString()}–₦${venue.feeMax.toLocaleString()}` : "Free entry")}
+              {genderPriceText(venue) || venue.feeNote || (venue.feeMax > 0 ? `₦${venue.feeMin.toLocaleString()}–₦${venue.feeMax.toLocaleString()}` : "Free entry")}
             </div>
           </div>
         </div>
@@ -529,7 +529,7 @@ function EventDetail({ event, onClose }: { event: EventItem; onClose: () => void
           <div>
             <div className="kj-label text-xs text-muted-foreground mb-1">Price</div>
             <div className="font-marcellus text-lg text-foreground">
-              {event.priceNote || (event.priceMax > 0 ? `₦${event.priceMin.toLocaleString()}–₦${event.priceMax.toLocaleString()}` : "Free")}
+              {genderPriceText(event) || event.priceNote || (event.priceMax > 0 ? `₦${event.priceMin.toLocaleString()}–₦${event.priceMax.toLocaleString()}` : "Free")}
             </div>
           </div>
           {event.ticketUrl && (

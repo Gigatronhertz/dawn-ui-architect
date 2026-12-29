@@ -44,7 +44,7 @@ export type Plan = {
 
 export type FeedEvent = {
   kind: "event"; id: string; title: string; body: string; venue: string; date: string | null; at: number | null;
-  image: string | null; ticketUrl: string | null; priceMin: number; priceMax: number; plans: number; saved: boolean;
+  image: string | null; ticketUrl: string | null; priceMin: number; priceMax: number; genderPricing?: boolean; priceMale?: number | null; priceFemale?: number | null; plans: number; saved: boolean;
 };
 export type FeedTrip = {
   kind: "trip"; id: string; title: string; body: string; venue: string; date: string | null; at: number | null;

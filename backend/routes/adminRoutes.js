@@ -749,6 +749,8 @@ router.post('/nightlife', requireAdmin, async (req, res) => {
   try {
     const body = req.body || {};
     const id = body.id || `night_${crypto.randomBytes(6).toString('hex')}`;
+    const gErr = genderPricingError(body);
+    if (gErr) return res.status(400).json({ error: gErr });
     const venue = await db.nightlifeVenues.upsert({ id, ...body });
     res.json({ ok: true, venue });
   } catch (err) {
@@ -760,6 +762,8 @@ router.post('/nightlife', requireAdmin, async (req, res) => {
 // ── PUT /admin/nightlife/:id ─────────────────────────────────────────────────────
 router.put('/nightlife/:id', requireAdmin, async (req, res) => {
   try {
+    const gErr = genderPricingError(req.body);
+    if (gErr) return res.status(400).json({ error: gErr });
     const venue = await db.nightlifeVenues.upsert({ id: req.params.id, ...req.body });
     res.json({ ok: true, venue });
   } catch (err) {
@@ -796,6 +800,8 @@ router.post('/events', requireAdmin, async (req, res) => {
   try {
     const body = req.body || {};
     const id = body.id || `evt_${crypto.randomBytes(6).toString('hex')}`;
+    const gErr = genderPricingError(body);
+    if (gErr) return res.status(400).json({ error: gErr });
     const event = await db.events.upsert({ id, ...body });
     res.json({ ok: true, event });
   } catch (err) {
@@ -807,6 +813,8 @@ router.post('/events', requireAdmin, async (req, res) => {
 // ── PUT /admin/events/:id ──────────────────────────────────────────────────────────
 router.put('/events/:id', requireAdmin, async (req, res) => {
   try {
+    const gErr = genderPricingError(req.body);
+    if (gErr) return res.status(400).json({ error: gErr });
     const event = await db.events.upsert({ id: req.params.id, ...req.body });
     res.json({ ok: true, event });
   } catch (err) {

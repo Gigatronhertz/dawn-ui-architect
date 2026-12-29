@@ -552,7 +552,7 @@ router.get('/feed', optionalAuth, async (req, res) => {
       ...planViews.map(p => ({ ...p, at: p.startsAt, saved: saved.has(`plan:${p.id}`) })),
       ...events.map(e => ({
         kind: 'event', id: e.id, title: e.name, body: e.tagline || '', venue: e.location, date: e.eventDate,
-        at: dayTs(e.eventDate), image: e.imageId || null, ticketUrl: e.ticketUrl, priceMin: e.priceMin, priceMax: e.priceMax,
+        at: dayTs(e.eventDate), image: e.imageId || null, ticketUrl: e.ticketUrl, priceMin: e.priceMin, priceMax: e.priceMax, genderPricing: !!e.genderPricing, priceMale: e.priceMale ?? null, priceFemale: e.priceFemale ?? null,
         plans: plansPerEvent.get(e.id) || 0, saved: saved.has(`event:${e.id}`),
       })),
       ...trips.filter(t => !isPast(t.selected_date)).map(t => {

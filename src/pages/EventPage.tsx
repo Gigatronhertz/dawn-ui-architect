@@ -6,6 +6,7 @@ import { Footer } from "@/components/CTA";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { api } from "@/lib/api";
 import type { EventItem } from "@/lib/experienceTypes";
+import { genderPriceText } from "@/lib/experienceTypes";
 import { tripImageUrl } from "@/lib/tripImage";
 
 function formatEventDate(iso: string | null): string {
@@ -97,7 +98,7 @@ export default function EventPage() {
             </span>
             {!free && (
               <span className="kj-chip !text-white !border-white/30">
-                {event.priceNote || (event.priceMax > 0 ? `₦${event.priceMin.toLocaleString()}–₦${event.priceMax.toLocaleString()}` : "See details")}
+                {genderPriceText(event) || event.priceNote || (event.priceMax > 0 ? `₦${event.priceMin.toLocaleString()}–₦${event.priceMax.toLocaleString()}` : "See details")}
               </span>
             )}
           </div>

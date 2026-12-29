@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import type { EventItem } from "@/lib/experienceTypes";
+import { genderPriceText } from "@/lib/experienceTypes";
 import { tripImageUrl } from "@/lib/tripImage";
 import { BrandIcon } from "@/lib/brandIcons";
 
@@ -56,7 +57,8 @@ export const UpcomingEvents = () => {
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {events.map((ev, i) => {
-            const free = (ev.priceMin ?? 0) === 0 && (ev.priceMax ?? 0) === 0;
+            const byGender = genderPriceText(ev);
+            const free = !byGender && (ev.priceMin ?? 0) === 0 && (ev.priceMax ?? 0) === 0;
             const d = dateParts(ev.eventDate);
             return (
               <Link key={ev.id} to={`/events/${ev.id}`} className={`group kj-card kj-card-hover overflow-hidden flex-col ${i === 2 ? "hidden lg:flex" : "flex"}`}>
@@ -82,6 +84,9 @@ export const UpcomingEvents = () => {
                   </div>
                   {free && (
                     <div className="absolute top-3 right-3 rounded-full bg-white text-ink text-xs font-semibold px-3 py-1">Free</div>
+                  )}
+                  {byGender && (
+                    <div className="absolute top-3 right-3 rounded-full bg-white text-ink text-xs font-semibold px-3 py-1">{byGender}</div>
                   )}
                 </div>
                 <div className="flex items-end gap-3 p-4 md:p-5 flex-1">

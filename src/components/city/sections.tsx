@@ -1,3 +1,4 @@
+import { genderPriceText } from "@/lib/experienceTypes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bookmark, BookmarkCheck, Hand, Share2 } from "lucide-react";
@@ -116,7 +117,7 @@ function FeedCard({ item, signedIn, needProfile, onChange }: { item: FeedItem; s
         </Link>
         <p className="text-sm text-muted-foreground">
           {item.kind === "plan" ? [when(item.startsAt), item.venue].filter(Boolean).join(" · ")
-            : item.kind === "event" ? `${item.priceMin ? `From ${fmtNGN(item.priceMin)}` : "Free entry"}${item.plans ? ` · ${item.plans} plan${item.plans === 1 ? "" : "s"} going` : ""}`
+            : item.kind === "event" ? `${genderPriceText(item) ?? (item.priceMin ? `From ${fmtNGN(item.priceMin)}` : "Free entry")}${item.plans ? ` · ${item.plans} plan${item.plans === 1 ? "" : "s"} going` : ""}`
             : `${item.perPerson ? `${fmtNGN(item.perPerson)} per person · ` : ""}pay in full or monthly`}
         </p>
       </div>

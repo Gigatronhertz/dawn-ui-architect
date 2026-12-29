@@ -345,6 +345,14 @@ const MIGRATIONS = [
   `ALTER TABLE experiences ADD COLUMN price_female   INTEGER`,
   // What a traveller picked on such a trip: 'male' or 'female'.
   `ALTER TABLE participants ADD COLUMN gender TEXT`,
+  // Same option on nightlife venues and events (shown on the site; they are
+  // not paid through Karije).
+  `ALTER TABLE nightlife_venues ADD COLUMN gender_pricing INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE nightlife_venues ADD COLUMN price_male     INTEGER`,
+  `ALTER TABLE nightlife_venues ADD COLUMN price_female   INTEGER`,
+  `ALTER TABLE events ADD COLUMN gender_pricing INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE events ADD COLUMN price_male     INTEGER`,
+  `ALTER TABLE events ADD COLUMN price_female   INTEGER`,
   // Phase 15 — the attractions table started as a bare name+fee price sheet
   // for the AI planner; a real Lagos places import (Sept 2026) needs it to
   // carry a photo and contact details too, same as any other venue.
@@ -1806,6 +1814,16 @@ function parseExpRow(row) {
   };
 }
 
+/** Save the "Different prices for men and women" fields of a row (experiences, nightlife_venues, events). */
+async function saveGenderPricing(table, x) {
+  const m = Number(x.priceMale) > 0 ? Math.round(Number(x.priceMale)) : null;
+  const f = Number(x.priceFemale) > 0 ? Math.round(Number(x.priceFemale)) : null;
+  await client.execute({
+    sql: `UPDATE ${table} SET gender_pricing = ?, price_male = ?, price_female = ? WHERE id = ?`,
+    args: [x.genderPricing && m && f ? 1 : 0, m, f, x.id],
+  });
+}
+
 // ── Nightlife venue helpers ─────────────────────────────────────────────────
 
 function parseNightlifeRow(row) {
@@ -1821,6 +1839,9 @@ function parseNightlifeRow(row) {
     feeMin:        Number(row.fee_min),
     feeMax:        Number(row.fee_max),
     feeNote:       row.fee_note || null,
+    genderPricing: Boolean(row.gender_pricing) && Number(row.price_male) > 0 && Number(row.price_female) > 0,
+    priceMale:     row.price_male != null ? Number(row.price_male) : null,
+    priceFemale:   row.price_female != null ? Number(row.price_female) : null,
     weeklyProgram: JSON.parse(row.weekly_program || '[]'),
     state:         row.state,
     published:     Boolean(row.published),
@@ -1877,6 +1898,7 @@ async function upsertNightlifeVenue(v) {
       ],
     });
   }
+  await saveGenderPricing('nightlife_venues', v);
   return raw('SELECT * FROM nightlife_venues WHERE id = ?', [v.id]).then(parseNightlifeRow);
 }
 
@@ -1901,6 +1923,9 @@ function parseEventRow(row) {
     priceMin:      Number(row.price_min),
     priceMax:      Number(row.price_max),
     priceNote:     row.price_note || null,
+    genderPricing: Boolean(row.gender_pricing) && Number(row.price_male) > 0 && Number(row.price_female) > 0,
+    priceMale:     row.price_male != null ? Number(row.price_male) : null,
+    priceFemale:   row.price_female != null ? Number(row.price_female) : null,
     ticketUrl:     row.ticket_url || null,
     state:         row.state,
     published:     Boolean(row.published),
@@ -1965,6 +1990,7 @@ async function upsertEvent(e) {
       ],
     });
   }
+  await saveGenderPricing('events', e);
   return raw('SELECT * FROM events WHERE id = ?', [e.id]).then(parseEventRow);
 }
 

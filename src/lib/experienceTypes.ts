@@ -50,6 +50,13 @@ export function fromPrice(e: Pick<Experience, 'pricePerPersonPerDay' | 'genderPr
   return g ? Math.min(g.male, g.female) : e.pricePerPersonPerDay;
 }
 
+/** "Men ₦X · Women ₦Y" for anything with men's and women's prices, else null. */
+export function genderPriceText(x: { genderPricing?: boolean; priceMale?: number | null; priceFemale?: number | null }): string | null {
+  if (!(x.genderPricing && Number(x.priceMale) > 0 && Number(x.priceFemale) > 0)) return null;
+  const n = (v: number) => `₦${Math.round(v).toLocaleString("en-NG")}`;
+  return `Men ${n(Number(x.priceMale))} · Women ${n(Number(x.priceFemale))}`;
+}
+
 export interface AIPlan {
   title: string;
   tagline: string;
@@ -108,6 +115,10 @@ export interface NightlifeVenue {
   feeMin: number;
   feeMax: number;
   feeNote: string | null;
+  /** "Different prices for men and women": shown instead of the range. */
+  genderPricing?: boolean;
+  priceMale?: number | null;
+  priceFemale?: number | null;
   /** What's on which night, e.g. Wednesday → Karaoke, Friday → Party Night. */
   weeklyProgram: WeeklyProgramEntry[];
   state: string;
@@ -129,6 +140,9 @@ export const EMPTY_NIGHTLIFE_VENUE: Omit<NightlifeVenue, 'id' | 'createdAt' | 'u
   feeMin:        0,
   feeMax:        0,
   feeNote:       null,
+  genderPricing: false,
+  priceMale:     null,
+  priceFemale:   null,
   weeklyProgram: [],
   state:         'Lagos',
   published:     true,
@@ -150,6 +164,10 @@ export interface EventItem {
   priceMin: number;
   priceMax: number;
   priceNote: string | null;
+  /** "Different prices for men and women": shown instead of the range. */
+  genderPricing?: boolean;
+  priceMale?: number | null;
+  priceFemale?: number | null;
   ticketUrl: string | null;
   state: string;
   published: boolean;
@@ -172,6 +190,9 @@ export const EMPTY_EVENT: Omit<EventItem, 'id' | 'createdAt' | 'updatedAt'> = {
   priceMin:      0,
   priceMax:      0,
   priceNote:     null,
+  genderPricing: false,
+  priceMale:     null,
+  priceFemale:   null,
   ticketUrl:     null,
   state:         'Lagos',
   published:     true,

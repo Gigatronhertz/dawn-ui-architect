@@ -21,6 +21,7 @@ import {
   type EventItem,
   EMPTY_EVENT,
   EVENT_CATEGORIES,
+  genderPriceText,
 } from "@/lib/experienceTypes";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
@@ -849,7 +850,7 @@ function NightlifeSection({ adminKey }: { adminKey: string }) {
 
               <div className="flex items-center justify-between mt-3">
                 <span className="text-xs font-mono text-gray-800">
-                  {v.feeMax > 0 ? `₦${v.feeMin.toLocaleString()}–₦${v.feeMax.toLocaleString()}` : "Free entry"}
+                  {genderPriceText(v) ?? (v.feeMax > 0 ? `₦${v.feeMin.toLocaleString()}–₦${v.feeMax.toLocaleString()}` : "Free entry")}
                 </span>
                 <span className="text-[10px] text-gray-400">{v.state}</span>
               </div>
@@ -3036,6 +3037,25 @@ function NightlifeForm({
             <label className={labelCls}>Fee note <span className="text-gray-400 normal-case font-normal">(optional, overrides the range shown)</span></label>
             <input value={form.feeNote || ""} onChange={e => set("feeNote", e.target.value || null)} className={inp} placeholder="Free before 10pm, ₦5,000 after" />
           </div>
+          <div className="rounded-xl border border-gray-200 p-3">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-900 cursor-pointer">
+              <input type="checkbox" checked={!!form.genderPricing} onChange={e => set("genderPricing", e.target.checked)} className="h-4 w-4" />
+              Different prices for men and women
+            </label>
+            {form.genderPricing && (
+              <div className="grid grid-cols-2 gap-4 mt-3">
+                <div>
+                  <label className={labelCls}>Men (₦)</label>
+                  <input type="number" min={0} value={form.priceMale ?? ""} onChange={e => set("priceMale", e.target.value === "" ? null : Number(e.target.value))} className={inp} placeholder="e.g. 10000" />
+                </div>
+                <div>
+                  <label className={labelCls}>Women (₦)</label>
+                  <input type="number" min={0} value={form.priceFemale ?? ""} onChange={e => set("priceFemale", e.target.value === "" ? null : Number(e.target.value))} className={inp} placeholder="e.g. 5000" />
+                </div>
+                <p className="col-span-2 text-[11px] text-gray-500">Shown on the site instead of the fee range.</p>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className={section}>
@@ -3195,6 +3215,25 @@ function EventForm({
           <div>
             <label className={labelCls}>Price note <span className="text-gray-400 normal-case font-normal">(optional, overrides the range shown)</span></label>
             <input value={form.priceNote || ""} onChange={e => set("priceNote", e.target.value || null)} className={inp} placeholder="Free entry, or ₦10,000 VIP" />
+          </div>
+          <div className="rounded-xl border border-gray-200 p-3">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-900 cursor-pointer">
+              <input type="checkbox" checked={!!form.genderPricing} onChange={e => set("genderPricing", e.target.checked)} className="h-4 w-4" />
+              Different prices for men and women
+            </label>
+            {form.genderPricing && (
+              <div className="grid grid-cols-2 gap-4 mt-3">
+                <div>
+                  <label className={labelCls}>Men (₦)</label>
+                  <input type="number" min={0} value={form.priceMale ?? ""} onChange={e => set("priceMale", e.target.value === "" ? null : Number(e.target.value))} className={inp} placeholder="e.g. 10000" />
+                </div>
+                <div>
+                  <label className={labelCls}>Women (₦)</label>
+                  <input type="number" min={0} value={form.priceFemale ?? ""} onChange={e => set("priceFemale", e.target.value === "" ? null : Number(e.target.value))} className={inp} placeholder="e.g. 5000" />
+                </div>
+                <p className="col-span-2 text-[11px] text-gray-500">Shown on the site instead of the price range.</p>
+              </div>
+            )}
           </div>
           <div>
             <label className={labelCls}>Ticket link <span className="text-gray-400 normal-case font-normal">(optional)</span></label>
