@@ -338,6 +338,13 @@ const MIGRATIONS = [
   // Phase 14 — a nightlife venue's weekly line-up (Wednesday karaoke, Friday
   // party night, etc.), shown when someone opens the venue's detail view.
   `ALTER TABLE nightlife_venues ADD COLUMN weekly_program TEXT NOT NULL DEFAULT '[]'`,
+  // Trips that charge men and women different prices (admin: "Different
+  // prices for men and women"). Off by default; the single price still applies.
+  `ALTER TABLE experiences ADD COLUMN gender_pricing INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE experiences ADD COLUMN price_male     INTEGER`,
+  `ALTER TABLE experiences ADD COLUMN price_female   INTEGER`,
+  // What a traveller picked on such a trip: 'male' or 'female'.
+  `ALTER TABLE participants ADD COLUMN gender TEXT`,
   // Phase 15 — the attractions table started as a bare name+fee price sheet
   // for the AI planner; a real Lagos places import (Sept 2026) needs it to
   // carry a photo and contact details too, same as any other venue.
@@ -1512,13 +1519,13 @@ async function adoptUserPlansByEmail(userId, email) {
 
 // ── Participant helpers ────────────────────────────────────────────────────
 
-async function insertParticipant({ id, trip_id, name, email, wa_number, wants_reminders, user_id }) {
+async function insertParticipant({ id, trip_id, name, email, wa_number, wants_reminders, user_id, gender }) {
   await client.execute({
-    sql: `INSERT INTO participants (id, trip_id, name, email, wa_number, wants_reminders, user_id)
-          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO participants (id, trip_id, name, email, wa_number, wants_reminders, user_id, gender)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       id, trip_id, name ?? null, email ?? null, wa_number ?? null,
-      wants_reminders ? 1 : 0, user_id ?? null,
+      wants_reminders ? 1 : 0, user_id ?? null, gender ?? null,
     ],
   });
 }
@@ -1776,6 +1783,9 @@ function parseExpRow(row) {
     tagline:              row.tagline,
     description:          row.description,
     pricePerPersonPerDay: Number(row.price_per_person_per_day),
+    genderPricing:        Boolean(row.gender_pricing) && Number(row.price_male) > 0 && Number(row.price_female) > 0,
+    priceMale:            row.price_male != null ? Number(row.price_male) : null,
+    priceFemale:          row.price_female != null ? Number(row.price_female) : null,
     maxDays:              Number(row.max_days),
     category:             row.category,
     location:             row.location,
@@ -2044,6 +2054,11 @@ async function upsertExperience(exp) {
       ],
     });
   }
+  const gp = !!exp.genderPricing && Number(exp.priceMale) > 0 && Number(exp.priceFemale) > 0;
+  await client.execute({
+    sql: 'UPDATE experiences SET gender_pricing = ?, price_male = ?, price_female = ? WHERE id = ?',
+    args: [gp ? 1 : 0, Number(exp.priceMale) > 0 ? Math.round(Number(exp.priceMale)) : null, Number(exp.priceFemale) > 0 ? Math.round(Number(exp.priceFemale)) : null, exp.id],
+  });
   return raw('SELECT * FROM experiences WHERE id = ?', [exp.id]).then(parseExpRow);
 }
 

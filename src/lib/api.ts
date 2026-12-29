@@ -53,6 +53,8 @@ export type TripPlan = {
     included:     string[];
     groupMin:     number;
     groupMax:     number;
+    /** Men's and women's prices per person, when the trip has them. */
+    genderPrices?: { male: number; female: number } | null;
   } | null;
 };
 
@@ -146,6 +148,8 @@ export type PublicPlanResponse = {
     included:     string[];
     groupMin:     number;
     groupMax:     number;
+    /** Men's and women's prices per person, when the trip has them. */
+    genderPrices?: { male: number; female: number } | null;
   } | null;
   /** Headcount the squad must reach for the trip to run. Null when not applicable. */
   groupMin: number | null;
@@ -703,7 +707,7 @@ export const api = {
    */
   joinPlan: (
     tripId: string,
-    opts: { name?: string; email?: string; waNumber?: string; remindMe?: boolean } = {},
+    opts: { name?: string; email?: string; waNumber?: string; remindMe?: boolean; gender?: "male" | "female" } = {},
   ) =>
     post<{ ok: boolean; count: number; participantId: string; reservedUntil?: number | null; alreadyIn?: boolean }>(
       `/api/public/plan/${tripId}/join`,
@@ -712,6 +716,7 @@ export const api = {
         email:    opts.email    || null,
         waNumber: opts.waNumber || null,
         remindMe: !!opts.remindMe,
+        gender:   opts.gender   || null,
       },
       // Signed in: the place goes on their account.
       session.get() ? bearer(session.get()!) : undefined,

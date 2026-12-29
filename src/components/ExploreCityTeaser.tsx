@@ -8,6 +8,7 @@ import { tripImageUrl } from "@/lib/tripImage";
 type Trip = {
   id: string; name: string; category: string; location: string; maxDays: number;
   pricePerPersonPerDay: number; imageId: string; colorFallback: string;
+  genderPricing?: boolean; priceMale?: number | null; priceFemale?: number | null;
 };
 
 const label = (cat: string) => TRIP_CATEGORIES.find((c) => c.value === cat)?.label ?? cat;
@@ -71,7 +72,7 @@ export const ExploreCityTeaser = () => {
                 </p>
                 <div className="flex items-center justify-between gap-3 pt-2 mt-1 border-t border-white/20">
                   <p className="text-base font-semibold leading-tight">
-                    {naira(t.pricePerPersonPerDay)}
+                    {t.genderPricing && t.priceMale && t.priceFemale ? `Men ${naira(t.priceMale)} · Women ${naira(t.priceFemale)}` : naira(t.pricePerPersonPerDay)}
                     <span className="block text-xs font-normal text-white/70">/person · day</span>
                   </p>
                   <span className="kj-arrow w-11 h-11" aria-hidden="true">→</span>

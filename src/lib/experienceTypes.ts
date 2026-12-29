@@ -14,6 +14,10 @@ export interface Experience {
   tagline: string;
   description: string;
   pricePerPersonPerDay: number;
+  /** "Different prices for men and women": when on, these replace the single price. */
+  genderPricing?: boolean;
+  priceMale?: number | null;
+  priceFemale?: number | null;
   maxDays: number;
   category: 'adventure' | 'culture' | 'nature' | 'leisure' | 'food' | 'nightlife';
   location: string;
@@ -33,6 +37,19 @@ export interface Experience {
   updatedAt?: number;
 }
 
+/** Men's and women's prices per person per day, or null when the trip has one price. */
+export function genderPrices(e: Pick<Experience, 'genderPricing' | 'priceMale' | 'priceFemale'>): { male: number; female: number } | null {
+  return e.genderPricing && Number(e.priceMale) > 0 && Number(e.priceFemale) > 0
+    ? { male: Number(e.priceMale), female: Number(e.priceFemale) }
+    : null;
+}
+
+/** The lowest price a person can pay per day: the single price, or the lower of men's and women's. */
+export function fromPrice(e: Pick<Experience, 'pricePerPersonPerDay' | 'genderPricing' | 'priceMale' | 'priceFemale'>): number {
+  const g = genderPrices(e);
+  return g ? Math.min(g.male, g.female) : e.pricePerPersonPerDay;
+}
+
 export interface AIPlan {
   title: string;
   tagline: string;
@@ -48,6 +65,9 @@ export const EMPTY_EXPERIENCE: Omit<Experience, 'id' | 'createdAt' | 'updatedAt'
   tagline:              '',
   description:          '',
   pricePerPersonPerDay: 0,
+  genderPricing:        false,
+  priceMale:            null,
+  priceFemale:          null,
   maxDays:              1,
   category:             'leisure',
   location:             '',

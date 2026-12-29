@@ -20,6 +20,7 @@ import { useReveal } from "@/lib/reveal";
 import { api, type AgencyListing } from "@/lib/api";
 import { LAGOS_EXPERIENCES } from "@/data/experiences";
 import type { Experience } from "@/lib/experienceTypes";
+import { genderPrices, fromPrice } from "@/lib/experienceTypes";
 import { PHOTO_CREDITS, OBUDU_PHOTO, CARNIVAL_PHOTO } from "@/lib/photos";
 import { ORGANISER_PHOTO_CREDITS, OLUMO_ROCK_PHOTO, WATERFALL_GROUP_PHOTO, HILLTOP_GROUP_PHOTO, IDANRE_SUMMIT_PHOTO } from "@/lib/organiserPhotos";
 import { DanfoDrawing, Doodle, RoadLine, Stamp } from "@/components/home/Drawings";
@@ -165,7 +166,9 @@ export default function Index() {
               {i === 0 ? <h2 id="h-run" className="kh-card-head">Trips we run</h2> : null}
               <h3 className="kh-card-trip">{t.name}</h3>
               <p className="kh-card-sub">{t.location}</p>
-              <p className="kh-card-price"><b>{naira(t.pricePerPersonPerDay)}</b> a person, or {naira(Math.ceil(t.pricePerPersonPerDay / 3))} a month</p>
+              {genderPrices(t)
+                ? <p className="kh-card-price">Men <b>{naira(genderPrices(t)!.male)}</b> · Women <b>{naira(genderPrices(t)!.female)}</b></p>
+                : <p className="kh-card-price"><b>{naira(t.pricePerPersonPerDay)}</b> a person, or {naira(Math.ceil(t.pricePerPersonPerDay / 3))} a month</p>}
               <img src={photoOf(t)} alt="" aria-hidden="true" loading="lazy" className="kh-card-thumb" />
               <Link to="/start/explore?view=list&tab=ours" className="kh-card-act">See the trip</Link>
             </div>
@@ -213,7 +216,7 @@ function Board({ trips, org }: { trips: Experience[]; org: AgencyListing[] }) {
     price: t.perPerson, href: t.href,
   }));
   const ourRows: Row[] = trips.slice(0, 6).map((t) => ({
-    key: t.id, name: t.name, who: "Karije", where: t.location.split(",")[0].split("(")[0].trim(), when: "Any Saturday", price: t.pricePerPersonPerDay, href: "/start/explore?view=list&tab=ours",
+    key: t.id, name: t.name, who: "Karije", where: t.location.split(",")[0].split("(")[0].trim(), when: "Any Saturday", price: fromPrice(t), href: "/start/explore?view=list&tab=ours",
   }));
   return (
     <section className="kh-board-sec" aria-labelledby="h-board">
@@ -295,7 +298,7 @@ function Tickets({ trips }: { trips: Experience[] }) {
   const [pick, setPick] = useState(options[0]?.id);
   const [months, setMonths] = useState(3);
   const trip = options.find((t) => t.id === pick) || options[0];
-  const price = trip?.pricePerPersonPerDay || 0;
+  const price = trip ? fromPrice(trip) : 0;
   const monthly = Math.ceil(price / months);
 
   const [orgPrice, setOrgPrice] = useState(150000);

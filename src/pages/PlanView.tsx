@@ -595,8 +595,10 @@ function JoinSection({
   tripId, initialCount, initialPaidCount, initialTotalCollected, initialNames,
   perPerson, squadSize, groupMin, paymentsEnabled, justPaid, selectedDate,
   installmentsEnabled, installmentMinMonths, installmentMaxMonths, installmentMinAmount,
-  payFor, reservesPlaces, initialConfirmedCount, past, priceBlock, openSignal, onStatus,
+  payFor, reservesPlaces, initialConfirmedCount, past, priceBlock, openSignal, onStatus, genderPrices,
 }: {
+  /** A trip with men's and women's prices: travellers choose when they join. */
+  genderPrices?: { male: number; female: number } | null;
   /** The trip's date has passed: nobody new can join. */
   past: boolean;
   /** Joining reserves a place until the first payment confirms it. */
@@ -632,6 +634,7 @@ function JoinSection({
   const [nameInput, setNameInput]     = useState("");
   const [emailInput, setEmailInput]   = useState("");
   const [phoneInput, setPhoneInput]   = useState("");
+  const [gender, setGender]           = useState<"male" | "female" | null>(null);
   const [error, setError]             = useState("");
   // Details we already have (account or this device): joining is one tap.
   const [known, setKnown]             = useState(false);
@@ -731,11 +734,18 @@ function JoinSection({
       setError("Add your name and email — your receipt and trip updates go there.");
       return;
     }
+    if (genderPrices && !gender) {
+      setEditing(true);
+      setJoinState("name-input");
+      setError("Choose male or female: this trip has a different price for each.");
+      return;
+    }
     setJoinState("loading");
     setError("");
     setAlreadyJoined(false);
     try {
       const { count: newCount, participantId: pid, reservedUntil } = await api.joinPlan(tripId, {
+        gender:   gender || undefined,
         name:     nameInput.trim()  || undefined,
         email:    emailInput.trim() || undefined,
         waNumber: phone || undefined,
@@ -929,6 +939,19 @@ function JoinSection({
             We use this to send your receipt and let you know if anything about the trip changes. We'll remember it for next time.
           </p>
           </>)}
+
+          {genderPrices && (
+            <div role="radiogroup" aria-label="Your price" className="grid grid-cols-2 gap-2">
+              {(["male", "female"] as const).map(g => (
+                <button key={g} type="button" role="radio" aria-checked={gender === g}
+                  onClick={() => { setGender(g); setError(""); }}
+                  className={`rounded-[18px] border-2 px-3 py-2.5 text-left transition ${gender === g ? "border-foreground bg-secondary" : "border-line-strong hover:border-foreground/60"}`}>
+                  <span className="block text-sm font-bold">{g === "male" ? "Male" : "Female"}</span>
+                  <span className="block text-sm tabular-nums">{fmtNGN(genderPrices[g])}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="flex gap-2">
             <button onClick={() => handleJoin(false)} className={`${btnPrimary} flex-1`}>
@@ -1249,8 +1272,14 @@ export default function PlanView() {
   const priceBlock = data && cb ? (
     <div>
       <div className="flex items-baseline gap-2 flex-wrap">
-        <span className="font-display text-[40px] leading-none tabular-nums">{fmtNGN(cb.per_person)}</span>
-        <span className="text-muted-foreground">per person</span>
+        {data.curated?.genderPrices ? (
+          <span className="font-display text-[28px] leading-tight tabular-nums">Men {fmtNGN(data.curated.genderPrices.male)} · Women {fmtNGN(data.curated.genderPrices.female)}</span>
+        ) : (
+          <>
+            <span className="font-display text-[40px] leading-none tabular-nums">{fmtNGN(cb.per_person)}</span>
+            <span className="text-muted-foreground">per person</span>
+          </>
+        )}
       </div>
       {data.currency && data.currency !== "NGN" && data.currencies && (
         <div className="text-sm mt-1.5">About <b>{money(fromNaira(cb.per_person, data.currency, data.currencies), data.currency)}</b>{data.paymentsEnabled ? ", charged in naira" : ""}</div>
@@ -1463,6 +1492,7 @@ export default function PlanView() {
                   priceBlock={priceBlock}
                   openSignal={openSignal}
                   onStatus={setJoinStatus}
+                  genderPrices={data.curated?.genderPrices || null}
                 />
               )}
 

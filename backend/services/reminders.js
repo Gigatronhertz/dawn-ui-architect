@@ -10,7 +10,7 @@
  * attempt, so the organiser's chase list shows who has been nudged and when.
  */
 const db = require('../db/client');
-const { remindersOn } = require('./collection');
+const { remindersOn, priceFor } = require('./collection');
 const reservations = require('./reservations');
 const { sendPaymentReminderEmail, available: emailAvailable } = require('./email');
 
@@ -67,7 +67,7 @@ function messageFor({ tone, name, tripName, perPerson, link, daysLeft }) {
 /** Everyone whose next reminder is due right now. */
 async function findDue(now = Math.floor(Date.now() / 1000)) {
   const rows = await db.rawAll(
-    `SELECT p.id, p.trip_id, p.name, p.email, p.wa_number,
+    `SELECT p.id, p.trip_id, p.name, p.email, p.wa_number, p.gender, p.discount_amount,
             p.reminders_sent, p.last_reminded_at, p.created_at,
             t.plan, t.selected_date, t.status, t.agent_id, t.intake_json, t.collection_tier,
             t.managed_status, t.managed_price, t.reservation_hours
@@ -96,7 +96,8 @@ async function findDue(now = Math.floor(Date.now() / 1000)) {
  */
 async function remindOne(row, { payBase }) {
   const plan      = row.plan ? JSON.parse(row.plan) : null;
-  const perPerson = plan?.cost_breakdown?.per_person || 0;
+  // This traveller's own price (men's/women's price, less any discount code).
+  const perPerson = priceFor(row, row) || plan?.cost_breakdown?.per_person || 0;
   const tripName  = plan?.curated?.name || plan?.days?.length ? (plan?.curated?.name || 'your trip') : 'your trip';
   // Straight to paying, not to the plan page with a Pay button on it. The
   // backend resolves this to a live Paystack checkout when it's clicked.
@@ -151,7 +152,7 @@ const MANUAL_COOLDOWN = 60 * 60;   // one hour, in seconds
  */
 async function remindNow(participantId) {
   const row = await db.raw(
-    `SELECT p.id, p.trip_id, p.name, p.email, p.wa_number, p.paid, p.released_at,
+    `SELECT p.id, p.trip_id, p.name, p.email, p.wa_number, p.gender, p.discount_amount, p.paid, p.released_at,
             p.reminders_sent, p.last_reminded_at, p.created_at,
             t.plan, t.selected_date, t.status, t.agent_id, t.intake_json, t.collection_tier,
             t.managed_status, t.managed_price, t.reservation_hours

@@ -12,6 +12,10 @@ export interface Experience {
   tagline: string;
   description: string;
   pricePerPersonPerDay: number; // in NGN
+  /** "Different prices for men and women" (set in admin); these replace the single price. */
+  genderPricing?: boolean;
+  priceMale?: number | null;
+  priceFemale?: number | null;
   maxDays: number;              // hard cap — can't book this experience for more than N days
   category: "adventure" | "culture" | "nature" | "leisure" | "food" | "nightlife";
   location: string;

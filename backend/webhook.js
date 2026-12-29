@@ -3,7 +3,7 @@ const { Router } = require('express');
 const { verifyPayment, initializeWebPayment } = require('./services/paystack');
 const { sendPaymentReceiptEmail } = require('./services/email');
 const db = require('./db/client');
-const { collects, perPersonPrice } = require('./services/collection');
+const { collects, priceFor } = require('./services/collection');
 const { safeEqual } = require('./services/rateLimit');
 
 const router = Router();
@@ -45,11 +45,11 @@ router.get('/pay/:participantId', async (req, res) => {
       return res.redirect(`${planUrl}?payerr=nopay`);
     }
     const { targetAmount, chargeAmount } = await db.participants.computeCharge(
-      participant, perPersonPrice(trip), { payInFull: req.query.full === '1' }
+      participant, priceFor(trip, participant), { payInFull: req.query.full === '1' }
     );
     if (!participant.email) return res.redirect(`${planUrl}?payerr=email`);
     if (!chargeAmount || chargeAmount <= 0) {
-      console.warn('[pay] no amount to charge', participant.id, { price: perPersonPrice(trip) });
+      console.warn('[pay] no amount to charge', participant.id, { price: priceFor(trip, participant) });
       return res.redirect(`${planUrl}?payerr=amount`);
     }
 

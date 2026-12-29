@@ -516,10 +516,18 @@ router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs
     }
   }
 
+  // A trip priced differently for men and women needs to know which price applies.
+  let gender = null;
+  if (collection.genderPrices(trip)) {
+    gender = collection.GENDERS.includes(body.gender) ? body.gender : null;
+    if (!gender) return res.status(400).json({ error: 'Choose male or female: this trip has a different price for each.', code: 'GENDER_REQUIRED' });
+  }
+
   const participantId = uuid();
   await db.participants.insert({
     id:              participantId,
     trip_id:         trip.id,
+    gender,
     name:            name?.trim() || null,
     email:           cleanEmail || null,
     wa_number:       cleanWa || null,
@@ -2420,7 +2428,13 @@ async function createCuratedTrip({ experienceId, days, squadSize, userId }) {
   if (!exp) return null;
 
   const cappedDays = Math.min(days, exp.maxDays || 1);
-  const perPerson  = exp.pricePerPersonPerDay * cappedDays;
+  // Men's and women's prices, when the trip has them. The plan's single
+  // per-person figure is then the lower one ("from ₦…"); what each traveller
+  // pays follows what they pick when they join (collection.perPersonPrice).
+  const genderPrices = exp.genderPricing
+    ? { male: exp.priceMale * cappedDays, female: exp.priceFemale * cappedDays }
+    : null;
+  const perPerson  = genderPrices ? Math.min(genderPrices.male, genderPrices.female) : exp.pricePerPersonPerDay * cappedDays;
   const total      = perPerson * squadSize;
 
   // Day 1 uses the base schedule; later days fall back to it unless the
@@ -2465,6 +2479,7 @@ async function createCuratedTrip({ experienceId, days, squadSize, userId }) {
           // afterwards, a squad already collecting keeps the terms they saw.
           groupMin:     exp.groupMin,
           groupMax:     exp.groupMax,
+          genderPrices,
         },
       }),
       JSON.stringify({ curatedId: exp.id, days: cappedDays, squadSize }),

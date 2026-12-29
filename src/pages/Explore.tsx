@@ -21,6 +21,7 @@ import BookNow from "@/components/trip/BookNow";
 import { tripImageUrl } from "@/lib/tripImage";
 import { toVenue, VENUE_VIBES, VIBE_EMOJI, type VenueItem } from "@/lib/attractions";
 import type { NightlifeVenue, EventItem } from "@/lib/experienceTypes";
+import { genderPrices, fromPrice } from "@/lib/experienceTypes";
 import { TRIP_CATEGORIES } from "@/lib/categories";
 import { Premium } from "@/lib/premium";
 
@@ -564,7 +565,7 @@ function ExperienceCard({ exp, onSelect, mine }: { exp: Experience; onSelect: ()
       corner={mine ? placeLabel(mine) : exp.maxDays === 1 ? "1 day" : `Up to ${exp.maxDays} days`}
       title={exp.name}
       sub={exp.location}
-      price={`${formatNGN(exp.pricePerPersonPerDay)} a day each`}
+      price={genderPrices(exp) ? `Men ${formatNGN(genderPrices(exp)!.male)} · Women ${formatNGN(genderPrices(exp)!.female)}` : `${formatNGN(exp.pricePerPersonPerDay)} a day each`}
       onSelect={onSelect}
     />
   );
@@ -1704,8 +1705,11 @@ export default function Explore() {
     if (p.kind === "people") navigate("/connect?tab=free");
   }
 
-  const totalCost       = selected ? selected.pricePerPersonPerDay * days * squadSize : 0;
-  const perPersonTotal  = selected ? selected.pricePerPersonPerDay * days : 0;
+  // A trip with men's and women's prices: the squad total is an estimate at
+  // the lower price; each traveller pays their own price when they join.
+  const selGender       = selected ? genderPrices(selected) : null;
+  const totalCost       = selected ? fromPrice(selected) * days * squadSize : 0;
+  const perPersonTotal  = selected ? fromPrice(selected) * days : 0;
 
   // ── Step: Browse ─────────────────────────────────────────────────────────
   if (step === "browse" && view === "map" && tab !== "own") {
@@ -2004,8 +2008,18 @@ export default function Explore() {
               </div>
               <div className="flex flex-col gap-0.5">
                 <dt className="sr-only">Price</dt>
-                <dd className="font-display text-2xl md:text-3xl text-signal leading-none">{formatNGN(selected.pricePerPersonPerDay)}</dd>
-                <dd className="text-sm text-signal/85">/person · day</dd>
+                {selGender ? (
+                  <>
+                    <dd className="font-display text-xl md:text-2xl text-signal leading-tight">Men {formatNGN(selGender.male)}</dd>
+                    <dd className="font-display text-xl md:text-2xl text-signal leading-tight">Women {formatNGN(selGender.female)}</dd>
+                    <dd className="text-sm text-signal/85">/person · day</dd>
+                  </>
+                ) : (
+                  <>
+                    <dd className="font-display text-2xl md:text-3xl text-signal leading-none">{formatNGN(selected.pricePerPersonPerDay)}</dd>
+                    <dd className="text-sm text-signal/85">/person · day</dd>
+                  </>
+                )}
               </div>
             </dl>
             <a href="#configure" className="kj-btn justify-between w-full sm:w-auto sm:self-start sm:min-w-[320px] text-base py-4">
@@ -2144,8 +2158,9 @@ export default function Explore() {
                 {/* Price breakdown */}
                 <div className="border-t border-border pt-4 space-y-2">
                   <div className="text-xs font-jost font-light text-muted-foreground">
-                    {formatNGN(selected.pricePerPersonPerDay)} × {days}{" "}
-                    {days === 1 ? "day" : "days"} × {squadSize} people
+                    {selGender
+                      ? <>Men {formatNGN(selGender.male * days)} · Women {formatNGN(selGender.female * days)} each{days > 1 ? ` for ${days} days` : ""}. Total below is at the lower price.</>
+                      : <>{formatNGN(selected.pricePerPersonPerDay)} × {days}{" "}{days === 1 ? "day" : "days"} × {squadSize} people</>}
                   </div>
                   <div className="flex items-baseline justify-between">
                     <span className="text-xs font-jost font-light text-muted-foreground">
@@ -2157,7 +2172,7 @@ export default function Explore() {
                   </div>
                   <div className="flex justify-between text-xs font-jost font-light text-muted-foreground">
                     <span>Per person</span>
-                    <span className="font-medium text-foreground">{formatNGN(perPersonTotal)}</span>
+                    <span className="font-medium text-foreground">{selGender ? `Men ${formatNGN(selGender.male * days)} · Women ${formatNGN(selGender.female * days)}` : formatNGN(perPersonTotal)}</span>
                   </div>
                 </div>
 

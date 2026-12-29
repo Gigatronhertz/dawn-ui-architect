@@ -1,3 +1,4 @@
+import { fromPrice } from "@/lib/experienceTypes";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Minus, Plus } from "lucide-react";
@@ -94,7 +95,7 @@ function ShareCalculator({ trips, trip, setTrip }: { trips: Trip[]; trip: Trip; 
 
 export default function Pricing() {
   const [trips, setTrips] = useState<Trip[]>(() => LAGOS_EXPERIENCES.slice(0, 4).map((e) => ({
-    id: e.id, name: e.name, location: e.location, perDay: e.pricePerPersonPerDay, maxDays: Math.max(1, e.maxDays), image: art(e.imageId, 900, 600),
+    id: e.id, name: e.name, location: e.location, perDay: fromPrice(e), maxDays: Math.max(1, e.maxDays), image: art(e.imageId, 900, 600),
   })));
   const [trip, setTrip] = useState<Trip>(trips[0]);
   useReveal([trips.length]);
@@ -102,8 +103,8 @@ export default function Pricing() {
   useEffect(() => {
     document.title = "Pricing · Karije";
     api.getListings("Lagos").then((d) => {
-      const live = (d.experiences ?? []).filter((e) => e.pricePerPersonPerDay > 0).slice(0, 4).map((e) => ({
-        id: e.id, name: e.name, location: e.location, perDay: e.pricePerPersonPerDay, maxDays: Math.max(1, e.maxDays), image: art(e.imageId, 900, 600),
+      const live = (d.experiences ?? []).filter((e) => fromPrice(e) > 0).slice(0, 4).map((e) => ({
+        id: e.id, name: e.name, location: e.location, perDay: fromPrice(e), maxDays: Math.max(1, e.maxDays), image: art(e.imageId, 900, 600),
       }));
       if (live.length) { setTrips(live); setTrip(live[0]); }
     }).catch(() => {});

@@ -756,7 +756,7 @@ router.post('/public/plan/:tripId/discount', limit({ name: 'discount', max: 20, 
     return res.status(404).json({ error: "That code doesn't work on this trip." });
   }
   if (d.max_uses != null && Number(d.used) >= Number(d.max_uses)) return res.status(409).json({ error: 'That code has been used up.' });
-  const price = collection.perPersonPrice(trip);
+  const price = collection.perPersonPrice(trip, null, p);
   const off = Math.min(price - 100, d.percent_off != null ? Math.round(price * Number(d.percent_off) / 100) : Number(d.amount_off));
   if (!(off > 0)) return res.status(409).json({ error: "That code doesn't work on this trip." });
   // Claim a use first, so two people can't both take the last one.

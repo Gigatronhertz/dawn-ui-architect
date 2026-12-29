@@ -659,7 +659,9 @@ function ExperiencesSection({ adminKey }: { adminKey: string }) {
               <div className="flex items-center justify-between mt-3">
                 <div>
                   <span className="font-mono text-sm text-gray-800">
-                    ₦{exp.pricePerPersonPerDay.toLocaleString()}
+                    {exp.genderPricing && exp.priceMale && exp.priceFemale
+                      ? `M ₦${Number(exp.priceMale).toLocaleString()} · F ₦${Number(exp.priceFemale).toLocaleString()}`
+                      : `₦${exp.pricePerPersonPerDay.toLocaleString()}`}
                   </span>
                   <span className="text-[10px] text-gray-400">/p·day</span>
                 </div>
@@ -2818,7 +2820,27 @@ function ExperienceForm({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls}>Price per person per day (₦)</label>
-              <input type="number" min={0} value={form.pricePerPersonPerDay} onChange={e => set("pricePerPersonPerDay", Number(e.target.value))} className={inp} />
+              <input type="number" min={0} value={form.pricePerPersonPerDay} onChange={e => set("pricePerPersonPerDay", Number(e.target.value))} className={inp} disabled={!!form.genderPricing} />
+              {form.genderPricing && <p className="text-[11px] text-gray-400 mt-1">Not used: the men's and women's prices below apply.</p>}
+            </div>
+            <div className="col-span-2 rounded-xl border border-gray-200 p-3">
+              <label className="flex items-center gap-2 text-sm font-medium text-gray-900 cursor-pointer">
+                <input type="checkbox" checked={!!form.genderPricing} onChange={e => set("genderPricing", e.target.checked)} className="h-4 w-4" />
+                Different prices for men and women
+              </label>
+              {form.genderPricing && (
+                <div className="grid grid-cols-2 gap-4 mt-3">
+                  <div>
+                    <label className={labelCls}>Men, per person per day (₦)</label>
+                    <input type="number" min={0} value={form.priceMale ?? ""} onChange={e => set("priceMale", e.target.value === "" ? null : Number(e.target.value))} className={inp} placeholder="e.g. 40000" />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Women, per person per day (₦)</label>
+                    <input type="number" min={0} value={form.priceFemale ?? ""} onChange={e => set("priceFemale", e.target.value === "" ? null : Number(e.target.value))} className={inp} placeholder="e.g. 30000" />
+                  </div>
+                  <p className="col-span-2 text-[11px] text-gray-500">Travellers pick male or female when they join, and pay that price. The site shows both.</p>
+                </div>
+              )}
             </div>
             <div>
               <label className={labelCls}>Max days (hard cap)</label>

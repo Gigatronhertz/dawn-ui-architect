@@ -36,16 +36,34 @@ function collects(trip) {
   return tripKind(trip) !== 'friend' || managedAccepted(trip);
 }
 
-/** What one traveller pays: Karije's quoted price on a trip it books, else the plan's. */
-function perPersonPrice(trip, plan) {
+/**
+ * A Karije trip priced differently for men and women: { male, female } per
+ * person, snapshotted onto the trip when it was created. Null otherwise.
+ */
+function genderPrices(trip, plan) {
+  const p = plan || parseJson(trip.plan);
+  const g = p?.curated?.genderPrices;
+  return g && Number(g.male) > 0 && Number(g.female) > 0 ? { male: Number(g.male), female: Number(g.female) } : null;
+}
+const GENDERS = ['male', 'female'];
+
+/**
+ * What one traveller pays: Karije's quoted price on a trip it books, else the
+ * plan's. On a trip with men's and women's prices, the price for the
+ * traveller's choice; with no choice made yet there is no price (0), so
+ * nobody is charged until they say which.
+ */
+function perPersonPrice(trip, plan, participant) {
   if (managedAccepted(trip)) return Number(trip.managed_price);
   const p = plan || parseJson(trip.plan);
+  const g = genderPrices(trip, p);
+  if (g) return GENDERS.includes(participant?.gender) ? g[participant.gender] : 0;
   return Number(p?.cost_breakdown?.per_person) || 0;
 }
 
 /** What this traveller pays: the trip's price less any discount code they used. */
 function priceFor(trip, participant) {
-  const base = perPersonPrice(trip);
+  const base = perPersonPrice(trip, null, participant);
   const off = Number(participant?.discount_amount) || 0;
   return off > 0 ? Math.max(0, base - off) : base;
 }
@@ -82,4 +100,4 @@ function installmentSettings(trip, now = Date.now()) {
   };
 }
 
-module.exports = { TIERS, tripKind, collects, managedAccepted, perPersonPrice, priceFor, remindersOn, installmentSettings, parseJson };
+module.exports = { TIERS, GENDERS, genderPrices, tripKind, collects, managedAccepted, perPersonPrice, priceFor, remindersOn, installmentSettings, parseJson };

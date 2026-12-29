@@ -653,10 +653,19 @@ router.get('/experiences', requireAdmin, async (req, res) => {
   }
 });
 
+/** "Different prices for men and women" needs both prices. */
+function genderPricingError(b) {
+  if (!b || !b.genderPricing) return null;
+  if (!(Number(b.priceMale) > 0) || !(Number(b.priceFemale) > 0)) return 'Enter both the men\'s and the women\'s price, or untick "Different prices for men and women".';
+  return null;
+}
+
 // ── POST /admin/experiences ────────────────────────────────────────────────────
 router.post('/experiences', requireAdmin, async (req, res) => {
   try {
     const body = req.body || {};
+    const gErr = genderPricingError(body);
+    if (gErr) return res.status(400).json({ error: gErr });
     const id   = body.id || `exp_${crypto.randomBytes(6).toString('hex')}`;
     const exp  = { id, ...body };
     const created = await db.experiences.upsert(exp);
@@ -670,6 +679,8 @@ router.post('/experiences', requireAdmin, async (req, res) => {
 // ── PUT /admin/experiences/:id ─────────────────────────────────────────────────
 router.put('/experiences/:id', requireAdmin, async (req, res) => {
   try {
+    const gErr = genderPricingError(req.body);
+    if (gErr) return res.status(400).json({ error: gErr });
     const exp = { id: req.params.id, ...req.body };
     const updated = await db.experiences.upsert(exp);
     res.json({ ok: true, experience: updated });
