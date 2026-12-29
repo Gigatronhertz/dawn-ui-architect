@@ -350,6 +350,60 @@ router.get('/money', requireAdmin, async (req, res) => {
   }
 });
 
+// ── GET /admin/planned-trips ───────────────────────────────────────────────────
+// Every trip planned from a Karije listing: who planned it, who's in, what's
+// been paid, and the two switches admin controls (monthly payments, and the
+// planner's Organiser view).
+router.get('/planned-trips', requireAdmin, async (req, res) => {
+  try {
+    const rows = await db.rawAll(
+      `SELECT t.id, t.title, t.destination, t.status, t.selected_date, t.plan, t.squad_size, t.created_at, t.monthly_off, t.user_id,
+              u.email AS owner_email, u.name AS owner_name, u.organiser_tools,
+              (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.released_at IS NULL) AS joined,
+              (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.paid = 1) AS paid_count,
+              (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.trip_id = t.id) AS collected
+         FROM trips t LEFT JOIN users u ON u.id = t.user_id
+        WHERE t.status = 'curated' AND t.agent_id IS NULL
+        ORDER BY t.created_at DESC LIMIT 300`);
+    res.json({ trips: rows.map((r) => {
+      const plan = r.plan ? JSON.parse(r.plan) : null;
+      return {
+        tripId: r.id, name: r.title || plan?.curated?.name || r.destination || 'Trip',
+        kind: plan?.curated?.kind === 'event' ? 'event' : 'trip',
+        date: r.selected_date || null, squadSize: Number(r.squad_size) || null, createdAt: Number(r.created_at),
+        joined: Number(r.joined), paidCount: Number(r.paid_count), collected: Number(r.collected),
+        monthlyOff: !!r.monthly_off,
+        owner: r.user_id ? { id: r.user_id, email: r.owner_email || null, name: r.owner_name || null, organiserTools: !!r.organiser_tools } : null,
+      };
+    }) });
+  } catch (err) {
+    console.error('[admin] GET planned-trips failed:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── POST /admin/trips/:id/monthly   Body: { off: boolean } ─────────────────────
+router.post('/trips/:id/monthly', requireAdmin, async (req, res) => {
+  try {
+    const n = await db.exec('UPDATE trips SET monthly_off = ? WHERE id = ?', [req.body?.off ? 1 : 0, req.params.id]);
+    if (!n) return res.status(404).json({ error: 'Trip not found.' });
+    res.json({ ok: true, monthlyOff: !!req.body?.off });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── POST /admin/users/:id/organiser   Body: { on: boolean } ────────────────────
+router.post('/users/:id/organiser', requireAdmin, async (req, res) => {
+  try {
+    const n = await db.exec('UPDATE users SET organiser_tools = ? WHERE id = ?', [req.body?.on ? 1 : 0, req.params.id]);
+    if (!n) return res.status(404).json({ error: 'User not found.' });
+    res.json({ ok: true, organiserTools: !!req.body?.on });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── GET /admin/money/:tripId ───────────────────────────────────────────────────
 // One trip's position, plus every payout recorded against it.
 router.get('/money/:tripId', requireAdmin, async (req, res) => {

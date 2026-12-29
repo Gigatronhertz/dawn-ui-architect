@@ -1873,7 +1873,8 @@ router.get('/auth/plans', requireAuth, async (req, res) => {
     paidCount:        Number(t.paid_count         ?? 0),
     totalCollected:   Number(t.total_collected    ?? 0),
   }));
-  return res.json({ plans });
+  const me = await db.users.get(uid);
+  return res.json({ plans, organiserTools: !!me?.organiser_tools });
 });
 
 // GET /api/auth/plans/:tripId/squad
@@ -1913,6 +1914,126 @@ router.get('/auth/plans/:tripId/squad', requireAuth, async (req, res) => {
     });
   } catch (err) {
     console.error('[api/auth/squad]', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/auth/plans/:tripId/payments
+// The payments overview for someone running a trip they planned: switched on
+// per person by admin ("Organiser view"). Everyone who joined, what they chose,
+// what they've paid, and their ticket code.
+router.get('/auth/plans/:tripId/payments', requireAuth, async (req, res) => {
+  try {
+    const trip = await db.trips.get(req.params.tripId);
+    if (!trip) return res.status(404).json({ error: 'Plan not found.' });
+    if (trip.user_id !== req.user.uid) return res.status(403).json({ error: 'This is not your plan.' });
+    const me = await db.users.get(req.user.uid);
+    if (!me?.organiser_tools) return res.status(403).json({ error: 'The payments overview is not switched on for your account. Ask Karije to turn on Organiser view.', code: 'NOT_ORGANISER' });
+    const plan = trip.plan ? JSON.parse(trip.plan) : null;
+    const rows = await db.rawAll(
+      `SELECT p.*, (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.participant_id = p.id) AS paid_amount
+         FROM participants p WHERE p.trip_id = ? ORDER BY p.created_at ASC`, [trip.id]);
+    const people = rows.map((p) => {
+      const price = collection.priceFor(trip, p) || Number(p.amount) || 0;
+      const paidAmount = Number(p.paid_amount || 0);
+      return {
+        name: p.name || null, email: p.email || null, phone: p.wa_number || null,
+        gender: p.gender || null,
+        status: p.paid ? 'paid' : p.released_at ? 'released' : paidAmount > 0 ? (p.payment_plan === 'installment' ? 'paying_monthly' : 'part_paid') : 'not_paid',
+        price, paidAmount,
+        ticketCode: p.ticket_code || null,
+        joinedAt: Number(p.created_at), paidAt: p.paid_at ? Number(p.paid_at) : null,
+      };
+    });
+    const live = people.filter((x) => x.status !== 'released');
+    res.json({
+      tripId: trip.id,
+      name: trip.title || plan?.curated?.name || trip.destination || 'Trip',
+      kind: plan?.curated?.kind === 'event' ? 'event' : 'trip',
+      date: trip.selected_date || null,
+      squadSize: Number(trip.squad_size) || null,
+      genderPrices: collection.genderPrices(trip),
+      monthly: collection.installmentSettings(trip).enabled,
+      totals: {
+        joined: live.length,
+        paidInFull: live.filter((x) => x.status === 'paid').length,
+        collected: people.reduce((t, x) => t + x.paidAmount, 0),
+        expected: live.reduce((t, x) => t + x.price, 0),
+        men: live.filter((x) => x.gender === 'male').length,
+        women: live.filter((x) => x.gender === 'female').length,
+      },
+      people,
+    });
+  } catch (err) {
+    console.error('[api/auth/payments]', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/auth/plans/:tripId   Body: { squadSize?, selectedDate? }
+// The person who planned it can change the group size and date later.
+router.patch('/auth/plans/:tripId', requireAuth, async (req, res) => {
+  try {
+    const trip = await db.trips.get(req.params.tripId);
+    if (!trip) return res.status(404).json({ error: 'Plan not found.' });
+    if (trip.user_id !== req.user.uid) return res.status(403).json({ error: 'This is not your plan.' });
+    const plan = trip.plan ? JSON.parse(trip.plan) : {};
+    const b = req.body || {};
+    const sets = [], args = [];
+    if (b.squadSize !== undefined) {
+      const n = Math.round(Number(b.squadSize));
+      const min = 1, max = Number(plan?.curated?.groupMax) || 500;
+      if (!(n >= min && n <= max)) return res.status(400).json({ error: `Choose between ${min} and ${max} people.` });
+      const joined = (await db.raw('SELECT COUNT(*) AS c FROM participants WHERE trip_id = ? AND released_at IS NULL', [trip.id]))?.c || 0;
+      if (n < Number(joined)) return res.status(400).json({ error: `${joined} people have already joined, so the group can't be smaller than that.` });
+      sets.push('squad_size = ?'); args.push(n);
+      if (plan?.cost_breakdown) {
+        const pp = Number(plan.cost_breakdown.per_person) || 0;
+        plan.cost_breakdown = { ...plan.cost_breakdown, total: pp * n, activities_total: pp * n };
+        sets.push('plan = ?'); args.push(JSON.stringify(plan));
+      }
+    }
+    if (b.selectedDate !== undefined) {
+      const d = b.selectedDate ? String(b.selectedDate) : null;
+      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return res.status(400).json({ error: 'That date does not look right.' });
+      sets.push('selected_date = ?'); args.push(d);
+    }
+    if (!sets.length) return res.status(400).json({ error: 'Nothing to change.' });
+    await db.raw(`UPDATE trips SET ${sets.join(', ')} WHERE id = ?`, [...args, trip.id]);
+    const t = await db.trips.get(trip.id);
+    res.json({ ok: true, squadSize: Number(t.squad_size), selectedDate: t.selected_date || null });
+  } catch (err) {
+    console.error('[api/auth/plans patch]', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/auth/plans/:tripId
+// The person who planned it can delete it, as long as nobody has paid anything.
+router.delete('/auth/plans/:tripId', requireAuth, async (req, res) => {
+  try {
+    const trip = await db.trips.get(req.params.tripId);
+    if (!trip) return res.status(404).json({ error: 'Plan not found.' });
+    if (trip.user_id !== req.user.uid) return res.status(403).json({ error: 'This is not your plan.' });
+    const paid = (await db.raw('SELECT COALESCE(SUM(amount),0) AS s FROM participant_payments WHERE trip_id = ?', [trip.id]))?.s || 0;
+    if (Number(paid) > 0) return res.status(409).json({ error: 'People have already paid for this, so it can\'t be deleted. Contact Karije to cancel it and refund them.', code: 'HAS_PAYMENTS' });
+    await db.raw('DELETE FROM participants WHERE trip_id = ?', [trip.id]);
+    await db.raw('DELETE FROM trips WHERE id = ?', [trip.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[api/auth/plans delete]', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/tickets/:code — a ticket, shown at the door. No contact details.
+router.get('/tickets/:code', async (req, res) => {
+  try {
+    const t = await require('../services/tickets').publicTicket(req.params.code);
+    if (!t) return res.status(404).json({ error: 'Ticket not found.' });
+    res.json({ ticket: t });
+  } catch (err) {
+    console.error('[api/tickets]', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -2490,6 +2611,8 @@ async function createCuratedTrip({ experienceId, days, squadSize, userId }) {
       tripId,
     ]
   );
+
+  if (exp.monthlyOff) await db.raw('UPDATE trips SET monthly_off = 1 WHERE id = ?', [tripId]);
 
   // Shared without an account: the creator gets the key that lets them claim it.
   const ownerKey = userId ? null : ownership.newOwnerKey();

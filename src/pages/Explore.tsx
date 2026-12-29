@@ -1591,6 +1591,9 @@ export default function Explore() {
   const [shareTripId, setShareTripId] = useState<string | null>(null);
   const [sharePrep, setSharePrep]     = useState(false);
   const shareId = savedId || shareTripId;
+  // A share link holds the group size and days it was made with: change either
+  // and the next share makes a fresh one, so it never goes out with old numbers.
+  useEffect(() => { setShareTripId(null); }, [days, squadSize, selected?.id]);
 
   async function openShare() {
     setStep("share");

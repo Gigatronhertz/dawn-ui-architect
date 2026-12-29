@@ -31,6 +31,8 @@ import Flights from "./pages/Flights.tsx";
 import BookingStatus from "./pages/BookingStatus.tsx";
 import Marketplace from "./pages/Marketplace.tsx";
 import OrganiserProfile from "./pages/OrganiserProfile.tsx";
+import PlanPayments from "./pages/PlanPayments.tsx";
+import TicketPage from "./pages/TicketPage.tsx";
 import ProFlyer from "./pages/ProFlyer.tsx";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 
@@ -68,6 +70,8 @@ const App = () => (
             <Route path="/start/trip" element={<Start />} />
             <Route path="/start/explore" element={<Explore />} />
             <Route path="/my-plans" element={<MyPlans />} />
+            <Route path="/my-plans/:tripId/payments" element={<PlanPayments />} />
+            <Route path="/ticket/:code" element={<TicketPage />} />
             <Route path="/plan/:tripId" element={<PlanView />} />
             <Route path="/demo" element={<Demo />} />
             <Route path="/pro" element={<ProDemo />} />

@@ -85,6 +85,8 @@ const MONTH = 30 * 24 * 60 * 60 * 1000;
 function installmentSettings(trip, now = Date.now()) {
   const off = { enabled: false, minMonths: 2, maxMonths: 2, minAmount: null };
   if (!trip || !collects(trip)) return off;
+  // Turned off by admin for this trip (or the Karije listing it came from).
+  if (Number(trip.monthly_off)) return off;
   const agency = tripKind(trip) === 'agency';
   if (agency && !trip.installments_enabled) return off;
   const minMonths = agency ? Math.max(2, Number(trip.installment_min_months) || 2) : 2;

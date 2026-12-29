@@ -162,6 +162,12 @@ async function processPayment(reference) {
       }
     })();
 
+    // Paid in full: their ticket, by email.
+    if (paid) {
+      require('./services/tickets').issue(participant.id)
+        .catch((err) => console.warn('[processPayment] ticket failed:', err.message));
+    }
+
     return true;
   }
 

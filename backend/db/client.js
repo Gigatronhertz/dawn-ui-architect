@@ -356,6 +356,17 @@ const MIGRATIONS = [
   // Whether a Karije listing is worded as a trip or an event on the site
   // ("Plan this event", "Join this event").
   `ALTER TABLE experiences ADD COLUMN kind TEXT NOT NULL DEFAULT 'trip'`,
+  // Admin can turn monthly payments off for a Karije listing (copied onto each
+  // trip made from it) or for one trip already shared.
+  `ALTER TABLE experiences ADD COLUMN monthly_off INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE trips ADD COLUMN monthly_off INTEGER NOT NULL DEFAULT 0`,
+  // Admin switches on "Organiser view" for a user: a payments overview of the
+  // trips they planned, in My Plans.
+  `ALTER TABLE users ADD COLUMN organiser_tools INTEGER NOT NULL DEFAULT 0`,
+  // A traveller's ticket, issued when their place is paid in full.
+  `ALTER TABLE participants ADD COLUMN ticket_code    TEXT`,
+  `ALTER TABLE participants ADD COLUMN ticket_sent_at INTEGER`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_ticket ON participants(ticket_code)`,
   // Phase 15 — the attractions table started as a bare name+fee price sheet
   // for the AI planner; a real Lagos places import (Sept 2026) needs it to
   // carry a photo and contact details too, same as any other venue.
@@ -1798,6 +1809,7 @@ function parseExpRow(row) {
     priceMale:            row.price_male != null ? Number(row.price_male) : null,
     priceFemale:          row.price_female != null ? Number(row.price_female) : null,
     kind:                 row.kind === 'event' ? 'event' : 'trip',
+    monthlyOff:           Boolean(row.monthly_off),
     maxDays:              Number(row.max_days),
     category:             row.category,
     location:             row.location,
@@ -2084,7 +2096,7 @@ async function upsertExperience(exp) {
       ],
     });
   }
-  await client.execute({ sql: 'UPDATE experiences SET kind = ? WHERE id = ?', args: [exp.kind === 'event' ? 'event' : 'trip', exp.id] });
+  await client.execute({ sql: 'UPDATE experiences SET kind = ?, monthly_off = ? WHERE id = ?', args: [exp.kind === 'event' ? 'event' : 'trip', exp.monthlyOff ? 1 : 0, exp.id] });
   const gp = !!exp.genderPricing && Number(exp.priceMale) > 0 && Number(exp.priceFemale) > 0;
   await client.execute({
     sql: 'UPDATE experiences SET gender_pricing = ?, price_male = ?, price_female = ? WHERE id = ?',

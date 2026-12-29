@@ -26,7 +26,7 @@ import {
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
-type Tab = "experiences" | "nightlife" | "events" | "attractions" | "money" | "agents" | "revenue" | "risk" | "bookings" | "received" | "community";
+type Tab = "experiences" | "planned" | "nightlife" | "events" | "attractions" | "money" | "agents" | "revenue" | "risk" | "bookings" | "received" | "community";
 
 type MoneyTrip = {
   tripId: string; name: string; destination: string | null; tripDate: string | null;
@@ -1251,6 +1251,74 @@ type ReceivedPayment = {
 };
 
 /** Every payment as it lands — recorded automatically from Paystack. */
+type PlannedTrip = {
+  tripId: string; name: string; kind: "trip" | "event"; date: string | null; squadSize: number | null; createdAt: number;
+  joined: number; paidCount: number; collected: number; monthlyOff: boolean;
+  owner: { id: string; email: string | null; name: string | null; organiserTools: boolean } | null;
+};
+
+/** Trips people planned from Karije listings, with the switches admin controls on each. */
+function PlannedTripsSection({ adminKey }: { adminKey: string }) {
+  const [trips, setTrips] = useState<PlannedTrip[] | null>(null);
+  const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
+  const load = useCallback(() => {
+    apiFetch<{ trips: PlannedTrip[] }>("/admin/planned-trips", adminKey).then(d => setTrips(d.trips)).catch(e => setErr(e.message));
+  }, [adminKey]);
+  useEffect(() => { load(); }, [load]);
+
+  async function setMonthly(t: PlannedTrip, off: boolean) {
+    try {
+      await apiFetch(`/admin/trips/${t.tripId}/monthly`, adminKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ off }) });
+      setTrips(prev => prev?.map(x => x.tripId === t.tripId ? { ...x, monthlyOff: off } : x) ?? null);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
+  }
+  async function setOrganiser(t: PlannedTrip, on: boolean) {
+    if (!t.owner) return;
+    try {
+      await apiFetch(`/admin/users/${t.owner.id}/organiser`, adminKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+      setTrips(prev => prev?.map(x => x.owner?.id === t.owner!.id ? { ...x, owner: { ...x.owner!, organiserTools: on } } : x) ?? null);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
+  }
+
+  if (!trips) return <div className="mx-auto max-w-6xl px-6 py-8 text-sm text-gray-400">{err || "Loading…"}</div>;
+  const needle = q.trim().toLowerCase();
+  const rows = needle ? trips.filter(t => [t.name, t.owner?.email, t.owner?.name].some(v => (v || "").toLowerCase().includes(needle))) : trips;
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-8 space-y-4">
+      <p className="text-sm text-gray-600">Every trip someone planned from one of your listings. Turn monthly payments off for a trip, or switch on Organiser view for the person who planned it: they then see a Payments page for their trips in My Plans.</p>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by trip or planner's email" className="w-full max-w-md rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+      {rows.length === 0 ? <p className="text-sm text-gray-500">No planned trips yet.</p> : (
+        <div className="space-y-2">
+          {rows.map(t => (
+            <div key={t.tripId} className="bg-white border border-gray-200 rounded-xl p-4 flex flex-wrap gap-4 items-start justify-between">
+              <div className="min-w-0">
+                <div className="font-semibold text-gray-900">{t.name} <span className="text-[10px] uppercase text-gray-400 ml-1">{t.kind}</span></div>
+                <div className="text-xs text-gray-500 mt-0.5">
+                  {t.owner ? <>Planned by <b>{t.owner.name || t.owner.email}</b>{t.owner.name && t.owner.email ? ` (${t.owner.email})` : ""}</> : "Planner not signed in"}
+                  {" · "}{t.date || "no date"} · {t.joined} joined{t.squadSize ? ` of ${t.squadSize}` : ""} · {t.paidCount} paid · {naira(t.collected)}
+                </div>
+                <a href={`/plan/${t.tripId}`} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline">Open trip page</a>
+              </div>
+              <div className="flex flex-col gap-2 text-sm">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={!t.monthlyOff} onChange={e => setMonthly(t, !e.target.checked)} className="h-4 w-4" />
+                  Monthly payments
+                </label>
+                <label className={`flex items-center gap-2 ${t.owner ? "cursor-pointer" : "opacity-40"}`} title={t.owner ? "" : "The planner needs to sign in first"}>
+                  <input type="checkbox" disabled={!t.owner} checked={!!t.owner?.organiserTools} onChange={e => setOrganiser(t, e.target.checked)} className="h-4 w-4" />
+                  Organiser view for the planner
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReceivedSection({ adminKey }: { adminKey: string }) {
   const [data, setData] = useState<{ totals: { today: number; month: number; allTime: number }; payments: ReceivedPayment[] } | null>(null);
   const [err, setErr]   = useState("");
@@ -2671,6 +2739,7 @@ export default function Admin() {
 
   const TABS: { id: Tab; label: string; hint: string }[] = [
     { id: "experiences", label: "Trips",       hint: "Curated trips on /start/explore" },
+    { id: "planned",     label: "Planned trips", hint: "Trips people planned from your listings: monthly payments, organiser view" },
     { id: "nightlife",   label: "Nightlife",   hint: "Venues on Explore's Nightlife section" },
     { id: "events",      label: "Events",      hint: "Events on Explore's What's on section" },
     { id: "revenue",     label: "Revenue",     hint: "Subscriptions, AI plan packs" },
@@ -2712,6 +2781,7 @@ export default function Admin() {
       </header>
 
       {tab === "experiences" && <ExperiencesSection adminKey={adminKey} />}
+      {tab === "planned"     && <PlannedTripsSection adminKey={adminKey} />}
       {tab === "nightlife"   && <NightlifeSection   adminKey={adminKey} />}
       {tab === "events"      && <EventsSection      adminKey={adminKey} />}
       {tab === "revenue"     && <RevenueSection     adminKey={adminKey} />}
@@ -2827,6 +2897,15 @@ function ExperienceForm({
             ))}
           </div>
           <p className="text-[11px] text-gray-500">Changes the wording on the site: "Plan this {(form.kind ?? "trip")}" on Explore, and "Join this {(form.kind ?? "trip")}" on the page a group shares.</p>
+        </div>
+
+        <div className={section}>
+          <h2 className="font-semibold text-gray-900">Monthly payments</h2>
+          <label className="flex items-center gap-2 text-sm text-gray-900 cursor-pointer">
+            <input type="checkbox" checked={!form.monthlyOff} onChange={e => set("monthlyOff", !e.target.checked)} className="h-4 w-4" />
+            Allow people to pay monthly
+          </label>
+          <p className="text-[11px] text-gray-500">Applies to trips planned from this listing from now on. To change a trip already shared, use Planned trips.</p>
         </div>
 
         {/* ── Pricing & logistics ── */}

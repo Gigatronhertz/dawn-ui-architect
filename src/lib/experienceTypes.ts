@@ -16,6 +16,8 @@ export interface Experience {
   pricePerPersonPerDay: number;
   /** Worded as a trip or an event on the site. */
   kind?: 'trip' | 'event';
+  /** Admin turned monthly payments off for trips made from this listing. */
+  monthlyOff?: boolean;
   /** "Different prices for men and women": when on, these replace the single price. */
   genderPricing?: boolean;
   priceMale?: number | null;

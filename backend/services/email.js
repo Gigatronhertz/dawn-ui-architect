@@ -464,7 +464,40 @@ async function sendBookingConfirmedEmail({ to, name, item, date, quantity, total
   });
 }
 
+/**
+ * A traveller's ticket: sent once their place is paid in full. They show the
+ * code (or the ticket page it links to) at the door. On a trip priced for men
+ * and women, it says which ticket they paid for.
+ */
+async function sendTicketEmail({ to, name, itemName, kind, date, location, gender, code, link }) {
+  const resend = getResend();
+  if (!resend || !to) return;
+  const noun = kind === 'event' ? 'event' : 'trip';
+  const when = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`).toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const type = gender === 'male' ? 'MALE' : gender === 'female' ? 'FEMALE' : '';
+  await resend.emails.send({
+    from: FROM,
+    to,
+    subject: `Your ticket: ${itemName}`,
+    html: shell({
+      heading: `Your ticket 🎟️`,
+      body: `<p style="margin:0 0 14px;">${name ? name + ', y' : 'Y'}ou're paid up for <strong style="color:#22321f;">${itemName}</strong>${when ? ` on <strong style="color:#22321f;">${when}</strong>` : ''}${location ? `, ${location}` : ''}.</p>
+             <div style="border:2px dashed #22321f;border-radius:14px;padding:18px;text-align:center;margin:0 0 14px;">
+               ${type ? `<div style="font-size:13px;letter-spacing:.12em;color:#555;">TICKET TYPE</div><div style="font-size:30px;font-weight:800;color:#22321f;margin:2px 0 12px;">${type}</div>` : ''}
+               <div style="font-size:13px;letter-spacing:.12em;color:#555;">TICKET CODE</div>
+               <div style="font-size:26px;font-weight:800;color:#22321f;letter-spacing:.08em;">${code}</div>
+               ${name ? `<div style="margin-top:8px;color:#333;">${name}</div>` : ''}
+             </div>
+             <p style="margin:0;">Show this ticket at the ${noun}. Open it below for a QR code.${type ? ` It's a ${type.toLowerCase()} ticket and only admits a ${type === 'MALE' ? 'man' : 'woman'}.` : ''}</p>`,
+      ctaLabel: 'Open my ticket',
+      ctaUrl: link,
+      footnote: 'Keep this email. Your ticket is also on the trip page when you are signed in.',
+    }),
+  });
+}
+
 module.exports = {
+  sendTicketEmail: safe(sendTicketEmail),
   sendBookingConfirmedEmail: safe(sendBookingConfirmedEmail),
   sendPaymentAlertEmail: safe(sendPaymentAlertEmail),
   sendAutopayNoticeEmail: safe(sendAutopayNoticeEmail),

@@ -33,6 +33,7 @@ export default function MyPlans() {
   const { user, loading, getIdToken } = useAuth();
 
   const [plans, setPlans]     = useState<UserPlan[]>([]);
+  const [organiserTools, setOrganiserTools] = useState(false);
   const [trips, setTrips]     = useState<MyTrip[]>([]);
   const [cityPlans, setCityPlans] = useState<Plan[]>([]);
   const [fetching, setFetching] = useState(false);
@@ -50,7 +51,7 @@ export default function MyPlans() {
     if (!token) { setError("Not signed in."); return; }
     setFetching(true);
     Promise.all([
-      api.getMyPlans(token).then(data => setPlans(data.plans)),
+      api.getMyPlans(token).then(data => { setPlans(data.plans); setOrganiserTools(!!data.organiserTools); }),
       api.getMyTrips(token).then(data => setTrips(data.trips)).catch(() => setTrips([])),
       community.myPlans().then(d => setCityPlans(d.plans)).catch(() => setCityPlans([])),
     ])
@@ -227,6 +228,11 @@ export default function MyPlans() {
                     <div style={revealStyle} className={`${revealCls} flex flex-col h-full kj-card overflow-hidden`}>
                       <PlanCardSquare p={p} s={s} date={date} perPerson={perPerson} />
                     </div>
+                  )}
+                  {SHAREABLE_STATUS.includes(p.status) && (
+                    <PlanTools p={p} organiserTools={organiserTools}
+                      onChanged={(u) => setPlans(prev => prev.map(x => x.tripId === p.tripId ? { ...x, ...u } : x))}
+                      onDeleted={() => setPlans(prev => prev.filter(x => x.tripId !== p.tripId))} />
                   )}
                 </li>
               );
@@ -479,6 +485,70 @@ function waLink(raw: string | null): string | null {
  * each with a one-tap WhatsApp link, so chasing works today without any
  * messaging provider wired up.
  */
+/**
+ * Under a trip you planned: change the group size or date, delete it, and, when
+ * Karije has switched on Organiser view for you, open the payments overview.
+ */
+function PlanTools({ p, organiserTools, onChanged, onDeleted }: {
+  p: UserPlan; organiserTools: boolean;
+  onChanged: (u: Partial<UserPlan>) => void; onDeleted: () => void;
+}) {
+  const { getIdToken } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const [size, setSize] = useState<number | "">(p.squadSize || "");
+  const [date, setDate] = useState(p.selectedDate || "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function save() {
+    setBusy(true); setErr("");
+    try {
+      const token = await getIdToken();
+      if (!token) throw new Error("Please sign in again.");
+      const r = await api.updateMyPlan(p.tripId, { squadSize: size === "" ? undefined : Number(size), selectedDate: date || null }, token);
+      onChanged({ squadSize: r.squadSize, selectedDate: r.selectedDate });
+      setEditing(false);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
+    finally { setBusy(false); }
+  }
+  async function remove() {
+    const joined = p.participantCount ?? 0;
+    if (!window.confirm(joined > 0 ? `Delete this plan? ${joined} ${joined === 1 ? "person has" : "people have"} joined and will lose their place.` : "Delete this plan?")) return;
+    setBusy(true); setErr("");
+    try {
+      const token = await getIdToken();
+      if (!token) throw new Error("Please sign in again.");
+      await api.deleteMyPlan(p.tripId, token);
+      onDeleted();
+    } catch (e) { setErr(e instanceof Error ? e.message : "Could not delete."); setBusy(false); }
+  }
+
+  const btn = "rounded-full bg-secondary px-3.5 py-2 text-xs font-bold hover:bg-secondary/70 transition";
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {organiserTools && <Link to={`/my-plans/${p.tripId}/payments`} className="rounded-full bg-foreground text-background px-3.5 py-2 text-xs font-bold">Payments</Link>}
+        <button type="button" className={btn} onClick={() => setEditing(e => !e)} aria-expanded={editing}>Edit</button>
+        <button type="button" className={btn} onClick={remove} disabled={busy}>Delete</button>
+      </div>
+      {editing && (
+        <div className="rounded-[18px] bg-secondary/60 p-3 grid grid-cols-2 gap-2">
+          <label className="text-xs font-bold">Group size
+            <input type="number" min={1} value={size} onChange={e => setSize(e.target.value === "" ? "" : Number(e.target.value))}
+              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal" />
+          </label>
+          <label className="text-xs font-bold">Date
+            <input type="date" value={date} onChange={e => setDate(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal" />
+          </label>
+          <button type="button" onClick={save} disabled={busy} className="col-span-2 kj-btn justify-center text-sm !py-2.5">{busy ? "Saving…" : "Save changes"}</button>
+        </div>
+      )}
+      {err && <p className="text-xs text-destructive" role="alert">{err}</p>}
+    </div>
+  );
+}
+
 function SquadPanel({ tripId, count }: { tripId: string; count: number }) {
   const { getIdToken } = useAuth();
   const [open, setOpen]     = useState(false);

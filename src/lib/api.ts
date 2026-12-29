@@ -90,6 +90,24 @@ export type UserPlan = {
 };
 
 /** A trip this account has a place on (GET /api/auth/trips). */
+export type PlanPaymentPerson = {
+  name: string | null; email: string | null; phone: string | null;
+  gender: "male" | "female" | null;
+  status: "paid" | "paying_monthly" | "part_paid" | "not_paid" | "released";
+  price: number; paidAmount: number; ticketCode: string | null;
+  joinedAt: number; paidAt: number | null;
+};
+export type PlanPayments = {
+  tripId: string; name: string; kind: "trip" | "event"; date: string | null; squadSize: number | null;
+  genderPrices: { male: number; female: number } | null; monthly: boolean;
+  totals: { joined: number; paidInFull: number; collected: number; expected: number; men: number; women: number };
+  people: PlanPaymentPerson[];
+};
+export type Ticket = {
+  code: string; name: string | null; gender: "male" | "female" | null; paid: boolean; tripId: string;
+  itemName: string; kind: "trip" | "event"; date: string | null; location: string | null;
+};
+
 export type MyTrip = {
   tripId:        string;
   participantId: string;
@@ -683,7 +701,19 @@ export const api = {
 
   /** Fetch all plans saved by the authenticated user. */
   getMyPlans: (token: string) =>
-    get<{ plans: UserPlan[] }>('/api/auth/plans', bearer(token)),
+    get<{ plans: UserPlan[]; organiserTools?: boolean }>('/api/auth/plans', bearer(token)),
+  /** Organiser view (switched on by admin): everyone on a trip I planned and what they've paid. */
+  getPlanPayments: (tripId: string, token: string) =>
+    get<PlanPayments>(`/api/auth/plans/${encodeURIComponent(tripId)}/payments`, bearer(token)),
+  /** Change the group size or date of a trip I planned. */
+  updateMyPlan: (tripId: string, body: { squadSize?: number; selectedDate?: string | null }, token: string) =>
+    patch<{ ok: true; squadSize: number; selectedDate: string | null }>(`/api/auth/plans/${encodeURIComponent(tripId)}`, body, bearer(token)),
+  /** Delete a trip I planned (only while nobody has paid). */
+  deleteMyPlan: (tripId: string, token: string) =>
+    del<{ ok: true }>(`/api/auth/plans/${encodeURIComponent(tripId)}`, bearer(token)),
+  /** A ticket, by its code: what the door checks. */
+  getTicket: (code: string) =>
+    get<{ ticket: Ticket }>(`/api/tickets/${encodeURIComponent(code)}`),
 
   /** Verify token and return profile. */
   getMe: (token: string) =>
