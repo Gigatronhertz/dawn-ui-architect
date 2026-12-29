@@ -264,7 +264,21 @@ async function initializeBooking({ reference, email, amountNGN, bookingId, callb
   return { reference, authorization_url: res.data.data.authorization_url };
 }
 
+/**
+ * Send money back to the card or account a payment came from. amountNGN
+ * omitted refunds the whole transaction. Paystack may process it later; a
+ * refund it accepted counts as done here.
+ */
+async function refund({ reference, amountNGN }) {
+  const body = { transaction: reference };
+  if (amountNGN) body.amount = Math.round(amountNGN * 100);
+  const res = await axios.post(`${BASE}/refund`, body, { headers: headers() });
+  if (!res.data?.status) throw new Error(res.data?.message || 'Paystack did not accept the refund.');
+  return { status: res.data.data?.status || 'pending' };
+}
+
 module.exports = {
+  refund,
   listBanks, resolveAccount, initializeTripFee, initializeBooking,
   available, initializeAiCreditsPayment, initializeWebPayment, verifyPayment, fmtNGN,
   initializeSubscriptionSetup, chargeAuthorization, chargeInstalment,

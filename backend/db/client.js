@@ -372,6 +372,14 @@ const MIGRATIONS = [
   `ALTER TABLE participants ADD COLUMN ticket_code    TEXT`,
   `ALTER TABLE participants ADD COLUMN ticket_sent_at INTEGER`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_ticket ON participants(ticket_code)`,
+  // Refunds and cancellations. A refund is a negative row in
+  // participant_payments (reference 'refund:<original reference>'), so every
+  // sum of what someone paid nets it off by itself.
+  `ALTER TABLE participants ADD COLUMN refund_requested_at INTEGER`,
+  `ALTER TABLE participants ADD COLUMN refunding_at        INTEGER`,
+  `ALTER TABLE participants ADD COLUMN refunded_at         INTEGER`,
+  `ALTER TABLE trips ADD COLUMN cancelled_at  INTEGER`,
+  `ALTER TABLE trips ADD COLUMN cancel_reason TEXT`,
   // Phase 15 — the attractions table started as a bare name+fee price sheet
   // for the AI planner; a real Lagos places import (Sept 2026) needs it to
   // carry a photo and contact details too, same as any other venue.
@@ -1694,6 +1702,19 @@ async function recordParticipantPayment({ id, tripId, amount, reference }) {
     args: [randomUUID(), id, tripId, amount, reference],
   });
   if (!insert.rowsAffected) return { credited: false, paid: false, paidTotal: null };
+  // Money that lands after a refund or a cancellation (a checkout left open)
+  // doesn't bring the place back: it's queued to be refunded too.
+  const late = (await client.execute({
+    sql: `SELECT p.refunded_at, p.refund_requested_at, t.cancelled_at FROM participants p LEFT JOIN trips t ON t.id = p.trip_id WHERE p.id = ?`,
+    args: [id],
+  })).rows[0];
+  if (late && (late.refunded_at || late.refund_requested_at || late.cancelled_at)) {
+    await client.execute({
+      sql: 'UPDATE participants SET refunded_at = NULL, refund_requested_at = COALESCE(refund_requested_at, unixepoch()) WHERE id = ?',
+      args: [id],
+    });
+    return { credited: true, paid: false, paidTotal: await getParticipantPaidTotal(id) };
+  }
   // Paying always secures the place, even if the reservation had lapsed.
   await client.execute({ sql: 'UPDATE participants SET released_at = NULL WHERE id = ? AND released_at IS NOT NULL', args: [id] });
 

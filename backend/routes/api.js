@@ -393,6 +393,7 @@ router.get('/public/plan/:tripId', async (req, res) => {
   return res.json({
     agency,
     tripId:           trip.id,
+    cancelled:        !!trip.cancelled_at,
     // An organiser's own name and cover photo for the trip, when they set them.
     title:            trip.title || null,
     coverUrl:         trip.cover_image_id ? `/api/trip-image/${trip.cover_image_id}` : null,
@@ -469,6 +470,9 @@ router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs
   }
   if (isPast(trip.selected_date)) {
     return res.status(410).json({ error: 'This trip has already happened.', code: 'TRIP_PAST' });
+  }
+  if (trip.cancelled_at) {
+    return res.status(410).json({ error: 'This trip has been cancelled.', code: 'TRIP_CANCELLED' });
   }
 
   // Signed in: the place belongs to their account, and their saved details
@@ -1964,13 +1968,60 @@ router.get('/auth/plans/:tripId/payments', requireAuth, async (req, res) => {
       squadSize: Number(trip.squad_size) || null,
       genderPrices: collection.genderPrices(trip),
       monthly: collection.installmentSettings(trip).enabled,
+      cancelled: trip.cancelled_at ? { at: Number(trip.cancelled_at), reason: trip.cancel_reason || null } : null,
       totals,
+      money: await organiserMoney(trip),
       people,
     });
   } catch (err) {
     console.error('[api/auth/payments]', err.message);
     res.status(500).json({ error: err.message });
   }
+});
+
+/** What Karije has collected for an organiser's trip, its fee, and what's been sent to them. */
+async function organiserMoney(trip) {
+  const ledger = require('../services/ledger');
+  const pos = await ledger.forTrip(trip.id);
+  const payouts = await db.rawAll(
+    `SELECT amount, reference, paid_at FROM payouts WHERE trip_id = ? AND status = 'paid' ORDER BY paid_at DESC`, [trip.id]);
+  return {
+    collected: pos.collected, karijeFee: pos.karijeFee, feePercent: pos.feePercent,
+    due: pos.dueToOrganiser, paidOut: pos.paidOut, outstanding: pos.outstanding,
+    payouts: payouts.map((p) => ({ amount: Number(p.amount), reference: p.reference || null, at: p.paid_at ? Number(p.paid_at) : null })),
+  };
+}
+
+async function ownPlan(req, res) {
+  const trip = await db.trips.get(req.params.tripId);
+  if (!trip) { res.status(404).json({ error: 'Plan not found.' }); return null; }
+  if (trip.user_id !== req.user.uid) { res.status(403).json({ error: 'This is not your plan.' }); return null; }
+  return trip;
+}
+
+function refundErr(res, err, where) {
+  if (err.code && err.status) return res.status(err.status).json({ error: err.message, code: err.code });
+  console.error(where, err.message);
+  return res.status(500).json({ error: err.message });
+}
+
+// POST /api/auth/plans/:tripId/people/:participantId/refund
+// The organiser asks Karije to refund someone who has dropped out. Karije
+// sends the money back; this only asks.
+router.post('/auth/plans/:tripId/people/:participantId/refund', requireAuth, async (req, res) => {
+  try {
+    const trip = await ownPlan(req, res); if (!trip) return;
+    res.json(await require('../services/refunds').requestRefund(trip, req.params.participantId));
+  } catch (err) { refundErr(res, err, '[api/auth/refund-request]'); }
+});
+
+// POST /api/auth/plans/:tripId/cancel   Body: { reason? }
+// Nobody else can join or pay; everyone who paid is queued for a refund.
+router.post('/auth/plans/:tripId/cancel', requireAuth, async (req, res) => {
+  try {
+    const trip = await ownPlan(req, res); if (!trip) return;
+    res.json(await require('../services/refunds').cancelTrip(trip, { reason: req.body?.reason, by: 'organiser' }));
+  } catch (err) { refundErr(res, err, '[api/auth/cancel]'); }
 });
 
 // PATCH /api/auth/plans/:tripId   Body: { squadSize?, selectedDate? }
@@ -2019,7 +2070,7 @@ router.delete('/auth/plans/:tripId', requireAuth, async (req, res) => {
     if (!trip) return res.status(404).json({ error: 'Plan not found.' });
     if (trip.user_id !== req.user.uid) return res.status(403).json({ error: 'This is not your plan.' });
     const paid = (await db.raw('SELECT COALESCE(SUM(amount),0) AS s FROM participant_payments WHERE trip_id = ?', [trip.id]))?.s || 0;
-    if (Number(paid) > 0) return res.status(409).json({ error: 'People have already paid for this, so it can\'t be deleted. Contact Karije to cancel it and refund them.', code: 'HAS_PAYMENTS' });
+    if (Number(paid) > 0) return res.status(409).json({ error: 'People have already paid for this, so it can\'t be deleted. Cancel it from its Payments page instead, and Karije will refund them.', code: 'HAS_PAYMENTS' });
     await db.raw('DELETE FROM participants WHERE trip_id = ?', [trip.id]);
     await db.raw('DELETE FROM trips WHERE id = ?', [trip.id]);
     res.json({ ok: true });

@@ -596,8 +596,10 @@ function JoinSection({
   tripId, initialCount, initialPaidCount, initialTotalCollected, initialNames,
   perPerson, squadSize, groupMin, paymentsEnabled, justPaid, selectedDate,
   installmentsEnabled, installmentMinMonths, installmentMaxMonths, installmentMinAmount,
-  payFor, reservesPlaces, initialConfirmedCount, past, priceBlock, openSignal, onStatus, genderPrices,
+  payFor, reservesPlaces, initialConfirmedCount, past, priceBlock, openSignal, onStatus, genderPrices, cancelled = false,
 }: {
+  /** The organiser cancelled it: nobody can join or pay, and Karije refunds whoever paid. */
+  cancelled?: boolean;
   /** A trip with men's and women's prices: travellers choose when they join. */
   genderPrices?: { male: number; female: number } | null;
   /** The trip's date has passed: nobody new can join. */
@@ -708,11 +710,12 @@ function JoinSection({
   useEffect(() => {
     const joined = joinState === "joined" || joinState === "reminding" || !!participantId;
     onStatus(
-      participantId && mine?.released ? "open"
+      cancelled ? "closed"
+        : participantId && mine?.released ? "open"
         : joined ? (reservesPlaces && mine && !mine.confirmed ? "unpaid" : "in")
           : past ? "closed" : "open",
     );
-  }, [joinState, participantId, mine, reservesPlaces, past, onStatus]);
+  }, [joinState, participantId, mine, reservesPlaces, past, cancelled, onStatus]);
 
   /** Start again after a lapsed reservation. */
   function joinAgain() {
@@ -855,7 +858,12 @@ function JoinSection({
 
       {/* Join + pay */}
       <div className="mt-5">
-      {participantId && mine?.released ? (
+      {cancelled ? (
+        <div className="rounded-[18px] bg-secondary p-4" role="status">
+          <div className="font-bold">This has been cancelled</div>
+          <p className="text-sm mt-0.5">If you paid, Karije is refunding you and will email you when it's sent. <Link to="/start/explore" className="underline underline-offset-4">See what else is on</Link></p>
+        </div>
+      ) : participantId && mine?.released ? (
         <div className="space-y-3">
           <div className="rounded-[18px] bg-secondary p-4">
             <div className="font-bold">Your reservation expired</div>
@@ -1363,14 +1371,14 @@ export default function PlanView() {
                     )}
                   </div>
                 ) : data.curated ? (
-                  <p className="text-sm font-bold text-white/90">A Karije trip · run by Karije</p>
+                  <p className="text-sm font-bold text-white/90">A Karije {noun}</p>
                 ) : null}
                 <h1 className="mt-4 text-white text-[clamp(2.6rem,9vw,5.75rem)] leading-[0.95] tracking-[-0.025em]">
                   {tripTitle(data)}
                 </h1>
                 {data.curated?.tagline && <p className="mt-4 text-lg lg:text-xl text-white/90 max-w-[34rem]">{data.curated.tagline}</p>}
                 <p className="mt-4 text-[15px] lg:text-base text-white/90 font-semibold">
-                  {[where, data.selectedDate ? fmtRange(data.selectedDate, data.days) : null, data.past ? `This ${noun} has happened` : null].filter(Boolean).join(" · ")}
+                  {[where, data.selectedDate ? fmtRange(data.selectedDate, data.days) : null, data.cancelled ? "Cancelled" : data.past ? `This ${noun} has happened` : null].filter(Boolean).join(" · ")}
                 </p>
                 {cb && (joinStatus === "open" || joinStatus === "unpaid") && (
                   <button type="button" onClick={goJoin} className="kj-btn mt-7 hidden lg:inline-flex !px-7 !py-4 text-base">
@@ -1492,6 +1500,7 @@ export default function PlanView() {
                   reservesPlaces={!!data.reservesPlaces}
                   initialConfirmedCount={data.confirmedCount ?? data.paidCount}
                   past={!!data.past}
+                  cancelled={!!data.cancelled}
                   priceBlock={priceBlock}
                   openSignal={openSignal}
                   onStatus={setJoinStatus}
@@ -1595,7 +1604,7 @@ export default function PlanView() {
                 </Section>
               )}
 
-              {data.paymentsEnabled && cb && !data.past && (
+              {data.paymentsEnabled && cb && !data.past && !data.cancelled && (
                 <Section id="h-paying" title="How paying works">
                   <dl className="tv-paying">
                     {quote?.eligible ? (

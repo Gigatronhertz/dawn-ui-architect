@@ -93,20 +93,29 @@ export type UserPlan = {
 
 /** A trip this account has a place on (GET /api/auth/trips). */
 export type PlanPaymentPerson = {
+  id: string;
   name: string | null; email: string | null; phone: string | null;
   gender: "male" | "female" | null;
-  status: "paid" | "paying_monthly" | "part_paid" | "not_paid" | "released";
+  status: "paid" | "paying_monthly" | "part_paid" | "not_paid" | "released" | "refund_requested" | "refunded";
   price: number; paidAmount: number; ticketCode: string | null;
+  refundRequestedAt: number | null; refundedAt: number | null;
   joinedAt: number; paidAt: number | null;
 };
 export type PlanPayments = {
   tripId: string; name: string; kind: "trip" | "event"; date: string | null; squadSize: number | null;
   genderPrices: { male: number; female: number } | null; monthly: boolean;
-  totals: { joined: number; paidInFull: number; collected: number; expected: number; men: number; women: number };
+  totals: { joined: number; paidInFull: number; collected: number; expected: number; men: number; women: number; refundRequests: number; refunded: number };
+  cancelled: { at: number; reason: string | null } | null;
+  /** Karije's fee comes off what's collected; the rest is sent to the organiser. */
+  money: {
+    collected: number; karijeFee: number; feePercent: number; due: number; paidOut: number; outstanding: number;
+    payouts: { amount: number; reference: string | null; at: number | null }[];
+  };
   people: PlanPaymentPerson[];
 };
 export type Ticket = {
   code: string; name: string | null; gender: "male" | "female" | null; paid: boolean; tripId: string;
+  refunded?: boolean; cancelled?: boolean;
   itemName: string; kind: "trip" | "event"; date: string | null; location: string | null;
 };
 
@@ -132,6 +141,7 @@ export type Profile = { email: string; name: string | null; phone: string | null
 
 /** Returned by GET /api/public/plan/:tripId — safe to show without auth */
 export type PublicPlanResponse = {
+  cancelled?: boolean;
   /** Present only when an agency owns the trip — null for a squad's own plan. */
   agency:           PlanAgency | null;
   tripId:           string;
@@ -716,6 +726,12 @@ export const api = {
   updateMyPlan: (tripId: string, body: { squadSize?: number; selectedDate?: string | null }, token: string) =>
     patch<{ ok: true; squadSize: number; selectedDate: string | null }>(`/api/auth/plans/${encodeURIComponent(tripId)}`, body, bearer(token)),
   /** Delete a trip I planned (only while nobody has paid). */
+  /** Ask Karije to refund someone on my trip who has dropped out. */
+  requestRefund: (tripId: string, participantId: string, token: string) =>
+    post<{ requested: true }>(`/api/auth/plans/${encodeURIComponent(tripId)}/people/${encodeURIComponent(participantId)}/refund`, {}, bearer(token)),
+  /** Cancel a trip I planned: nobody else can join, and everyone who paid is refunded by Karije. */
+  cancelMyPlan: (tripId: string, reason: string, token: string) =>
+    post<{ cancelled: true; toRefund: number }>(`/api/auth/plans/${encodeURIComponent(tripId)}/cancel`, { reason }, bearer(token)),
   deleteMyPlan: (tripId: string, token: string) =>
     del<{ ok: true }>(`/api/auth/plans/${encodeURIComponent(tripId)}`, bearer(token)),
   /** A ticket, by its code: what the door checks. */

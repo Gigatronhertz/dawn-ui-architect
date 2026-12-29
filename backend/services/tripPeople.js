@@ -13,15 +13,18 @@ async function forTrip(trip) {
     const price = collection.priceFor(trip, p) || Number(p.amount) || 0;
     const paidAmount = Number(p.paid_amount || 0);
     return {
+      id: p.id,
       name: p.name || null, email: p.email || null, phone: p.wa_number || null,
       gender: p.gender || null,
-      status: p.paid ? 'paid' : p.released_at ? 'released' : paidAmount > 0 ? (p.payment_plan === 'installment' ? 'paying_monthly' : 'part_paid') : 'not_paid',
+      status: p.refunded_at ? 'refunded' : p.refund_requested_at ? 'refund_requested' : p.paid ? 'paid' : p.released_at ? 'released' : paidAmount > 0 ? (p.payment_plan === 'installment' ? 'paying_monthly' : 'part_paid') : 'not_paid',
       price, paidAmount,
-      ticketCode: p.ticket_code || null,
+      ticketCode: p.refunded_at ? null : p.ticket_code || null,
+      refundRequestedAt: p.refund_requested_at ? Number(p.refund_requested_at) : null,
+      refundedAt: p.refunded_at ? Number(p.refunded_at) : null,
       joinedAt: Number(p.created_at), paidAt: p.paid_at ? Number(p.paid_at) : null,
     };
   });
-  const live = people.filter((x) => x.status !== 'released');
+  const live = people.filter((x) => !['released', 'refunded', 'refund_requested'].includes(x.status));
   return {
     people,
     totals: {
@@ -31,6 +34,8 @@ async function forTrip(trip) {
       expected: live.reduce((t, x) => t + x.price, 0),
       men: live.filter((x) => x.gender === 'male').length,
       women: live.filter((x) => x.gender === 'female').length,
+      refundRequests: people.filter((x) => x.status === 'refund_requested').length,
+      refunded: people.filter((x) => x.status === 'refunded').length,
     },
   };
 }

@@ -53,6 +53,27 @@ function adminHeaders(key: string) {
   return { "Content-Type": "application/json", "X-Admin-Key": key };
 }
 
+/** POST JSON; a refusal keeps its code so the caller can ask "do it anyway?". */
+class AdminError extends Error { constructor(message: string, public code?: string) { super(message); } }
+async function adminPost<T>(path: string, key: string, body: unknown = {}): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    method: "POST", headers: { ...adminHeaders(key), "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new AdminError(json?.error || `HTTP ${res.status}`, json?.code);
+  return json as T;
+}
+/** Run a refund; if Karije has already paid the organiser, ask before covering it. */
+async function withHoldingCheck<T>(run: (force: boolean) => Promise<T>): Promise<T | null> {
+  try { return await run(false); } catch (e) {
+    if (e instanceof AdminError && e.code === "HOLDING_SHORT") {
+      if (!window.confirm(`${e.message}\n\nRefund anyway?`)) return null;
+      return await run(true);
+    }
+    throw e;
+  }
+}
+
 async function apiFetch<T>(path: string, key: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     ...init,
@@ -1252,22 +1273,36 @@ type ReceivedPayment = {
 
 /** Every payment as it lands — recorded automatically from Paystack. */
 type AdminPerson = {
+  id: string;
   name: string | null; email: string | null; phone: string | null; gender: "male" | "female" | null;
-  status: "paid" | "paying_monthly" | "part_paid" | "not_paid" | "released";
+  status: "paid" | "paying_monthly" | "part_paid" | "not_paid" | "released" | "refund_requested" | "refunded";
   price: number; paidAmount: number; ticketCode: string | null; joinedAt: number; paidAt: number | null;
 };
 const PERSON_STATUS: Record<AdminPerson["status"], string> = {
   paid: "Paid in full", paying_monthly: "Paying monthly", part_paid: "Part paid", not_paid: "Not paid", released: "Place expired",
+  refund_requested: "Refund asked for", refunded: "Refunded",
 };
 
 /** "Who's in": everyone on a trip and where their payment stands. Loads when opened. */
-function TripPeople({ adminKey, tripId }: { adminKey: string; tripId: string }) {
-  const [open, setOpen] = useState(false);
+function TripPeople({ adminKey, tripId, onChanged, startOpen = false }: { adminKey: string; tripId: string; onChanged?: () => void; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   const [d, setD] = useState<{ people: AdminPerson[]; totals: { joined: number; paidInFull: number; collected: number; expected: number; men: number; women: number } } | null>(null);
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const fetchPeople = useCallback(() => apiFetch<NonNullable<typeof d>>(`/admin/trips/${tripId}/people`, adminKey).then(setD).catch(e => setErr(e.message)), [adminKey, tripId]);
+  useEffect(() => { if (startOpen) fetchPeople(); }, [startOpen, fetchPeople]);
   function toggle() {
     setOpen(o => !o);
-    if (!d) apiFetch<NonNullable<typeof d>>(`/admin/trips/${tripId}/people`, adminKey).then(setD).catch(e => setErr(e.message));
+    if (!d) fetchPeople();
+  }
+  async function refund(p: AdminPerson) {
+    if (!window.confirm(`Refund ${p.name || "this person"} ${naira(p.paidAmount)} through Paystack? It goes back to the card or account they paid with.`)) return;
+    setBusy(p.id); setErr("");
+    try {
+      await withHoldingCheck(force => adminPost(`/admin/participants/${p.id}/refund`, adminKey, { force }));
+      await fetchPeople(); onChanged?.();
+    } catch (e) { setErr(e instanceof Error ? e.message : "Refund failed."); await fetchPeople(); }
+    finally { setBusy(null); }
   }
   return (
     <div className="mt-2">
@@ -1280,16 +1315,24 @@ function TripPeople({ adminKey, tripId }: { adminKey: string; tripId: string }) 
             <>
               <p className="px-3 pt-2 text-xs text-gray-600">{d.totals.paidInFull} of {d.totals.joined} paid in full · {naira(d.totals.collected)} of {naira(d.totals.expected)} collected{d.totals.men + d.totals.women > 0 ? ` · ${d.totals.men} men, ${d.totals.women} women` : ""}</p>
               <table className="w-full text-xs mt-1">
-                <thead><tr className="text-left text-gray-500">{["Name", "Contact", "M/F", "Status", "Paid", "Ticket"].map(h => <th key={h} className="px-3 py-1.5 font-medium">{h}</th>)}</tr></thead>
+                <thead><tr className="text-left text-gray-500">{["Name", "Contact", "M/F", "Status", "Paid", "Ticket", ""].map((h, i) => <th key={i} className="px-3 py-1.5 font-medium">{h}</th>)}</tr></thead>
                 <tbody>
-                  {d.people.map((p, i) => (
-                    <tr key={i} className="border-t border-gray-100">
+                  {d.people.map((p) => (
+                    <tr key={p.id} className={`border-t border-gray-100 ${p.status === "refund_requested" ? "bg-amber-50" : ""}`}>
                       <td className="px-3 py-1.5 font-medium text-gray-900">{p.name || "—"}</td>
                       <td className="px-3 py-1.5 text-gray-600">{[p.email, p.phone].filter(Boolean).join(" · ") || "—"}</td>
                       <td className="px-3 py-1.5">{p.gender === "male" ? "M" : p.gender === "female" ? "F" : "—"}</td>
                       <td className={`px-3 py-1.5 ${p.status === "paid" ? "text-green-700 font-medium" : "text-gray-700"}`}>{PERSON_STATUS[p.status]}</td>
                       <td className="px-3 py-1.5 tabular-nums">{naira(p.paidAmount)} / {naira(p.price)}</td>
                       <td className="px-3 py-1.5 font-mono">{p.ticketCode || "—"}</td>
+                      <td className="px-3 py-1.5 text-right">
+                        {p.paidAmount > 0 && p.status !== "refunded" && (
+                          <button type="button" disabled={busy === p.id} onClick={() => refund(p)}
+                            className={`rounded px-2 py-1 font-medium disabled:opacity-50 ${p.status === "refund_requested" ? "bg-amber-600 text-white" : "border border-gray-300 text-gray-700"}`}>
+                            {busy === p.id ? "Refunding…" : `Refund ${naira(p.paidAmount)}`}
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -1413,6 +1456,9 @@ function AccountDetail({ adminKey, userId }: { adminKey: string; userId: string 
 type PlannedTrip = {
   tripId: string; name: string; kind: "trip" | "event"; date: string | null; squadSize: number | null; createdAt: number;
   joined: number; paidCount: number; collected: number; monthlyOff: boolean;
+  money: { collected: number; karijeFee: number; due: number; paidOut: number; outstanding: number; overpaid: number };
+  cancelled: { at: number; reason: string | null } | null;
+  refundRequests: number;
   owner: { id: string; email: string | null; name: string | null; organiserTools: boolean;
     payout: { bank: string | null; accountNumber: string; accountName: string | null } | null } | null;
 };
@@ -1422,10 +1468,49 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
   const [trips, setTrips] = useState<PlannedTrip[] | null>(null);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
+  const [fee, setFee] = useState<{ percent: number; cap: number } | null>(null);
+  const [settleFor, setSettleFor] = useState<string | null>(null);
+  const [amount, setAmount] = useState("");
+  const [ref, setRef] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [peopleKey, setPeopleKey] = useState(0);
   const load = useCallback(() => {
-    apiFetch<{ trips: PlannedTrip[] }>("/admin/planned-trips", adminKey).then(d => setTrips(d.trips)).catch(e => setErr(e.message));
+    apiFetch<{ trips: PlannedTrip[]; feePercent: number; feeCap: number }>("/admin/planned-trips", adminKey)
+      .then(d => { setTrips(d.trips); setFee({ percent: d.feePercent, cap: d.feeCap }); }).catch(e => setErr(e.message));
   }, [adminKey]);
   useEffect(() => { load(); }, [load]);
+
+  async function settle(t: PlannedTrip) {
+    const n = Math.round(Number(amount.replace(/[^\d.]/g, "")));
+    if (!n) { setErr("Enter the amount you sent."); return; }
+    setBusy(t.tripId); setErr("");
+    try {
+      await adminPost(`/admin/money/${t.tripId}/payout`, adminKey, { amount: n, reference: ref.trim() || null, note: "Settled organiser" });
+      setSettleFor(null); setAmount(""); setRef(""); load();
+    } catch (e) { setErr(e instanceof Error ? e.message : "Could not record it."); }
+    finally { setBusy(null); }
+  }
+
+  async function refundAll(t: PlannedTrip) {
+    const onlyRequested = !t.cancelled;
+    if (!window.confirm(onlyRequested ? `Refund the ${t.refundRequests} people the organiser asked about through Paystack?` : `Refund everyone who paid for ${t.name} through Paystack?`)) return;
+    setBusy(t.tripId); setErr("");
+    try {
+      const r = await withHoldingCheck(force => adminPost<{ refunded: number; people: number; failed: { error: string }[] }>(`/admin/trips/${t.tripId}/refund-all`, adminKey, { force, onlyRequested }));
+      if (r?.failed.length) setErr(`Refunded ${r.people}; ${r.failed.length} failed: ${r.failed[0].error}`);
+      load(); setPeopleKey(k => k + 1);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Refunds failed."); }
+    finally { setBusy(null); }
+  }
+
+  async function cancel(t: PlannedTrip) {
+    const reason = window.prompt(`Cancel ${t.name}? Nobody else can join or pay, and everyone is emailed. Reason to tell them (optional):`, "");
+    if (reason === null) return;
+    setBusy(t.tripId); setErr("");
+    try { await adminPost(`/admin/trips/${t.tripId}/cancel`, adminKey, { reason }); load(); setPeopleKey(k => k + 1); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Could not cancel."); }
+    finally { setBusy(null); }
+  }
 
   async function setMonthly(t: PlannedTrip, off: boolean) {
     try {
@@ -1439,7 +1524,7 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
   const rows = needle ? trips.filter(t => [t.name, t.owner?.email, t.owner?.name].some(v => (v || "").toLowerCase().includes(needle))) : trips;
   return (
     <div className="mx-auto max-w-6xl px-6 py-8 space-y-4">
-      <p className="text-sm text-gray-600">Every trip someone planned from one of your listings. Whoever planned it is its organiser: they see a Payments page for it in My Plans, and Karije settles them at the bank account shown. You can turn monthly payments off for a trip here.</p>
+      <p className="text-sm text-gray-600">Every trip someone planned from one of your listings. Whoever planned it runs it: everyone pays Karije, Karije keeps its fee{fee ? ` (${fee.percent}%${fee.cap ? `, at most ${naira(fee.cap)} per organiser a month` : ""})` : ""}, and you send them the rest at the bank account shown, then mark it settled here. Refunds go back through Paystack.</p>
       {err && <p className="text-sm text-red-600">{err}</p>}
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by trip or planner's email" className="w-full max-w-md rounded-lg border border-gray-300 px-3 py-2 text-sm" />
       {rows.length === 0 ? <p className="text-sm text-gray-500">No planned trips yet.</p> : (
@@ -1447,13 +1532,23 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
           {rows.map(t => (
             <div key={t.tripId} className="bg-white border border-gray-200 rounded-xl p-4 flex flex-wrap gap-4 items-start justify-between">
               <div className="min-w-0">
-                <div className="font-semibold text-gray-900">{t.name} <span className="text-[10px] uppercase text-gray-400 ml-1">{t.kind}</span></div>
+                <div className="font-semibold text-gray-900">{t.name} <span className="text-[10px] uppercase text-gray-400 ml-1">{t.kind}</span>
+                  {t.cancelled && <span className="ml-2 rounded bg-red-100 text-red-700 text-[11px] px-1.5 py-0.5 font-medium">Cancelled</span>}
+                  {t.refundRequests > 0 && <span className="ml-2 rounded bg-amber-100 text-amber-800 text-[11px] px-1.5 py-0.5 font-medium">{t.refundRequests} refund{t.refundRequests > 1 ? "s" : ""} asked for</span>}
+                </div>
+                {t.cancelled?.reason && <div className="text-xs text-gray-500 mt-0.5">Reason: {t.cancelled.reason}</div>}
                 <div className="text-xs text-gray-500 mt-0.5">
                   {t.owner ? <>Planned by <b>{t.owner.name || t.owner.email}</b>{t.owner.name && t.owner.email ? ` (${t.owner.email})` : ""}</> : "Planner not signed in"}
                   {" · "}{t.date || "no date"} · {t.joined} joined{t.squadSize ? ` of ${t.squadSize}` : ""} · {t.paidCount} paid · {naira(t.collected)}
                 </div>
+                <div className="mt-2 text-xs text-gray-700 tabular-nums">
+                  Collected {naira(t.money.collected)} − Karije fee {naira(t.money.karijeFee)} = <b>{naira(t.money.due)}</b> for the organiser · sent {naira(t.money.paidOut)} ·{" "}
+                  {t.money.overpaid > 0
+                    ? <b className="text-red-700">Organiser was paid {naira(t.money.overpaid)} too much (people were refunded after)</b>
+                    : <b className={t.money.outstanding > 0 ? "text-amber-700" : "text-green-700"}>{t.money.outstanding > 0 ? `Owed ${naira(t.money.outstanding)}` : "Settled"}</b>}
+                </div>
                 <a href={`/plan/${t.tripId}`} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline">Open trip page</a>
-                <TripPeople adminKey={adminKey} tripId={t.tripId} />
+                <TripPeople key={peopleKey} adminKey={adminKey} tripId={t.tripId} onChanged={load} />
               </div>
               <div className="flex flex-col gap-2 text-sm">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -1464,6 +1559,33 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
                   <div className="font-medium text-gray-800">Pay the organiser to</div>
                   {t.owner?.payout ? <>{t.owner.payout.accountName} · {t.owner.payout.bank || "Bank"} · <span className="font-mono">{t.owner.payout.accountNumber}</span></> : <span className="text-amber-700">No bank details yet</span>}
                 </div>
+                {t.money.outstanding > 0 && !t.cancelled && (settleFor === t.tripId ? (
+                  <div className="space-y-1.5 max-w-[16rem]">
+                    <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" aria-label="Amount sent" placeholder="Amount sent"
+                      className="w-full rounded border border-gray-300 px-2 py-1 text-sm tabular-nums" />
+                    <input value={ref} onChange={e => setRef(e.target.value)} aria-label="Transfer reference" placeholder="Transfer reference (optional)"
+                      className="w-full rounded border border-gray-300 px-2 py-1 text-sm" />
+                    <div className="flex gap-2">
+                      <button type="button" disabled={busy === t.tripId} onClick={() => settle(t)} className="rounded bg-gray-900 text-white px-3 py-1 text-xs font-medium disabled:opacity-50">Record transfer</button>
+                      <button type="button" onClick={() => setSettleFor(null)} className="text-xs text-gray-600 underline">Cancel</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" disabled={!t.owner?.payout} title={t.owner?.payout ? "" : "They haven't added bank details yet"}
+                    onClick={() => { setSettleFor(t.tripId); setAmount(String(t.money.outstanding)); setRef(""); }}
+                    className="rounded bg-gray-900 text-white px-3 py-1.5 text-xs font-medium disabled:opacity-40">
+                    Mark {naira(t.money.outstanding)} as settled
+                  </button>
+                ))}
+                {t.money.collected > 0 && (t.cancelled || t.refundRequests > 0) && (
+                  <button type="button" disabled={busy === t.tripId} onClick={() => refundAll(t)}
+                    className="rounded bg-amber-600 text-white px-3 py-1.5 text-xs font-medium disabled:opacity-50">
+                    {t.cancelled ? "Refund everyone who paid" : "Refund all who asked"}
+                  </button>
+                )}
+                {!t.cancelled && (
+                  <button type="button" disabled={busy === t.tripId} onClick={() => cancel(t)} className="text-xs text-red-700 underline text-left">Cancel this trip</button>
+                )}
               </div>
             </div>
           ))}

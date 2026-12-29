@@ -70,4 +70,26 @@ async function paymentReceived({ participant, amount, paid, paidTotal }) {
   }
 }
 
-module.exports = { paymentReceived, describe };
+/** Karije sent money to the person running a trip they planned. */
+async function payoutSent({ trip, amount, position, reference }) {
+  if (!trip || trip.agent_id || !trip.user_id) return;
+  const owner = await db.users.get(trip.user_id);
+  if (!owner?.email) return;
+  let plan = null; try { plan = trip.plan ? JSON.parse(trip.plan) : null; } catch (_) { /* bad JSON */ }
+  const name = trip.title || plan?.curated?.name || trip.destination || 'your trip';
+  const ng = (n) => `₦${Math.round(Number(n) || 0).toLocaleString('en-NG')}`;
+  const left = Number(position?.outstanding || 0);
+  await require('./email').sendNoticeEmail({
+    to: owner.email,
+    subject: `Karije sent you ${ng(amount)} for ${name}`,
+    heading: `${ng(amount)} is on its way`,
+    body: `<p style="margin:0 0 12px;">We've sent <strong style="color:#22321f;">${ng(amount)}</strong> for <strong style="color:#22321f;">${name}</strong>
+           to ${owner.payout_account_name || 'your account'}${owner.payout_account_no ? ` (····${String(owner.payout_account_no).slice(-4)})` : ''}.</p>
+           <p style="margin:0;">${left > 0 ? `Still to come: <strong style="color:#22321f;">${ng(left)}</strong>.` : 'That\'s everything collected so far, less Karije\'s fee.'}</p>`,
+    footnote: reference ? `Transfer reference: ${String(reference).slice(0, 80)}` : undefined,
+    ctaLabel: 'See your payments', ctaUrl: `${fe()}/my-plans/${trip.id}/payments`,
+  });
+}
+
+module.exports = {
+  payoutSent, paymentReceived, describe };

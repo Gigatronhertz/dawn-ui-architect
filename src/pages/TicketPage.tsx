@@ -55,7 +55,7 @@ export default function TicketPage() {
               <div className="font-display text-2xl tracking-wider tabular-nums">{t.code}</div>
               {t.name && <div className="mt-1 font-bold">{t.name}</div>}
               <div className={`mt-4 inline-block rounded-full px-4 py-1.5 text-sm font-bold ${t.paid ? "bg-google-green/15 text-google-green" : "bg-destructive/15 text-destructive"}`}>
-                {t.paid ? "Paid in full" : "Not paid"}
+                {t.paid ? "Paid in full" : t.refunded ? "Refunded: not valid" : t.cancelled ? "Cancelled: not valid" : "Not paid"}
               </div>
               {t.gender && <p className="mt-4 text-xs text-ink/70">This {t.gender} ticket admits a {t.gender === "male" ? "man" : "woman"} only.</p>}
             </div>

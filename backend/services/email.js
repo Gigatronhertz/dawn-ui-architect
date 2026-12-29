@@ -496,7 +496,15 @@ async function sendTicketEmail({ to, name, itemName, kind, date, location, gende
   });
 }
 
+/** A plain notice: refunds, cancellations, payouts to organisers. */
+async function sendNoticeEmail({ to, subject, heading, body, footnote, ctaLabel, ctaUrl }) {
+  const resend = getResend();
+  if (!resend || !to) return;
+  await resend.emails.send({ from: FROM, to, subject, html: shell({ heading, body, footnote, ctaLabel, ctaUrl }) });
+}
+
 module.exports = {
+  sendNoticeEmail: safe(sendNoticeEmail),
   sendTicketEmail: safe(sendTicketEmail),
   sendBookingConfirmedEmail: safe(sendBookingConfirmedEmail),
   sendPaymentAlertEmail: safe(sendPaymentAlertEmail),

@@ -74,7 +74,9 @@ async function publicTicket(code) {
     code:     p.ticket_code,
     name:     p.name || null,
     gender:   p.gender === 'male' || p.gender === 'female' ? p.gender : null,
-    paid:     !!p.paid,
+    paid:     !!p.paid && !p.refunded_at && !trip?.cancelled_at,
+    refunded: !!p.refunded_at,
+    cancelled: !!trip?.cancelled_at,
     tripId:   p.trip_id,
     ...tripFacts(trip),
   };

@@ -17,6 +17,23 @@ const db = require('../db/client');
 const fees = require('./fees');
 
 /**
+ * Where this trip's money goes: the account set on the trip, else (for a
+ * trip someone planned and runs) the planner's own account from their profile.
+ */
+async function payoutAccountFor(trip) {
+  if (trip.payout_account_no) {
+    return { bankCode: trip.payout_bank_code, accountNo: trip.payout_account_no, accountName: trip.payout_account_name };
+  }
+  if (!trip.agent_id && trip.user_id) {
+    const u = await db.users.get(trip.user_id);
+    if (u?.payout_account_no) {
+      return { bankCode: u.payout_bank_code, bankName: u.payout_bank_name || null, accountNo: u.payout_account_no, accountName: u.payout_account_name };
+    }
+  }
+  return null;
+}
+
+/**
  * Full money position for one trip.
  *
  * collected      — actually received from squad members
@@ -61,21 +78,19 @@ async function forTrip(tripId) {
     squadSize,
     collected,
     karijeFee,
-    feePercent: trip.agent_id ? fees.percent() : 0,
-    feeCap:     trip.agent_id ? fees.monthlyCap() : 0,
+    feePercent: fees.ownerKey(trip) ? fees.percent() : 0,
+    feeCap:     fees.ownerKey(trip) ? fees.monthlyCap() : 0,
     dueToOrganiser,
     paidOut,
     outstanding: Math.max(0, dueToOrganiser - paidOut),
+    // Paid out more than is now due (people were refunded after a payout).
+    overpaid: Math.max(0, paidOut - dueToOrganiser),
     // The actual protection this whole system exists for: money only moves
     // to the agency once every seat is both filled AND paid — never before,
     // so a trip that doesn't fill still has Karije holding the funds to
     // refund from, instead of an agency that may not still have it.
     readyToDisburse: squadSize > 0 && paidCount >= squadSize,
-    payoutAccount: trip.payout_account_no ? {
-      bankCode:    trip.payout_bank_code,
-      accountNo:   trip.payout_account_no,
-      accountName: trip.payout_account_name,
-    } : null,
+    payoutAccount: await payoutAccountFor(trip),
   };
 }
 
@@ -87,8 +102,8 @@ async function forTrip(tripId) {
  */
 async function outstandingTrips({ agentId } = {}) {
   const rows = await db.rawAll(
-    `SELECT t.id, t.title, t.destination, t.status, t.selected_date, t.plan, t.squad_size, t.agent_id,
-            t.payout_account_name,
+    `SELECT t.id, t.title, t.destination, t.status, t.selected_date, t.plan, t.squad_size, t.agent_id, t.user_id, t.cancelled_at,
+            COALESCE(t.payout_account_name, (SELECT u.payout_account_name FROM users u WHERE u.id = t.user_id AND t.agent_id IS NULL)) AS payout_account_name,
             (SELECT COUNT(*)                  FROM participants p       WHERE p.trip_id = t.id AND p.paid = 1) AS paid_count,
             (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.trip_id = t.id)            AS collected,
             (SELECT COALESCE(SUM(o.amount),0) FROM payouts o      WHERE o.trip_id = t.id AND o.status = 'paid') AS paid_out
@@ -99,14 +114,14 @@ async function outstandingTrips({ agentId } = {}) {
     [agentId || null, agentId || null]
   );
 
-  const feeMap = await fees.feesForAgents(rows.map((r) => r.agent_id));
+  const feeMap = await fees.feesForOwners(rows.map((r) => fees.ownerKey(r)));
   return rows
     .map((r) => {
       const plan       = r.plan ? JSON.parse(r.plan) : null;
       const paidCount   = Number(r.paid_count ?? 0);
       const squadSize   = Number(r.squad_size) || 0;
       const collected   = Number(r.collected ?? 0);
-      const karijeFee   = r.agent_id ? (feeMap.get(r.id) || 0) : 0;
+      const karijeFee   = feeMap.get(r.id) || 0;
       const due         = collected - karijeFee;
       const paidOut    = Number(r.paid_out ?? 0);
       return {
@@ -129,4 +144,4 @@ async function outstandingTrips({ agentId } = {}) {
     .sort((a, b) => b.outstanding - a.outstanding);
 }
 
-module.exports = { forTrip, outstandingTrips };
+module.exports = { forTrip, outstandingTrips, payoutAccountFor };

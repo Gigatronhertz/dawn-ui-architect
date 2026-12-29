@@ -139,7 +139,7 @@ router.get('/payments', requireAdmin, async (req, res) => {
     const rows = await db.rawAll(
       `SELECT pp.id, pp.amount, pp.reference, pp.created_at, pp.trip_id, pp.participant_id,
               p.name, p.email, p.payment_plan, p.installment_months, p.paid,
-              (SELECT COUNT(*) FROM participant_payments x WHERE x.participant_id = pp.participant_id AND x.rowid <= pp.rowid) AS seq,
+              (SELECT COUNT(*) FROM participant_payments x WHERE x.participant_id = pp.participant_id AND x.amount > 0 AND x.rowid <= pp.rowid) AS seq,
               t.title, t.destination, t.agent_id, t.collection_tier, t.plan, a.agency_name
          FROM participant_payments pp
          LEFT JOIN participants p ON p.id = pp.participant_id
@@ -161,7 +161,7 @@ router.get('/payments', requireAdmin, async (req, res) => {
           tripId: r.trip_id, tripName: r.title || plan?.curated?.name || r.destination || 'Trip',
           seller: r.agent_id ? (r.agency_name || 'Agency') : r.collection_tier === 'managed' ? 'Karije books it' : 'Karije',
           traveller: { name: r.name || null, email: r.email || null },
-          what: r.payment_plan === 'installment'
+          what: Number(r.amount) < 0 ? 'Refund' : r.payment_plan === 'installment'
             ? `Instalment ${Number(r.seq)}${r.installment_months ? ` of ${Number(r.installment_months)}` : ''}`
             : 'Full payment',
         };
@@ -357,7 +357,10 @@ router.get('/money', requireAdmin, async (req, res) => {
 router.get('/planned-trips', requireAdmin, async (req, res) => {
   try {
     const rows = await db.rawAll(
-      `SELECT t.id, t.title, t.destination, t.status, t.selected_date, t.plan, t.squad_size, t.created_at, t.monthly_off, t.user_id,
+      `SELECT t.id, t.title, t.destination, t.status, t.selected_date, t.plan, t.squad_size, t.created_at, t.monthly_off, t.user_id, t.agent_id,
+              t.cancelled_at, t.cancel_reason,
+              (SELECT COALESCE(SUM(o.amount),0) FROM payouts o WHERE o.trip_id = t.id AND o.status = 'paid') AS paid_out,
+              (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.refund_requested_at IS NOT NULL AND p.refunded_at IS NULL) AS refund_requests,
               u.email AS owner_email, u.name AS owner_name, u.organiser_tools, u.payout_bank_name, u.payout_account_no, u.payout_account_name,
               (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.released_at IS NULL) AS joined,
               (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.paid = 1) AS paid_count,
@@ -365,9 +368,16 @@ router.get('/planned-trips', requireAdmin, async (req, res) => {
          FROM trips t LEFT JOIN users u ON u.id = t.user_id
         WHERE t.status = 'curated' AND t.agent_id IS NULL
         ORDER BY t.created_at DESC LIMIT 300`);
-    res.json({ trips: rows.map((r) => {
+    const fees = require('../services/fees');
+    const feeMap = await fees.feesForOwners(rows.map((r) => fees.ownerKey(r)));
+    res.json({ feePercent: fees.percent(), feeCap: fees.monthlyCap(), trips: rows.map((r) => {
       const plan = r.plan ? JSON.parse(r.plan) : null;
+      const collected = Number(r.collected); const karijeFee = feeMap.get(r.id) || 0;
+      const due = collected - karijeFee; const paidOut = Number(r.paid_out);
       return {
+        money: { collected, karijeFee, due, paidOut, outstanding: Math.max(0, due - paidOut), overpaid: Math.max(0, paidOut - due) },
+        cancelled: r.cancelled_at ? { at: Number(r.cancelled_at), reason: r.cancel_reason || null } : null,
+        refundRequests: Number(r.refund_requests),
         tripId: r.id, name: r.title || plan?.curated?.name || r.destination || 'Trip',
         kind: plan?.curated?.kind === 'event' ? 'event' : 'trip',
         date: r.selected_date || null, squadSize: Number(r.squad_size) || null, createdAt: Number(r.created_at),
@@ -523,6 +533,11 @@ router.post('/money/:tripId/payout', requireAdmin, async (req, res) => {
 
     const newPosition = await ledger.forTrip(req.params.tripId);
 
+    // A trip someone planned and runs: tell them the money is on its way.
+    await require('../services/paymentAlerts').payoutSent({
+      trip: await db.trips.get(req.params.tripId), amount, position: newPosition, reference: req.body?.reference,
+    }).catch((err) => console.warn('[admin] payout email failed:', err.message));
+
     // Tell every paid traveller once the balance actually clears to zero —
     // not on a partial/staged release (e.g. a bus deposit before the trip
     // is even full), only when the agency has been paid in full.
@@ -547,6 +562,34 @@ router.post('/money/:tripId/payout', requireAdmin, async (req, res) => {
     console.error('[admin] POST payout failed:', err.message);
     res.status(500).json({ error: err.message });
   }
+});
+
+// ── Refunds and cancellations ──────────────────────────────────────────────────
+// Money goes back through Paystack to the card or account each payment came
+// from. force=true refunds even when Karije has already paid the organiser
+// more than it still holds for the trip.
+function refundErr(res, err, where) {
+  if (err.code && err.status) return res.status(err.status).json({ error: err.message, code: err.code, holding: err.holding, amount: err.amount });
+  console.error(where, err.message);
+  return res.status(500).json({ error: err.message });
+}
+
+router.post('/participants/:id/refund', requireAdmin, async (req, res) => {
+  try { res.json(await require('../services/refunds').refundParticipant(req.params.id, { force: !!req.body?.force })); }
+  catch (err) { refundErr(res, err, '[admin] refund failed:'); }
+});
+
+router.post('/trips/:id/refund-all', requireAdmin, async (req, res) => {
+  try { res.json(await require('../services/refunds').refundAll(req.params.id, { force: !!req.body?.force, onlyRequested: !!req.body?.onlyRequested })); }
+  catch (err) { refundErr(res, err, '[admin] refund-all failed:'); }
+});
+
+router.post('/trips/:id/cancel', requireAdmin, async (req, res) => {
+  try {
+    const trip = await db.trips.get(req.params.id);
+    if (!trip) return res.status(404).json({ error: 'Trip not found.' });
+    res.json(await require('../services/refunds').cancelTrip(trip, { reason: req.body?.reason, by: 'admin' }));
+  } catch (err) { refundErr(res, err, '[admin] cancel failed:'); }
 });
 
 // ── PUT /admin/money/:tripId/account ───────────────────────────────────────────
