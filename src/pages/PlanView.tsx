@@ -13,6 +13,7 @@ import { loadTraveller, rememberTraveller } from "@/lib/traveller";
 import { tripImageUrl } from "@/lib/tripImage";
 import { normalisePhone } from "@/lib/phone";
 import { HERO_PHOTO, LAGOS_SKYLINE_PHOTO, OBUDU_PHOTO, CARNIVAL_PHOTO, BADAGRY_POSTER } from "@/lib/photos";
+import { TripCollectionPanel } from "@/components/TripCollectionPanel";
 import { KarijeLogo } from "@/components/Nav";
 import { useAuth } from "@/contexts/AuthContext";
 import PlanTogether from "@/components/trip/PlanTogether";
@@ -1502,7 +1503,9 @@ export default function PlanView() {
 
               {/* The organiser's own controls — renders nothing for anyone else */}
               {/* "How should this trip work?" (Free / Reminders / Karije books it) is hidden for now:
-                  every trip is free and Karije sends the payment reminders itself. */}
+                  every trip is free and Karije sends the payment reminders itself. It still shows on a
+                  trip that already asked Karije to book it, so its organiser can accept Karije's price. */}
+              {tripId && user && <TripCollectionPanel tripId={tripId} onlyBooking />}
 
               {/* Share + print */}
               <div className="tv-panel p-5 space-y-3">

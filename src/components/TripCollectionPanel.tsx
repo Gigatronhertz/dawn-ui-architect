@@ -16,7 +16,12 @@ const OPTIONS: { tier: CollectionTier; title: string; desc: string; icon: typeof
  * paying for Reminders, and answering Karije's price when Karije books it.
  * Renders nothing for anyone who isn't the trip's organiser (the API answers 403).
  */
-export function TripCollectionPanel({ tripId }: { tripId: string }) {
+/**
+ * `onlyBooking`: show the card only on a trip that has already asked Karije to
+ * book it, so its organiser can still see and accept Karije's price. (The rest
+ * of the card is hidden for now: every trip is free and reminders are on.)
+ */
+export function TripCollectionPanel({ tripId, onlyBooking = false }: { tripId: string; onlyBooking?: boolean }) {
   const [state, setState]   = useState<TripCollection | null>(null);
   const [config, setConfig] = useState<PaymentsConfig | null>(null);
   const [busy, setBusy]     = useState<CollectionTier | "">("");
@@ -37,6 +42,7 @@ export function TripCollectionPanel({ tripId }: { tripId: string }) {
   }, [load]);
 
   if (!state) return null;
+  if (onlyBooking && state.tier !== "managed") return null;
 
   async function answer(accept: boolean) {
     const token = session.get();
