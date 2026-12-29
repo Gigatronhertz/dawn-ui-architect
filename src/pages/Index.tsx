@@ -42,7 +42,8 @@ const TRIP_PHOTO: Record<string, string> = {
   "lekki-conservation": "/images/trips/lekki-canopy-walk.jpg",
   "island-food": "/images/trips/balogun-market-lagos-island.jpg",
 };
-const photoOf = (t: Experience) => TRIP_PHOTO[t.id] || tripImageUrl(t.imageId, 1600, 1200) || HILLTOP_GROUP_PHOTO;
+// The photo set in admin wins; the built-in photos only fill in when a trip has none.
+const photoOf = (t: Experience) => tripImageUrl(t.imageId, 1600, 1200) || TRIP_PHOTO[t.id] || HILLTOP_GROUP_PHOTO;
 
 const FEE_PCT = 2;
 const FEE_CAP = 30000;

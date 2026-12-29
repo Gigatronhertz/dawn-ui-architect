@@ -1,3 +1,5 @@
+import { imageUrl } from "@/lib/api";
+
 /**
  * Resolve a curated trip's stored image reference to a displayable URL.
  *
@@ -11,6 +13,9 @@
 export function tripImageUrl(ref: string | null | undefined, w: number, h: number): string {
   if (!ref) return "";
   const trimmed = ref.trim();
+  // An uploaded photo lives in the backend's image store (/api/trip-image/…),
+  // which is on the API's domain, not the site's.
+  if (/^\/api\//i.test(trimmed)) return imageUrl(trimmed) || "";
   if (/^(https?:\/\/|data:|\/)/i.test(trimmed)) return trimmed;
   return `https://images.unsplash.com/photo-${trimmed}?auto=format&fit=crop&w=${w}&h=${h}&q=80`;
 }
