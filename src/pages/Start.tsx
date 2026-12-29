@@ -1615,10 +1615,10 @@ function LockBanner({ tripId }: { tripId: string }) {
           <div className="font-display font-semibold text-sm">Plan saved to your account</div>
           <p className="text-xs text-muted-foreground mt-0.5">
             Come back anytime at{" "}
-            <Link to="/my-plans" className="underline underline-offset-2 hover:text-foreground transition-colors">My Plans</Link>
+            <Link to="/my-plans?tab=trips" className="underline underline-offset-2 hover:text-foreground transition-colors">My Plans</Link>
           </p>
         </div>
-        <Link to="/my-plans" className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg bg-foreground text-background hover:opacity-80 transition">
+        <Link to="/my-plans?tab=trips" className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg bg-foreground text-background hover:opacity-80 transition">
           View all →
         </Link>
       </Card>
@@ -2032,7 +2032,7 @@ export default function Start() {
               )}
             </p>
             <Link
-              to="/my-plans"
+              to="/my-plans?tab=trips"
               className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg bg-foreground text-background hover:opacity-80 transition whitespace-nowrap"
             >
               My Plans →

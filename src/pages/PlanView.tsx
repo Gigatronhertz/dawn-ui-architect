@@ -12,7 +12,6 @@ import { api, imageUrl, session, type PublicPlanResponse, type PlanDay } from "@
 import { loadTraveller, rememberTraveller } from "@/lib/traveller";
 import { tripImageUrl } from "@/lib/tripImage";
 import { normalisePhone } from "@/lib/phone";
-import { TripCollectionPanel } from "@/components/TripCollectionPanel";
 import { HERO_PHOTO, LAGOS_SKYLINE_PHOTO, OBUDU_PHOTO, CARNIVAL_PHOTO, BADAGRY_POSTER } from "@/lib/photos";
 import { KarijeLogo } from "@/components/Nav";
 import { useAuth } from "@/contexts/AuthContext";
@@ -1395,7 +1394,7 @@ export default function PlanView() {
               <div className="font-display text-lg">Saved to your plans</div>
               <p className="text-sm">
                 This trip is yours now — find it any time in{" "}
-                <Link to="/my-plans" className="underline font-bold">My Plans</Link>.
+                <Link to="/my-plans?tab=trips" className="underline font-bold">My Plans</Link>.
               </p>
             </div>
           )}
@@ -1502,7 +1501,8 @@ export default function PlanView() {
               {tripId && !data.past && data.agentId && <SignupExtras tripId={tripId} form={data.form || null} paymentsEnabled={data.paymentsEnabled} />}
 
               {/* The organiser's own controls — renders nothing for anyone else */}
-              {tripId && user && <TripCollectionPanel tripId={tripId} />}
+              {/* "How should this trip work?" (Free / Reminders / Karije books it) is hidden for now:
+                  every trip is free and Karije sends the payment reminders itself. */}
 
               {/* Share + print */}
               <div className="tv-panel p-5 space-y-3">

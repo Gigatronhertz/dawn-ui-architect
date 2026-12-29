@@ -68,10 +68,14 @@ function priceFor(trip, participant) {
   return off > 0 ? Math.max(0, base - off) : base;
 }
 
-/** Does Karije chase this trip's travellers? */
-function remindersOn(trip) {
-  if (tripKind(trip) !== 'friend') return true;
-  return trip.collection_tier === 'notify' || managedAccepted(trip);
+/**
+ * Does Karije chase this trip's travellers? For now, every trip: reminders are
+ * free and Karije emails them to everyone who hasn't paid. (Before, a friend
+ * trip needed the paid "Reminders" option, chosen on the "How should this trip
+ * work?" card, which is hidden while everything is free.)
+ */
+function remindersOn(_trip) {
+  return true;
 }
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;

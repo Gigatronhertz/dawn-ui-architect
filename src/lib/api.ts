@@ -73,6 +73,8 @@ export type PlanResponse = { tripId: string; plan: TripPlan; scraped?: ScrapedDa
 export type ConfirmResponse = { tripId: string; destination: string; squadSize: number; emailSent: boolean; selectedDate?: string | null };
 
 export type UserPlan = {
+  /** The photo to show on the plan's card (worked out by the server). */
+  imageUrl?: string | null;
   tripId:           string;
   origin:           string | null;
   destination:      string | null;

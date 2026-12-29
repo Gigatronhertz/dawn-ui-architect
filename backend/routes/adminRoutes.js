@@ -382,6 +382,76 @@ router.get('/planned-trips', requireAdmin, async (req, res) => {
   }
 });
 
+// ── GET /admin/trips/:id/people ────────────────────────────────────────────────
+// Who's on a trip and who has paid.
+router.get('/trips/:id/people', requireAdmin, async (req, res) => {
+  try {
+    const trip = await db.trips.get(req.params.id);
+    if (!trip) return res.status(404).json({ error: 'Trip not found.' });
+    res.json(await require('../services/tripPeople').forTrip(trip));
+  } catch (err) {
+    console.error('[admin] GET trip people failed:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── GET /admin/users ───────────────────────────────────────────────────────────
+// Every account: who they are, what kind of account, and what they've done.
+router.get('/users', requireAdmin, async (req, res) => {
+  try {
+    const rows = await db.rawAll(
+      `SELECT u.id, u.email, u.name, u.phone, u.created_at, u.email_verified, u.organiser_tools, u.banned_at, u.last_seen_at,
+              a.id AS agent_id, a.agency_name, a.verification_status,
+              (SELECT COUNT(*) FROM trips t WHERE t.user_id = u.id) AS trips_planned,
+              (SELECT COUNT(*) FROM participants p WHERE p.user_id = u.id AND p.released_at IS NULL) AS places,
+              (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp JOIN participants p ON p.id = pp.participant_id WHERE p.user_id = u.id) AS paid_total
+         FROM users u LEFT JOIN agents a ON a.user_id = u.id
+        ORDER BY u.created_at DESC LIMIT 2000`);
+    res.json({ users: rows.map((r) => ({
+      id: r.id, email: r.email, name: r.name || null, phone: r.phone || null,
+      createdAt: Number(r.created_at), lastSeenAt: r.last_seen_at ? Number(r.last_seen_at) : null,
+      verified: !!r.email_verified,
+      type: r.banned_at ? 'banned' : r.agent_id ? 'agency' : r.organiser_tools ? 'organiser' : 'traveller',
+      organiserTools: !!r.organiser_tools,
+      agency: r.agent_id ? { id: r.agent_id, name: r.agency_name, status: r.verification_status || null } : null,
+      tripsPlanned: Number(r.trips_planned), places: Number(r.places), paidTotal: Number(r.paid_total),
+    })) });
+  } catch (err) {
+    console.error('[admin] GET users failed:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── GET /admin/users/:id ───────────────────────────────────────────────────────
+// One account's trips: the ones they planned, and the ones they joined.
+router.get('/users/:id', requireAdmin, async (req, res) => {
+  try {
+    const u = await db.raw('SELECT id, email, name FROM users WHERE id = ?', [req.params.id]);
+    if (!u) return res.status(404).json({ error: 'User not found.' });
+    const nameOf = (t) => { try { return t.title || JSON.parse(t.plan || '{}')?.curated?.name || t.destination || 'Trip'; } catch { return t.destination || 'Trip'; } };
+    const planned = await db.rawAll(
+      `SELECT t.id, t.title, t.destination, t.plan, t.status, t.selected_date, t.squad_size, t.created_at,
+              (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.released_at IS NULL) AS joined,
+              (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.paid = 1) AS paid_count,
+              (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.trip_id = t.id) AS collected
+         FROM trips t WHERE t.user_id = ? ORDER BY t.created_at DESC`, [u.id]);
+    const joined = await db.rawAll(
+      `SELECT p.trip_id, p.paid, p.gender, p.ticket_code, p.created_at, t.title, t.destination, t.plan, t.selected_date,
+              (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.participant_id = p.id) AS paid_amount
+         FROM participants p JOIN trips t ON t.id = p.trip_id WHERE p.user_id = ? ORDER BY p.created_at DESC`, [u.id]);
+    res.json({
+      user: u,
+      planned: planned.map((t) => ({ tripId: t.id, name: nameOf(t), status: t.status, date: t.selected_date || null, squadSize: Number(t.squad_size) || null,
+        joined: Number(t.joined), paidCount: Number(t.paid_count), collected: Number(t.collected), createdAt: Number(t.created_at) })),
+      joined: joined.map((p) => ({ tripId: p.trip_id, name: nameOf(p), date: p.selected_date || null, paid: !!p.paid, paidAmount: Number(p.paid_amount),
+        gender: p.gender || null, ticketCode: p.ticket_code || null, joinedAt: Number(p.created_at) })),
+    });
+  } catch (err) {
+    console.error('[admin] GET user failed:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── POST /admin/trips/:id/monthly   Body: { off: boolean } ─────────────────────
 router.post('/trips/:id/monthly', requireAdmin, async (req, res) => {
   try {

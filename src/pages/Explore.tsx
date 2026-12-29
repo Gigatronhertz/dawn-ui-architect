@@ -2193,7 +2193,7 @@ export default function Explore() {
                 {/* Save it for later — needs an account, since it persists */}
                 {savedId ? (
                   <Link
-                    to="/my-plans"
+                    to="/my-plans?tab=trips"
                     className="w-full flex items-center justify-center gap-2 rounded-[0.65rem] border border-line-strong text-foreground py-3.5 font-medium text-sm hover:border-signal transition-colors"
                   >
                     <Check className="w-4 h-4" /> Saved — view in My Plans
@@ -2355,7 +2355,7 @@ export default function Explore() {
 
             {savedId ? (
               <Link
-                to="/my-plans"
+                to="/my-plans?tab=trips"
                 className="w-full flex items-center justify-center gap-2 border border-signal text-signal py-3.5 font-jost font-medium text-sm hover:bg-signal/10 transition-colors"
               >
                 <Check className="w-4 h-4" /> Saved — view in My Plans

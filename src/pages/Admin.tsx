@@ -26,7 +26,7 @@ import {
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
-type Tab = "experiences" | "planned" | "nightlife" | "events" | "attractions" | "money" | "agents" | "revenue" | "risk" | "bookings" | "received" | "community";
+type Tab = "experiences" | "planned" | "accounts" | "nightlife" | "events" | "attractions" | "money" | "agents" | "revenue" | "risk" | "bookings" | "received" | "community";
 
 type MoneyTrip = {
   tripId: string; name: string; destination: string | null; tripDate: string | null;
@@ -1251,6 +1251,168 @@ type ReceivedPayment = {
 };
 
 /** Every payment as it lands — recorded automatically from Paystack. */
+type AdminPerson = {
+  name: string | null; email: string | null; phone: string | null; gender: "male" | "female" | null;
+  status: "paid" | "paying_monthly" | "part_paid" | "not_paid" | "released";
+  price: number; paidAmount: number; ticketCode: string | null; joinedAt: number; paidAt: number | null;
+};
+const PERSON_STATUS: Record<AdminPerson["status"], string> = {
+  paid: "Paid in full", paying_monthly: "Paying monthly", part_paid: "Part paid", not_paid: "Not paid", released: "Place expired",
+};
+
+/** "Who's in": everyone on a trip and where their payment stands. Loads when opened. */
+function TripPeople({ adminKey, tripId }: { adminKey: string; tripId: string }) {
+  const [open, setOpen] = useState(false);
+  const [d, setD] = useState<{ people: AdminPerson[]; totals: { joined: number; paidInFull: number; collected: number; expected: number; men: number; women: number } } | null>(null);
+  const [err, setErr] = useState("");
+  function toggle() {
+    setOpen(o => !o);
+    if (!d) apiFetch<NonNullable<typeof d>>(`/admin/trips/${tripId}/people`, adminKey).then(setD).catch(e => setErr(e.message));
+  }
+  return (
+    <div className="mt-2">
+      <button type="button" onClick={toggle} className="text-xs font-medium text-gray-700 underline">{open ? "Hide" : "Who's in and who's paid"}</button>
+      {open && (
+        <div className="mt-2 rounded-lg border border-gray-200 overflow-x-auto">
+          {err && <p className="p-3 text-xs text-red-600">{err}</p>}
+          {!d && !err && <p className="p-3 text-xs text-gray-400">Loading…</p>}
+          {d && (d.people.length === 0 ? <p className="p-3 text-xs text-gray-500">Nobody has joined yet.</p> : (
+            <>
+              <p className="px-3 pt-2 text-xs text-gray-600">{d.totals.paidInFull} of {d.totals.joined} paid in full · {naira(d.totals.collected)} of {naira(d.totals.expected)} collected{d.totals.men + d.totals.women > 0 ? ` · ${d.totals.men} men, ${d.totals.women} women` : ""}</p>
+              <table className="w-full text-xs mt-1">
+                <thead><tr className="text-left text-gray-500">{["Name", "Contact", "M/F", "Status", "Paid", "Ticket"].map(h => <th key={h} className="px-3 py-1.5 font-medium">{h}</th>)}</tr></thead>
+                <tbody>
+                  {d.people.map((p, i) => (
+                    <tr key={i} className="border-t border-gray-100">
+                      <td className="px-3 py-1.5 font-medium text-gray-900">{p.name || "—"}</td>
+                      <td className="px-3 py-1.5 text-gray-600">{[p.email, p.phone].filter(Boolean).join(" · ") || "—"}</td>
+                      <td className="px-3 py-1.5">{p.gender === "male" ? "M" : p.gender === "female" ? "F" : "—"}</td>
+                      <td className={`px-3 py-1.5 ${p.status === "paid" ? "text-green-700 font-medium" : "text-gray-700"}`}>{PERSON_STATUS[p.status]}</td>
+                      <td className="px-3 py-1.5 tabular-nums">{naira(p.paidAmount)} / {naira(p.price)}</td>
+                      <td className="px-3 py-1.5 font-mono">{p.ticketCode || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type AdminUser = {
+  id: string; email: string; name: string | null; phone: string | null; createdAt: number; lastSeenAt: number | null; verified: boolean;
+  type: "traveller" | "organiser" | "agency" | "banned"; organiserTools: boolean;
+  agency: { id: string; name: string; status: string | null } | null;
+  tripsPlanned: number; places: number; paidTotal: number;
+};
+const TYPE_LABEL: Record<AdminUser["type"], { label: string; cls: string }> = {
+  traveller: { label: "Traveller", cls: "bg-gray-100 text-gray-700" },
+  organiser: { label: "Organiser", cls: "bg-yellow-100 text-yellow-800" },
+  agency:    { label: "Agency",    cls: "bg-blue-100 text-blue-800" },
+  banned:    { label: "Banned",    cls: "bg-red-100 text-red-700" },
+};
+const fmtJoined = (ts: number) => new Date(ts * 1000).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
+
+/** Every account, its type, what it has done, and the switch to make it an organiser. */
+function AccountsSection({ adminKey }: { adminKey: string }) {
+  const [users, setUsers] = useState<AdminUser[] | null>(null);
+  const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
+  const [type, setType] = useState<"all" | AdminUser["type"]>("all");
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    apiFetch<{ users: AdminUser[] }>("/admin/users", adminKey).then(d => setUsers(d.users)).catch(e => setErr(e.message));
+  }, [adminKey]);
+
+  async function setOrganiser(u: AdminUser, on: boolean) {
+    try {
+      await apiFetch(`/admin/users/${u.id}/organiser`, adminKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+      setUsers(prev => prev?.map(x => x.id === u.id ? { ...x, organiserTools: on, type: x.type === "banned" || x.type === "agency" ? x.type : on ? "organiser" : "traveller" } : x) ?? null);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
+  }
+
+  if (!users) return <div className="mx-auto max-w-6xl px-6 py-8 text-sm text-gray-400">{err || "Loading…"}</div>;
+  const needle = q.trim().toLowerCase();
+  const rows = users.filter(u => (type === "all" || u.type === type) && (!needle || [u.email, u.name, u.phone, u.agency?.name].some(v => (v || "").toLowerCase().includes(needle))));
+  const count = (t: AdminUser["type"]) => users.filter(u => u.type === t).length;
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-8 space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        {[{ k: "Accounts", v: users.length }, { k: "Travellers", v: count("traveller") }, { k: "Organisers", v: count("organiser") }, { k: "Agencies", v: count("agency") }, { k: "Banned", v: count("banned") }].map(c => (
+          <div key={c.k} className="bg-white border border-gray-200 rounded-xl p-4"><div className="text-xs text-gray-500">{c.k}</div><div className="text-xl font-semibold text-gray-900 tabular-nums">{c.v}</div></div>
+        ))}
+      </div>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      <div className="flex flex-wrap gap-2 items-center">
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, email, phone or agency" className="flex-1 min-w-[220px] rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+        {(["all", "traveller", "organiser", "agency", "banned"] as const).map(t => (
+          <button key={t} type="button" onClick={() => setType(t)} className={`rounded-full px-3 py-1.5 text-xs font-medium border ${type === t ? "bg-gray-900 text-white border-gray-900" : "border-gray-300 text-gray-700"}`}>
+            {t === "all" ? "All" : TYPE_LABEL[t].label}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-gray-500">Organiser: sees a Payments page (who's paid, tickets) for trips they planned, in My Plans. Agency accounts are managed in the Agencies tab.</p>
+      <div className="space-y-2">
+        {rows.map(u => (
+          <div key={u.id} className="bg-white border border-gray-200 rounded-xl p-4">
+            <div className="flex flex-wrap gap-3 items-start justify-between">
+              <button type="button" onClick={() => setOpenId(id => id === u.id ? null : u.id)} className="text-left min-w-0">
+                <div className="font-semibold text-gray-900">{u.name || u.email} <span className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${TYPE_LABEL[u.type].cls}`}>{TYPE_LABEL[u.type].label}</span></div>
+                <div className="text-xs text-gray-500 mt-0.5">{u.email}{u.phone ? ` · ${u.phone}` : ""}{u.agency ? ` · ${u.agency.name}` : ""}</div>
+                <div className="text-xs text-gray-500 mt-0.5">Joined {fmtJoined(u.createdAt)}{u.verified ? "" : " · email not verified"} · {u.tripsPlanned} planned · {u.places} joined · {naira(u.paidTotal)} paid</div>
+              </button>
+              <label className={`flex items-center gap-2 text-sm ${u.type === "agency" || u.type === "banned" ? "opacity-40" : "cursor-pointer"}`}>
+                <input type="checkbox" disabled={u.type === "agency" || u.type === "banned"} checked={u.organiserTools} onChange={e => setOrganiser(u, e.target.checked)} className="h-4 w-4" />
+                Organiser
+              </label>
+            </div>
+            {openId === u.id && <AccountDetail adminKey={adminKey} userId={u.id} />}
+          </div>
+        ))}
+        {rows.length === 0 && <p className="text-sm text-gray-500">No accounts match.</p>}
+      </div>
+    </div>
+  );
+}
+
+function AccountDetail({ adminKey, userId }: { adminKey: string; userId: string }) {
+  type D = {
+    planned: { tripId: string; name: string; status: string; date: string | null; squadSize: number | null; joined: number; paidCount: number; collected: number }[];
+    joined: { tripId: string; name: string; date: string | null; paid: boolean; paidAmount: number; gender: string | null; ticketCode: string | null }[];
+  };
+  const [d, setD] = useState<D | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { apiFetch<D>(`/admin/users/${userId}`, adminKey).then(setD).catch(e => setErr(e.message)); }, [adminKey, userId]);
+  if (err) return <p className="mt-3 text-xs text-red-600">{err}</p>;
+  if (!d) return <p className="mt-3 text-xs text-gray-400">Loading…</p>;
+  return (
+    <div className="mt-3 grid md:grid-cols-2 gap-4 border-t border-gray-100 pt-3">
+      <div>
+        <div className="text-xs font-semibold text-gray-700 mb-1">Trips they planned ({d.planned.length})</div>
+        {d.planned.length === 0 ? <p className="text-xs text-gray-500">None.</p> : d.planned.map(t => (
+          <div key={t.tripId} className="text-xs py-1.5 border-b border-gray-100">
+            <a href={`/plan/${t.tripId}`} target="_blank" rel="noreferrer" className="font-medium text-gray-900 underline">{t.name}</a>
+            <span className="text-gray-500"> · {t.date || "no date"} · {t.joined} joined{t.squadSize ? ` of ${t.squadSize}` : ""} · {t.paidCount} paid · {naira(t.collected)}</span>
+            <TripPeople adminKey={adminKey} tripId={t.tripId} />
+          </div>
+        ))}
+      </div>
+      <div>
+        <div className="text-xs font-semibold text-gray-700 mb-1">Trips they joined ({d.joined.length})</div>
+        {d.joined.length === 0 ? <p className="text-xs text-gray-500">None.</p> : d.joined.map((t, i) => (
+          <div key={i} className="text-xs py-1.5 border-b border-gray-100">
+            <a href={`/plan/${t.tripId}`} target="_blank" rel="noreferrer" className="font-medium text-gray-900 underline">{t.name}</a>
+            <span className="text-gray-500"> · {t.date || "no date"} · {t.paid ? "paid in full" : t.paidAmount > 0 ? `${naira(t.paidAmount)} paid so far` : "not paid"}{t.gender ? ` · ${t.gender}` : ""}{t.ticketCode ? ` · ${t.ticketCode}` : ""}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 type PlannedTrip = {
   tripId: string; name: string; kind: "trip" | "event"; date: string | null; squadSize: number | null; createdAt: number;
   joined: number; paidCount: number; collected: number; monthlyOff: boolean;
@@ -1300,6 +1462,7 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
                   {" · "}{t.date || "no date"} · {t.joined} joined{t.squadSize ? ` of ${t.squadSize}` : ""} · {t.paidCount} paid · {naira(t.collected)}
                 </div>
                 <a href={`/plan/${t.tripId}`} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline">Open trip page</a>
+                <TripPeople adminKey={adminKey} tripId={t.tripId} />
               </div>
               <div className="flex flex-col gap-2 text-sm">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -2740,6 +2903,7 @@ export default function Admin() {
   const TABS: { id: Tab; label: string; hint: string }[] = [
     { id: "experiences", label: "Trips",       hint: "Curated trips on /start/explore" },
     { id: "planned",     label: "Planned trips", hint: "Trips people planned from your listings: monthly payments, organiser view" },
+    { id: "accounts",    label: "Accounts",    hint: "Everyone signed up: account type, trips, payments, upgrade to organiser" },
     { id: "nightlife",   label: "Nightlife",   hint: "Venues on Explore's Nightlife section" },
     { id: "events",      label: "Events",      hint: "Events on Explore's What's on section" },
     { id: "revenue",     label: "Revenue",     hint: "Subscriptions, AI plan packs" },
@@ -2782,6 +2946,7 @@ export default function Admin() {
 
       {tab === "experiences" && <ExperiencesSection adminKey={adminKey} />}
       {tab === "planned"     && <PlannedTripsSection adminKey={adminKey} />}
+      {tab === "accounts"    && <AccountsSection adminKey={adminKey} />}
       {tab === "nightlife"   && <NightlifeSection   adminKey={adminKey} />}
       {tab === "events"      && <EventsSection      adminKey={adminKey} />}
       {tab === "revenue"     && <RevenueSection     adminKey={adminKey} />}

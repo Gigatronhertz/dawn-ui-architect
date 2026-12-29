@@ -1500,7 +1500,7 @@ async function getUser(id) {
 
 async function getUserPlans(userId) {
   const res = await client.execute({
-    sql: `SELECT t.id, t.origin, t.destination, t.days, t.squad_size, t.status, t.plan, t.created_at,
+    sql: `SELECT t.id, t.origin, t.destination, t.days, t.squad_size, t.status, t.plan, t.created_at, t.title, t.cover_image_id,
           t.selected_date, t.pay_by, t.managed_pay_by, t.managed_status, t.collection_tier,
           (SELECT COUNT(*)                FROM participants p WHERE p.trip_id = t.id AND p.released_at IS NULL) AS participant_count,
           (SELECT COUNT(*)                FROM participants p WHERE p.trip_id = t.id AND p.paid=1)              AS paid_count,

@@ -39,7 +39,11 @@ export default function MyPlans() {
   const [fetching, setFetching] = useState(false);
   const [error, setError]     = useState<string | null>(null);
   const cardsReveal = useScrollReveal<HTMLOListElement>();
-  const [tab, setTab] = useState<"coming" | "trips" | "details">("coming");
+  // A link can open a tab directly: /my-plans?tab=trips after saving a trip.
+  const [tab, setTab] = useState<"coming" | "trips" | "details">(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return t === "trips" || t === "details" ? t : "coming";
+  });
 
   useEffect(() => {
     document.title = "My Plans · Karije";
@@ -654,7 +658,9 @@ function PlanCardSquare({ p, s, date, perPerson }: {
   date: string;
   perPerson?: number;
 }) {
-  const image = p.plan?.curated?.imageId ? tripImageUrl(p.plan.curated.imageId, 600, 400) : null;
+  // The server works out the best photo (the listing's current one, the trip's
+  // cover, or a photo of the place); the copy saved on the plan is the fallback.
+  const image = tripImageUrl(p.imageUrl || p.plan?.curated?.imageId || null, 600, 400) || null;
   const [day, mon] = date.split(" ");
   return (
     <div className="flex flex-col h-full">

@@ -1858,7 +1858,28 @@ router.get('/auth/plans', requireAuth, async (req, res) => {
     const date = t.managed_status === 'accepted' ? (t.selected_date || t.managed_pay_by) : t.selected_date;
     return !(isPast(date) && Number(t.total_collected || 0) === 0);
   });
+  // A photo for every card: the listing's current photo (admin may have changed
+  // it since), else the trip's own cover, else a photo of the place.
+  const expIds = [...new Set(rows.map(t => { try { return JSON.parse(t.plan || '{}')?.curated?.experienceId; } catch { return null; } }).filter(Boolean))];
+  const expImg = new Map();
+  for (const id of expIds) {
+    const e = await db.raw('SELECT image_id FROM experiences WHERE id = ?', [id]);
+    if (e?.image_id) expImg.set(id, e.image_id);
+  }
+  const placePhoto = (t) => {
+    const where = `${t.destination || ''} ${t.origin || ''}`.toLowerCase();
+    const known = [['tarkwa', '/images/trips/tarkwa-bay-beach.jpg'], ['lekki', '/images/trips/lekki-canopy-walk.jpg'], ['calabar', '/images/calabar-carnival.jpg'],
+      ['obudu', '/images/obudu-mountains.jpg'], ['idanre', '/images/idanre-hills-vista.jpg'], ['badagry', '/images/badagry-first-storey-poster.jpg'],
+      ['balogun', '/images/trips/balogun-market-lagos-island.jpg'], ['elegushi', '/images/lagos-elegushi-beach.jpg']];
+    const hit = known.find(([k]) => where.includes(k));
+    return hit ? hit[1] : '/images/lagos-skyline-marina.jpg';
+  };
   const plans = rows.map(t => ({
+    imageUrl: (() => {
+      let p = null; try { p = JSON.parse(t.plan || '{}'); } catch { /* no plan */ }
+      const exp = p?.curated?.experienceId;
+      return (exp && expImg.get(exp)) || (t.cover_image_id ? `/api/trip-image/${t.cover_image_id}` : null) || p?.curated?.imageId || placePhoto(t);
+    })(),
     selectedDate:     t.selected_date || null,
     past:             isPast(t.selected_date),
     tripId:           t.id,
@@ -1930,22 +1951,7 @@ router.get('/auth/plans/:tripId/payments', requireAuth, async (req, res) => {
     const me = await db.users.get(req.user.uid);
     if (!me?.organiser_tools) return res.status(403).json({ error: 'The payments overview is not switched on for your account. Ask Karije to turn on Organiser view.', code: 'NOT_ORGANISER' });
     const plan = trip.plan ? JSON.parse(trip.plan) : null;
-    const rows = await db.rawAll(
-      `SELECT p.*, (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.participant_id = p.id) AS paid_amount
-         FROM participants p WHERE p.trip_id = ? ORDER BY p.created_at ASC`, [trip.id]);
-    const people = rows.map((p) => {
-      const price = collection.priceFor(trip, p) || Number(p.amount) || 0;
-      const paidAmount = Number(p.paid_amount || 0);
-      return {
-        name: p.name || null, email: p.email || null, phone: p.wa_number || null,
-        gender: p.gender || null,
-        status: p.paid ? 'paid' : p.released_at ? 'released' : paidAmount > 0 ? (p.payment_plan === 'installment' ? 'paying_monthly' : 'part_paid') : 'not_paid',
-        price, paidAmount,
-        ticketCode: p.ticket_code || null,
-        joinedAt: Number(p.created_at), paidAt: p.paid_at ? Number(p.paid_at) : null,
-      };
-    });
-    const live = people.filter((x) => x.status !== 'released');
+    const { people, totals } = await require('../services/tripPeople').forTrip(trip);
     res.json({
       tripId: trip.id,
       name: trip.title || plan?.curated?.name || trip.destination || 'Trip',
@@ -1954,14 +1960,7 @@ router.get('/auth/plans/:tripId/payments', requireAuth, async (req, res) => {
       squadSize: Number(trip.squad_size) || null,
       genderPrices: collection.genderPrices(trip),
       monthly: collection.installmentSettings(trip).enabled,
-      totals: {
-        joined: live.length,
-        paidInFull: live.filter((x) => x.status === 'paid').length,
-        collected: people.reduce((t, x) => t + x.paidAmount, 0),
-        expected: live.reduce((t, x) => t + x.price, 0),
-        men: live.filter((x) => x.gender === 'male').length,
-        women: live.filter((x) => x.gender === 'female').length,
-      },
+      totals,
       people,
     });
   } catch (err) {
