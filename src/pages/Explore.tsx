@@ -24,6 +24,7 @@ import type { NightlifeVenue, EventItem } from "@/lib/experienceTypes";
 import { genderPrices, fromPrice, genderPriceText } from "@/lib/experienceTypes";
 import { TRIP_CATEGORIES } from "@/lib/categories";
 import { Premium } from "@/lib/premium";
+import { inviteMessage } from "@/lib/shareMessage";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type ExploreStep = "browse" | "detail" | "share";
@@ -2233,32 +2234,13 @@ export default function Explore() {
 
   // ── Step: Share ───────────────────────────────────────────────────────────
   if (step === "share" && selected) {
-    const includedLines = selected.included.map((i) => `${i}`).join("\n");
     // The whole point of sharing. Without it the message said "drop your name
     // below" with nothing to tap — no way to join, and no way to pay.
     const planUrl = shareId ? `${window.location.origin}/plan/${shareId}` : null;
 
-    const waText = encodeURIComponent(
-      `Hey squad! 🎉\n\nWe're doing this:\n\n` +
-      `*${selected.name}*\n` +
-      `${selected.location}\n` +
-      `${days} ${days === 1 ? "day" : "days"}\n` +
-      `${squadSize} people\n` +
-      `${formatNGN(perPersonTotal)} per person\n` +
-      `${formatNGN(totalCost)} total for the squad\n\n` +
-      `What's included:\n${includedLines}\n\n` +
-      (planUrl
-        ? `Say you're in and pay your share here 👇\n${planUrl}\n\n`
-        : `Drop your name below if you're in 👇\n\n`) +
-      `— Planned with Karije`
-    );
-
-    const clipboardText =
-      `${selected.name} · ${selected.location}\n` +
-      `${days} day${days > 1 ? "s" : ""} · ${squadSize} people\n` +
-      `${formatNGN(perPersonTotal)}/person · ${formatNGN(totalCost)} total\n\n` +
-      (planUrl ? `Join and pay: ${planUrl}\n\n` : "") +
-      `Planned with Karije — karije.com`;
+    const message = planUrl ? inviteMessage(selected.name, planUrl, selected.kind) : null;
+    const waText = encodeURIComponent(message ?? "");
+    const clipboardText = message ?? "";
 
     return (
       <main className="min-h-screen bg-background">
@@ -2346,11 +2328,12 @@ export default function Explore() {
 
             <button
               onClick={() => {
-                navigator.clipboard?.writeText(clipboardText).catch(() => {});
+                if (clipboardText) navigator.clipboard?.writeText(clipboardText).catch(() => {});
               }}
+              disabled={!clipboardText}
               className="w-full flex items-center justify-center gap-2 border border-border text-foreground py-3.5 font-jost font-light text-sm hover:border-primary hover:text-foreground/60 transition-colors"
             >
-              Copy trip summary
+              Copy message
             </button>
 
             {savedId ? (

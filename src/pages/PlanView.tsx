@@ -20,6 +20,7 @@ import PlanTogether from "@/components/trip/PlanTogether";
 import ReviewsBlock from "@/components/trip/ReviewsBlock";
 import SignupExtras from "@/components/trip/SignupExtras";
 import { fromNaira, money } from "@/lib/together";
+import { inviteMessage } from "@/lib/shareMessage";
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -1069,14 +1070,14 @@ function SaveToAccount({ tripId, email }: { tripId: string; email: string }) {
 
 // ── ShareSection ──────────────────────────────────────────────────────────────
 
-function shareText(destination: string | null, url: string) {
-  return `Check out our squad trip to ${destination || "the destination"}! Say you're in:\n${url}`;
+function shareText(name: string | null, url: string, kind?: string | null) {
+  return inviteMessage(name, url, kind);
 }
 
-function ShareSection({ tripId, destination }: { tripId: string; destination: string | null }) {
+function ShareSection({ tripId, name, kind }: { tripId: string; name: string | null; kind?: string | null }) {
   const [copied, setCopied] = useState(false);
   const url = `${window.location.origin}/plan/${tripId}`;
-  const waText = encodeURIComponent(shareText(destination, url));
+  const waText = encodeURIComponent(shareText(name, url, kind));
 
   return (
     <div className="grid grid-cols-2 gap-2 print:hidden">
@@ -1250,7 +1251,7 @@ export default function PlanView() {
     if (!tripId) return;
     const url = `${window.location.origin}/plan/${tripId}`;
     try {
-      if (navigator.share) { await navigator.share({ title: data ? tripTitle(data) : "Trip", text: shareText(data?.destination ?? null, url), url }); return; }
+      if (navigator.share) { await navigator.share({ title: data ? tripTitle(data) : "Trip", text: shareText(data ? tripTitle(data) : null, url, data?.curated?.kind) }); return; }
       await navigator.clipboard.writeText(url);
       setShared(true); setTimeout(() => setShared(false), 2000);
     } catch { /* closed the share sheet */ }
@@ -1510,7 +1511,7 @@ export default function PlanView() {
               {/* Share + print */}
               <div className="tv-panel p-5 space-y-3">
                 <h2 className="font-display text-lg">Share with the squad</h2>
-                <ShareSection tripId={tripId!} destination={data.destination} />
+                <ShareSection tripId={tripId!} name={tripTitle(data)} kind={data.curated?.kind} />
                 <button
                   onClick={() => window.print()}
                   className="w-full rounded-full py-3 text-sm font-bold bg-secondary hover:bg-secondary/70 active:scale-[0.98] transition inline-flex items-center justify-center gap-2"

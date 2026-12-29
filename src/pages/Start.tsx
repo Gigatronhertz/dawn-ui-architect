@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { KarijeLogo } from "@/components/Nav";
 import { GIGM_CITIES, FLIGHT_CITIES } from "@/lib/cities";
 import { Premium, PREMIUM_LOCKED } from "@/lib/premium";
+import { inviteMessage } from "@/lib/shareMessage";
 
 /* ─── constants ────────────────────────────────────────────────────────────── */
 const VIBES = ["Chill & scenic", "Nightlife", "Foodie tour", "Adventure", "Cultural"];
@@ -1445,7 +1446,7 @@ function ConfirmStep({ destination, tripId, squadSize, finalPlan, selectedDate, 
     ? new Date(selectedDate + "T12:00:00").toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })
     : null;
   const waShareText = encodeURIComponent(
-    `I've planned our squad trip to ${destination}! Check it out and say you're in:\n${planUrl}`
+    inviteMessage(destination ? `a trip to ${destination}` : null, planUrl)
   );
 
   const copyLink = () => {
