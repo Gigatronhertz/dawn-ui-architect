@@ -363,6 +363,11 @@ const MIGRATIONS = [
   // Admin switches on "Organiser view" for a user: a payments overview of the
   // trips they planned, in My Plans.
   `ALTER TABLE users ADD COLUMN organiser_tools INTEGER NOT NULL DEFAULT 0`,
+  // Where Karije pays someone who organises a trip from a Karije listing.
+  `ALTER TABLE users ADD COLUMN payout_bank_code    TEXT`,
+  `ALTER TABLE users ADD COLUMN payout_bank_name    TEXT`,
+  `ALTER TABLE users ADD COLUMN payout_account_no   TEXT`,
+  `ALTER TABLE users ADD COLUMN payout_account_name TEXT`,
   // A traveller's ticket, issued when their place is paid in full.
   `ALTER TABLE participants ADD COLUMN ticket_code    TEXT`,
   `ALTER TABLE participants ADD COLUMN ticket_sent_at INTEGER`,

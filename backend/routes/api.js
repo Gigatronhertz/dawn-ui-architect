@@ -1895,7 +1895,13 @@ router.get('/auth/plans', requireAuth, async (req, res) => {
     totalCollected:   Number(t.total_collected    ?? 0),
   }));
   const me = await db.users.get(uid);
-  return res.json({ plans, organiserTools: !!me?.organiser_tools });
+  return res.json({
+    plans,
+    // Planning a trip makes you its organiser: every planner gets the Payments page.
+    organiserTools: true,
+    // Organisers need to tell Karije where to pay them.
+    needsPayoutAccount: plans.length > 0 && !me?.payout_account_no,
+  });
 });
 
 // GET /api/auth/plans/:tripId/squad
@@ -1940,16 +1946,14 @@ router.get('/auth/plans/:tripId/squad', requireAuth, async (req, res) => {
 });
 
 // GET /api/auth/plans/:tripId/payments
-// The payments overview for someone running a trip they planned: switched on
-// per person by admin ("Organiser view"). Everyone who joined, what they chose,
-// what they've paid, and their ticket code.
+// The payments overview for someone running a trip they planned (planning a
+// trip makes you its organiser). Everyone who joined, what they chose, what
+// they've paid, and their ticket code.
 router.get('/auth/plans/:tripId/payments', requireAuth, async (req, res) => {
   try {
     const trip = await db.trips.get(req.params.tripId);
     if (!trip) return res.status(404).json({ error: 'Plan not found.' });
     if (trip.user_id !== req.user.uid) return res.status(403).json({ error: 'This is not your plan.' });
-    const me = await db.users.get(req.user.uid);
-    if (!me?.organiser_tools) return res.status(403).json({ error: 'The payments overview is not switched on for your account. Ask Karije to turn on Organiser view.', code: 'NOT_ORGANISER' });
     const plan = trip.plan ? JSON.parse(trip.plan) : null;
     const { people, totals } = await require('../services/tripPeople').forTrip(trip);
     res.json({
@@ -2033,6 +2037,47 @@ router.get('/tickets/:code', async (req, res) => {
     res.json({ ticket: t });
   } catch (err) {
     console.error('[api/tickets]', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/auth/payout — where Karije pays this person for trips they organise.
+router.get('/auth/payout', requireAuth, async (req, res) => {
+  const u = await db.users.get(req.user.uid);
+  res.json({ account: u?.payout_account_no ? {
+    bankCode: u.payout_bank_code || '', bankName: u.payout_bank_name || '', accountNumber: u.payout_account_no, accountName: u.payout_account_name || '',
+  } : null });
+});
+
+// PUT /api/auth/payout   Body: { bankCode, bankName, accountNumber }
+// The account is checked with the bank through Paystack, so the name saved is
+// the one on the account, never something typed.
+router.put('/auth/payout', requireAuth, async (req, res) => {
+  try {
+    const u = await db.users.get(req.user.uid);
+    if (!u) return res.status(404).json({ error: 'Account not found.' });
+    const code = String(req.body?.bankCode || '').trim();
+    const number = String(req.body?.accountNumber || '').replace(/\D/g, '');
+    const bankName = String(req.body?.bankName || '').trim() || null;
+    if (!code || number.length !== 10) return res.status(400).json({ error: 'Pick your bank and enter the 10-digit account number.' });
+    let accountName = null;
+    if (paystack.available()) {
+      try { accountName = (await paystack.resolveAccount({ bankCode: code, accountNumber: number })).accountName; }
+      catch (_) { return res.status(400).json({ error: 'We could not find that account. Check the bank and number.' }); }
+    } else {
+      accountName = String(req.body?.accountName || '').trim();
+      if (!accountName) return res.status(400).json({ error: 'Enter the name on the account.' });
+    }
+    await db.raw('UPDATE users SET payout_bank_code = ?, payout_bank_name = ?, payout_account_no = ?, payout_account_name = ? WHERE id = ?',
+      [code, bankName, number, accountName, u.id]);
+    await risk.logPayoutChange({
+      subject: 'user', subjectId: u.id,
+      before: { bankCode: u.payout_bank_code, accountNo: u.payout_account_no },
+      after: { bankCode: code, accountNo: number, accountName },
+    }).catch(() => {});
+    res.json({ ok: true, account: { bankCode: code, bankName: bankName || '', accountNumber: number, accountName } });
+  } catch (err) {
+    console.error('[api/auth/payout]', err.message);
     res.status(500).json({ error: err.message });
   }
 });

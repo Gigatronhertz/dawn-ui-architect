@@ -358,7 +358,7 @@ router.get('/planned-trips', requireAdmin, async (req, res) => {
   try {
     const rows = await db.rawAll(
       `SELECT t.id, t.title, t.destination, t.status, t.selected_date, t.plan, t.squad_size, t.created_at, t.monthly_off, t.user_id,
-              u.email AS owner_email, u.name AS owner_name, u.organiser_tools,
+              u.email AS owner_email, u.name AS owner_name, u.organiser_tools, u.payout_bank_name, u.payout_account_no, u.payout_account_name,
               (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.released_at IS NULL) AS joined,
               (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.paid = 1) AS paid_count,
               (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.trip_id = t.id) AS collected
@@ -373,7 +373,8 @@ router.get('/planned-trips', requireAdmin, async (req, res) => {
         date: r.selected_date || null, squadSize: Number(r.squad_size) || null, createdAt: Number(r.created_at),
         joined: Number(r.joined), paidCount: Number(r.paid_count), collected: Number(r.collected),
         monthlyOff: !!r.monthly_off,
-        owner: r.user_id ? { id: r.user_id, email: r.owner_email || null, name: r.owner_name || null, organiserTools: !!r.organiser_tools } : null,
+        owner: r.user_id ? { id: r.user_id, email: r.owner_email || null, name: r.owner_name || null, organiserTools: true,
+          payout: r.payout_account_no ? { bank: r.payout_bank_name || null, accountNumber: r.payout_account_no, accountName: r.payout_account_name || null } : null } : null,
       };
     }) });
   } catch (err) {
@@ -401,6 +402,7 @@ router.get('/users', requireAdmin, async (req, res) => {
   try {
     const rows = await db.rawAll(
       `SELECT u.id, u.email, u.name, u.phone, u.created_at, u.email_verified, u.organiser_tools, u.banned_at, u.last_seen_at,
+              u.payout_bank_name, u.payout_account_no, u.payout_account_name,
               a.id AS agent_id, a.agency_name, a.verification_status,
               (SELECT COUNT(*) FROM trips t WHERE t.user_id = u.id) AS trips_planned,
               (SELECT COUNT(*) FROM participants p WHERE p.user_id = u.id AND p.released_at IS NULL) AS places,
@@ -411,8 +413,10 @@ router.get('/users', requireAdmin, async (req, res) => {
       id: r.id, email: r.email, name: r.name || null, phone: r.phone || null,
       createdAt: Number(r.created_at), lastSeenAt: r.last_seen_at ? Number(r.last_seen_at) : null,
       verified: !!r.email_verified,
-      type: r.banned_at ? 'banned' : r.agent_id ? 'agency' : r.organiser_tools ? 'organiser' : 'traveller',
-      organiserTools: !!r.organiser_tools,
+      // Planning a trip makes someone an organiser.
+      type: r.banned_at ? 'banned' : r.agent_id ? 'agency' : (Number(r.trips_planned) > 0 || r.organiser_tools) ? 'organiser' : 'traveller',
+      organiserTools: Number(r.trips_planned) > 0 || !!r.organiser_tools,
+      payout: r.payout_account_no ? { bank: r.payout_bank_name || null, accountNumber: r.payout_account_no, accountName: r.payout_account_name || null } : null,
       agency: r.agent_id ? { id: r.agent_id, name: r.agency_name, status: r.verification_status || null } : null,
       tripsPlanned: Number(r.trips_planned), places: Number(r.places), paidTotal: Number(r.paid_total),
     })) });

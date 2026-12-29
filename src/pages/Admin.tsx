@@ -1307,6 +1307,7 @@ type AdminUser = {
   type: "traveller" | "organiser" | "agency" | "banned"; organiserTools: boolean;
   agency: { id: string; name: string; status: string | null } | null;
   tripsPlanned: number; places: number; paidTotal: number;
+  payout: { bank: string | null; accountNumber: string; accountName: string | null } | null;
 };
 const TYPE_LABEL: Record<AdminUser["type"], { label: string; cls: string }> = {
   traveller: { label: "Traveller", cls: "bg-gray-100 text-gray-700" },
@@ -1327,12 +1328,6 @@ function AccountsSection({ adminKey }: { adminKey: string }) {
     apiFetch<{ users: AdminUser[] }>("/admin/users", adminKey).then(d => setUsers(d.users)).catch(e => setErr(e.message));
   }, [adminKey]);
 
-  async function setOrganiser(u: AdminUser, on: boolean) {
-    try {
-      await apiFetch(`/admin/users/${u.id}/organiser`, adminKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
-      setUsers(prev => prev?.map(x => x.id === u.id ? { ...x, organiserTools: on, type: x.type === "banned" || x.type === "agency" ? x.type : on ? "organiser" : "traveller" } : x) ?? null);
-    } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
-  }
 
   if (!users) return <div className="mx-auto max-w-6xl px-6 py-8 text-sm text-gray-400">{err || "Loading…"}</div>;
   const needle = q.trim().toLowerCase();
@@ -1354,7 +1349,7 @@ function AccountsSection({ adminKey }: { adminKey: string }) {
           </button>
         ))}
       </div>
-      <p className="text-xs text-gray-500">Organiser: sees a Payments page (who's paid, tickets) for trips they planned, in My Plans. Agency accounts are managed in the Agencies tab.</p>
+      <p className="text-xs text-gray-500">Anyone who has planned a trip is an organiser: they see a Payments page for it in My Plans, and Karije settles them at their bank account. Agency accounts are managed in the Agencies tab.</p>
       <div className="space-y-2">
         {rows.map(u => (
           <div key={u.id} className="bg-white border border-gray-200 rounded-xl p-4">
@@ -1364,10 +1359,12 @@ function AccountsSection({ adminKey }: { adminKey: string }) {
                 <div className="text-xs text-gray-500 mt-0.5">{u.email}{u.phone ? ` · ${u.phone}` : ""}{u.agency ? ` · ${u.agency.name}` : ""}</div>
                 <div className="text-xs text-gray-500 mt-0.5">Joined {fmtJoined(u.createdAt)}{u.verified ? "" : " · email not verified"} · {u.tripsPlanned} planned · {u.places} joined · {naira(u.paidTotal)} paid</div>
               </button>
-              <label className={`flex items-center gap-2 text-sm ${u.type === "agency" || u.type === "banned" ? "opacity-40" : "cursor-pointer"}`}>
-                <input type="checkbox" disabled={u.type === "agency" || u.type === "banned"} checked={u.organiserTools} onChange={e => setOrganiser(u, e.target.checked)} className="h-4 w-4" />
-                Organiser
-              </label>
+              {u.type === "organiser" && (
+                <div className="text-xs text-gray-600 text-right">
+                  <div className="font-medium text-gray-800">Bank account</div>
+                  {u.payout ? <>{u.payout.accountName} · {u.payout.bank || "Bank"} · <span className="font-mono">{u.payout.accountNumber}</span></> : <span className="text-amber-700">Not added yet</span>}
+                </div>
+              )}
             </div>
             {openId === u.id && <AccountDetail adminKey={adminKey} userId={u.id} />}
           </div>
@@ -1416,7 +1413,8 @@ function AccountDetail({ adminKey, userId }: { adminKey: string; userId: string 
 type PlannedTrip = {
   tripId: string; name: string; kind: "trip" | "event"; date: string | null; squadSize: number | null; createdAt: number;
   joined: number; paidCount: number; collected: number; monthlyOff: boolean;
-  owner: { id: string; email: string | null; name: string | null; organiserTools: boolean } | null;
+  owner: { id: string; email: string | null; name: string | null; organiserTools: boolean;
+    payout: { bank: string | null; accountNumber: string; accountName: string | null } | null } | null;
 };
 
 /** Trips people planned from Karije listings, with the switches admin controls on each. */
@@ -1435,20 +1433,13 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
       setTrips(prev => prev?.map(x => x.tripId === t.tripId ? { ...x, monthlyOff: off } : x) ?? null);
     } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
   }
-  async function setOrganiser(t: PlannedTrip, on: boolean) {
-    if (!t.owner) return;
-    try {
-      await apiFetch(`/admin/users/${t.owner.id}/organiser`, adminKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
-      setTrips(prev => prev?.map(x => x.owner?.id === t.owner!.id ? { ...x, owner: { ...x.owner!, organiserTools: on } } : x) ?? null);
-    } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
-  }
 
   if (!trips) return <div className="mx-auto max-w-6xl px-6 py-8 text-sm text-gray-400">{err || "Loading…"}</div>;
   const needle = q.trim().toLowerCase();
   const rows = needle ? trips.filter(t => [t.name, t.owner?.email, t.owner?.name].some(v => (v || "").toLowerCase().includes(needle))) : trips;
   return (
     <div className="mx-auto max-w-6xl px-6 py-8 space-y-4">
-      <p className="text-sm text-gray-600">Every trip someone planned from one of your listings. Turn monthly payments off for a trip, or switch on Organiser view for the person who planned it: they then see a Payments page for their trips in My Plans.</p>
+      <p className="text-sm text-gray-600">Every trip someone planned from one of your listings. Whoever planned it is its organiser: they see a Payments page for it in My Plans, and Karije settles them at the bank account shown. You can turn monthly payments off for a trip here.</p>
       {err && <p className="text-sm text-red-600">{err}</p>}
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by trip or planner's email" className="w-full max-w-md rounded-lg border border-gray-300 px-3 py-2 text-sm" />
       {rows.length === 0 ? <p className="text-sm text-gray-500">No planned trips yet.</p> : (
@@ -1469,10 +1460,10 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
                   <input type="checkbox" checked={!t.monthlyOff} onChange={e => setMonthly(t, !e.target.checked)} className="h-4 w-4" />
                   Monthly payments
                 </label>
-                <label className={`flex items-center gap-2 ${t.owner ? "cursor-pointer" : "opacity-40"}`} title={t.owner ? "" : "The planner needs to sign in first"}>
-                  <input type="checkbox" disabled={!t.owner} checked={!!t.owner?.organiserTools} onChange={e => setOrganiser(t, e.target.checked)} className="h-4 w-4" />
-                  Organiser view for the planner
-                </label>
+                <div className="text-xs text-gray-600 max-w-[16rem]">
+                  <div className="font-medium text-gray-800">Pay the organiser to</div>
+                  {t.owner?.payout ? <>{t.owner.payout.accountName} · {t.owner.payout.bank || "Bank"} · <span className="font-mono">{t.owner.payout.accountNumber}</span></> : <span className="text-amber-700">No bank details yet</span>}
+                </div>
               </div>
             </div>
           ))}

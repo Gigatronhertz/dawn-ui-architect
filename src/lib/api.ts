@@ -703,7 +703,12 @@ export const api = {
 
   /** Fetch all plans saved by the authenticated user. */
   getMyPlans: (token: string) =>
-    get<{ plans: UserPlan[]; organiserTools?: boolean }>('/api/auth/plans', bearer(token)),
+    get<{ plans: UserPlan[]; organiserTools?: boolean; needsPayoutAccount?: boolean }>('/api/auth/plans', bearer(token)),
+  /** Where Karije pays me for trips I organise. */
+  getPayout: (token: string) =>
+    get<{ account: { bankCode: string; bankName: string; accountNumber: string; accountName: string } | null }>('/api/auth/payout', bearer(token)),
+  savePayout: (body: { bankCode: string; bankName: string; accountNumber: string }, token: string) =>
+    put<{ ok: true; account: { bankCode: string; bankName: string; accountNumber: string; accountName: string } }>('/api/auth/payout', body, bearer(token)),
   /** Organiser view (switched on by admin): everyone on a trip I planned and what they've paid. */
   getPlanPayments: (tripId: string, token: string) =>
     get<PlanPayments>(`/api/auth/plans/${encodeURIComponent(tripId)}/payments`, bearer(token)),

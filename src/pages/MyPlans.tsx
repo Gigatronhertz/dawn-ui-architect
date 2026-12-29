@@ -13,6 +13,7 @@ import { community, when, type Plan } from "@/lib/community";
 import { Nav } from "@/components/Nav";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { tripImageUrl } from "@/lib/tripImage";
+import { BankAccountForm } from "@/components/BankAccountForm";
 
 const fmtNGN = (n: number) =>
   new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(n);
@@ -34,6 +35,7 @@ export default function MyPlans() {
 
   const [plans, setPlans]     = useState<UserPlan[]>([]);
   const [organiserTools, setOrganiserTools] = useState(false);
+  const [needsPayout, setNeedsPayout] = useState(false);
   const [trips, setTrips]     = useState<MyTrip[]>([]);
   const [cityPlans, setCityPlans] = useState<Plan[]>([]);
   const [fetching, setFetching] = useState(false);
@@ -55,7 +57,7 @@ export default function MyPlans() {
     if (!token) { setError("Not signed in."); return; }
     setFetching(true);
     Promise.all([
-      api.getMyPlans(token).then(data => { setPlans(data.plans); setOrganiserTools(!!data.organiserTools); }),
+      api.getMyPlans(token).then(data => { setPlans(data.plans); setOrganiserTools(!!data.organiserTools); setNeedsPayout(!!data.needsPayoutAccount); }),
       api.getMyTrips(token).then(data => setTrips(data.trips)).catch(() => setTrips([])),
       community.myPlans().then(d => setCityPlans(d.plans)).catch(() => setCityPlans([])),
     ])
@@ -111,6 +113,15 @@ export default function MyPlans() {
         ))}
 
         {tab === "trips" && <>
+        {needsPayout && (
+          <div className="rounded-[18px] bg-signal/25 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-display text-lg">Add where we pay you</div>
+              <p className="text-sm">You're organising a trip. When people pay, Karije settles you: add your bank account so we know where to send it.</p>
+            </div>
+            <button type="button" onClick={() => setTab("details")} className="kj-btn rounded-full text-sm px-5 py-2">Add bank details</button>
+          </div>
+        )}
         <div className="flex items-end justify-between gap-4">
           <h2 className="kj-title-sm">Plans you've made</h2>
           {plans.length > 0 && <span className="text-sm text-muted-foreground">{plans.length} saved</span>}
@@ -248,6 +259,7 @@ export default function MyPlans() {
 
         {tab === "details" && <>
         <YourDetails />
+        <PayoutDetails onSaved={() => setNeedsPayout(false)} />
 
         <a href="mailto:hello@karije.com?subject=Help%20with%20my%20trip" className="group kj-card kj-card-hover flex items-center gap-4 p-5 mt-4">
           <span className="w-12 h-12 shrink-0 rounded-full bg-signal text-ink grid place-items-center"><MessageCircle className="w-5 h-5" /></span>
@@ -423,6 +435,39 @@ function ProfileHeader({ firstName, counts }: { firstName: string; counts: { com
 // ── Your details ─────────────────────────────────────────────────────────────
 
 /** Name and phone, saved once and filled in on every trip they join. */
+/** Where Karije pays you for trips you organise: checked with the bank through Paystack. */
+function PayoutDetails({ onSaved }: { onSaved: () => void }) {
+  const { getIdToken } = useAuth();
+  const [loaded, setLoaded] = useState(false);
+  const [account, setAccount] = useState<{ bankCode: string; bankName: string; accountNumber: string; accountName: string } | null>(null);
+  useEffect(() => {
+    const token = getIdToken();
+    if (!token) return;
+    api.getPayout(token).then(r => setAccount(r.account)).catch(() => {}).finally(() => setLoaded(true));
+  }, [getIdToken]);
+  if (!loaded) return null;
+  return (
+    <section id="payout" className="tv-panel p-5 lg:p-6 space-y-4 mt-4">
+      <div>
+        <h2 className="font-display text-xl">Where Karije pays you</h2>
+        <p className="text-sm text-muted-foreground">When you organise a trip, people pay Karije and Karije settles you here.</p>
+      </div>
+      {account && <p className="text-sm">Saved: <b>{account.accountName}</b> · {account.bankName || "Bank"} · {account.accountNumber}</p>}
+      <BankAccountForm
+        initial={account ? { bankCode: account.bankCode, accountNumber: account.accountNumber, accountName: account.accountName } : null}
+        saveLabel={account ? "Update bank account" : "Save bank account"}
+        onSave={async (payload) => {
+          const token = getIdToken();
+          if (!token) throw new Error("Please sign in again.");
+          const r = await api.savePayout(payload, token);
+          setAccount(r.account);
+          onSaved();
+        }}
+      />
+    </section>
+  );
+}
+
 function YourDetails() {
   const { getIdToken } = useAuth();
   const [p, setP] = useState<Profile | null>(null);

@@ -2,6 +2,7 @@
  * Tell the right people the moment a traveller's payment lands.
  *
  * - The agency running the trip, at its account email (agency trips).
+ * - The person who planned a trip from a Karije listing (its organiser).
  * - Karije, at ADMIN_NOTIFY_EMAIL, for every trip — Karije is the seller and
  *   the money is in Karije's account.
  *
@@ -45,6 +46,13 @@ async function paymentReceived({ participant, amount, paid, paidTotal }) {
     if (trip.agent_id) {
       const agent = await db.agents.getById(trip.agent_id);
       if (agent?.email) recipients.push({ to: agent.email, link: `${fe()}/pro/trips/${trip.id}` });
+    }
+    // Someone running a trip they planned from a Karije listing: they're its organiser.
+    if (!trip.agent_id && trip.user_id) {
+      const owner = await db.users.get(trip.user_id);
+      if (owner?.email && !recipients.some((r) => r.to.toLowerCase() === owner.email.toLowerCase())) {
+        recipients.push({ to: owner.email, link: `${fe()}/my-plans/${trip.id}/payments` });
+      }
     }
     const admin = (process.env.ADMIN_NOTIFY_EMAIL || '').trim();
     if (admin && !recipients.some((r) => r.to.toLowerCase() === admin.toLowerCase())) {
