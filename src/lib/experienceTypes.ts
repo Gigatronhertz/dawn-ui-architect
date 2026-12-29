@@ -14,6 +14,8 @@ export interface Experience {
   tagline: string;
   description: string;
   pricePerPersonPerDay: number;
+  /** Worded as a trip or an event on the site. */
+  kind?: 'trip' | 'event';
   /** "Different prices for men and women": when on, these replace the single price. */
   genderPricing?: boolean;
   priceMale?: number | null;
@@ -72,6 +74,7 @@ export const EMPTY_EXPERIENCE: Omit<Experience, 'id' | 'createdAt' | 'updatedAt'
   tagline:              '',
   description:          '',
   pricePerPersonPerDay: 0,
+  kind:                 'trip',
   genderPricing:        false,
   priceMale:            null,
   priceFemale:          null,

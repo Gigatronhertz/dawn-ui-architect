@@ -2023,7 +2023,7 @@ export default function Explore() {
               </div>
             </dl>
             <a href="#configure" className="kj-btn justify-between w-full sm:w-auto sm:self-start sm:min-w-[320px] text-base py-4">
-              Plan this trip <ArrowRight className="w-5 h-5" />
+              Plan this {selected.kind === "event" ? "event" : "trip"} <ArrowRight className="w-5 h-5" />
             </a>
           </div>
         </section>
@@ -2209,7 +2209,7 @@ export default function Explore() {
                     disabled={sharePrep}
                     className="w-full flex items-center justify-center rounded-[0.65rem] border border-line-strong text-foreground py-3.5 font-medium text-sm hover:border-signal transition-colors disabled:opacity-60"
                   >
-                    {sharePrep ? "Holding your trip…" : "Sign in to save this trip"}
+                    {sharePrep ? `Holding your ${selected.kind === "event" ? "event" : "trip"}…` : `Sign in to save this ${selected.kind === "event" ? "event" : "trip"}`}
                   </button>
                 )}
 
@@ -2371,7 +2371,7 @@ export default function Explore() {
                 disabled={sharePrep}
                 className="w-full flex items-center justify-center border border-border text-foreground py-3.5 font-jost font-light text-sm hover:border-signal hover:text-signal transition-colors disabled:opacity-60"
               >
-                {sharePrep ? "Holding your trip…" : "Sign in to save this trip"}
+                {sharePrep ? `Holding your ${selected.kind === "event" ? "event" : "trip"}…` : `Sign in to save this ${selected.kind === "event" ? "event" : "trip"}`}
               </button>
             )}
 

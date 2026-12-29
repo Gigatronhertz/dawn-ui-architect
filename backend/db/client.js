@@ -353,6 +353,9 @@ const MIGRATIONS = [
   `ALTER TABLE events ADD COLUMN gender_pricing INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE events ADD COLUMN price_male     INTEGER`,
   `ALTER TABLE events ADD COLUMN price_female   INTEGER`,
+  // Whether a Karije listing is worded as a trip or an event on the site
+  // ("Plan this event", "Join this event").
+  `ALTER TABLE experiences ADD COLUMN kind TEXT NOT NULL DEFAULT 'trip'`,
   // Phase 15 — the attractions table started as a bare name+fee price sheet
   // for the AI planner; a real Lagos places import (Sept 2026) needs it to
   // carry a photo and contact details too, same as any other venue.
@@ -1794,6 +1797,7 @@ function parseExpRow(row) {
     genderPricing:        Boolean(row.gender_pricing) && Number(row.price_male) > 0 && Number(row.price_female) > 0,
     priceMale:            row.price_male != null ? Number(row.price_male) : null,
     priceFemale:          row.price_female != null ? Number(row.price_female) : null,
+    kind:                 row.kind === 'event' ? 'event' : 'trip',
     maxDays:              Number(row.max_days),
     category:             row.category,
     location:             row.location,
@@ -2080,6 +2084,7 @@ async function upsertExperience(exp) {
       ],
     });
   }
+  await client.execute({ sql: 'UPDATE experiences SET kind = ? WHERE id = ?', args: [exp.kind === 'event' ? 'event' : 'trip', exp.id] });
   const gp = !!exp.genderPricing && Number(exp.priceMale) > 0 && Number(exp.priceFemale) > 0;
   await client.execute({
     sql: 'UPDATE experiences SET gender_pricing = ?, price_male = ?, price_female = ? WHERE id = ?',

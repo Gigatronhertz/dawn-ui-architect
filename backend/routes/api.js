@@ -2480,6 +2480,8 @@ async function createCuratedTrip({ experienceId, days, squadSize, userId }) {
           groupMin:     exp.groupMin,
           groupMax:     exp.groupMax,
           genderPrices,
+          // Worded as a trip or an event on the group's page.
+          kind:         exp.kind === 'event' ? 'event' : 'trip',
         },
       }),
       JSON.stringify({ curatedId: exp.id, days: cappedDays, squadSize }),

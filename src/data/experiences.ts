@@ -12,6 +12,8 @@ export interface Experience {
   tagline: string;
   description: string;
   pricePerPersonPerDay: number; // in NGN
+  /** Worded as a trip or an event on the site (set in admin). */
+  kind?: "trip" | "event";
   /** "Different prices for men and women" (set in admin); these replace the single price. */
   genderPricing?: boolean;
   priceMale?: number | null;

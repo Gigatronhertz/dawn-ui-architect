@@ -1256,6 +1256,8 @@ export default function PlanView() {
     } catch { /* closed the share sheet */ }
   }
 
+  // A Karije listing set up as an event says "event" instead of "trip".
+  const noun = data?.curated?.kind === "event" ? "event" : "trip";
   const cb = data?.cost_breakdown;
   const quote = data && cb ? installmentQuote({
     perPerson: cb.per_person, selectedDate: data.selectedDate, enabled: data.installmentsEnabled,
@@ -1367,11 +1369,11 @@ export default function PlanView() {
                 </h1>
                 {data.curated?.tagline && <p className="mt-4 text-lg lg:text-xl text-white/90 max-w-[34rem]">{data.curated.tagline}</p>}
                 <p className="mt-4 text-[15px] lg:text-base text-white/90 font-semibold">
-                  {[where, data.selectedDate ? fmtRange(data.selectedDate, data.days) : null, data.past ? "This trip has happened" : null].filter(Boolean).join(" · ")}
+                  {[where, data.selectedDate ? fmtRange(data.selectedDate, data.days) : null, data.past ? `This ${noun} has happened` : null].filter(Boolean).join(" · ")}
                 </p>
                 {cb && (joinStatus === "open" || joinStatus === "unpaid") && (
                   <button type="button" onClick={goJoin} className="kj-btn mt-7 hidden lg:inline-flex !px-7 !py-4 text-base">
-                    {joinStatus === "unpaid" ? "Pay to keep your place" : "Join this trip"} <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    {joinStatus === "unpaid" ? "Pay to keep your place" : `Join this ${noun}`} <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -1679,7 +1681,7 @@ export default function PlanView() {
               </div>
             </div>
             <button type="button" onClick={goJoin} tabIndex={showSticky ? 0 : -1} className="kj-btn !py-3.5 !px-5 text-[15px] shrink-0">
-              {joinStatus === "unpaid" ? "Pay now" : "Join this trip"}
+              {joinStatus === "unpaid" ? "Pay now" : `Join this ${noun}`}
             </button>
           </div>
         </div>

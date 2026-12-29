@@ -2815,6 +2815,20 @@ function ExperienceForm({
           </div>
         </div>
 
+        {/* ── Trip or event ── */}
+        <div className={section}>
+          <h2 className="font-semibold text-gray-900">Trip or event?</h2>
+          <div className="flex gap-2">
+            {(["trip", "event"] as const).map(k => (
+              <button key={k} type="button" onClick={() => set("kind", k)}
+                className={`rounded-lg border px-4 py-2 text-sm font-medium ${(form.kind ?? "trip") === k ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 text-gray-700"}`}>
+                {k === "trip" ? "Trip" : "Event"}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-gray-500">Changes the wording on the site: "Plan this {(form.kind ?? "trip")}" on Explore, and "Join this {(form.kind ?? "trip")}" on the page a group shares.</p>
+        </div>
+
         {/* ── Pricing & logistics ── */}
         <div className={section}>
           <h2 className="font-semibold text-gray-900">Pricing & group</h2>

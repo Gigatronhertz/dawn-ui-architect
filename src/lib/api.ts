@@ -55,6 +55,8 @@ export type TripPlan = {
     groupMax:     number;
     /** Men's and women's prices per person, when the trip has them. */
     genderPrices?: { male: number; female: number } | null;
+    /** Worded as a trip or an event. */
+    kind?: 'trip' | 'event';
   } | null;
 };
 
@@ -150,6 +152,8 @@ export type PublicPlanResponse = {
     groupMax:     number;
     /** Men's and women's prices per person, when the trip has them. */
     genderPrices?: { male: number; female: number } | null;
+    /** Worded as a trip or an event. */
+    kind?: 'trip' | 'event';
   } | null;
   /** Headcount the squad must reach for the trip to run. Null when not applicable. */
   groupMin: number | null;
