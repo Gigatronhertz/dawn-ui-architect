@@ -353,7 +353,7 @@ const SHAREABLE = ['awaiting_group', 'curated', 'custom'];
 
 router.get('/public/plan/:tripId', async (req, res) => {
   const trip = await db.trips.get(req.params.tripId);
-  if (!trip) return res.status(404).json({ error: 'Plan not found.' });
+  if (!trip || trip.deleted_at) return res.status(404).json({ error: 'Plan not found.' });
   // Every open of the share link counts as a view, whether or not the
   // visitor goes on to join — the organiser's dashboard turns this into
   // "how many people even looked at this". Fire-and-forget: a write failure
@@ -464,7 +464,7 @@ router.get('/public/plan/:tripId', async (req, res) => {
 // Squad member taps "I'm in!" — no auth required.
 router.post('/public/plan/:tripId/join', limit({ name: 'join', max: 30, windowMs: 15 * 60 * 1000 }), optionalAuth, async (req, res) => {
   const trip = await db.trips.get(req.params.tripId);
-  if (!trip) return res.status(404).json({ error: 'Plan not found.' });
+  if (!trip || trip.deleted_at) return res.status(404).json({ error: 'Plan not found.' });
   if (!SHAREABLE.includes(trip.status)) {
     return res.status(403).json({ error: 'This plan has not been confirmed yet.' });
   }
@@ -1994,7 +1994,7 @@ async function organiserMoney(trip) {
 
 async function ownPlan(req, res) {
   const trip = await db.trips.get(req.params.tripId);
-  if (!trip) { res.status(404).json({ error: 'Plan not found.' }); return null; }
+  if (!trip || trip.deleted_at) { res.status(404).json({ error: 'Plan not found.' }); return null; }
   if (trip.user_id !== req.user.uid) { res.status(403).json({ error: 'This is not your plan.' }); return null; }
   return trip;
 }

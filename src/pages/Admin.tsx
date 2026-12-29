@@ -1474,6 +1474,8 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [peopleKey, setPeopleKey] = useState(0);
+  const [editFor, setEditFor] = useState<string | null>(null);
+  const [form, setForm] = useState({ title: "", squadSize: "", date: "" });
   const load = useCallback(() => {
     apiFetch<{ trips: PlannedTrip[]; feePercent: number; feeCap: number }>("/admin/planned-trips", adminKey)
       .then(d => { setTrips(d.trips); setFee({ percent: d.feePercent, cap: d.feeCap }); }).catch(e => setErr(e.message));
@@ -1500,6 +1502,26 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
       if (r?.failed.length) setErr(`Refunded ${r.people}; ${r.failed.length} failed: ${r.failed[0].error}`);
       load(); setPeopleKey(k => k + 1);
     } catch (e) { setErr(e instanceof Error ? e.message : "Refunds failed."); }
+    finally { setBusy(null); }
+  }
+
+  async function saveEdit(t: PlannedTrip) {
+    setBusy(t.tripId); setErr("");
+    try {
+      await apiFetch(`/admin/planned-trips/${t.tripId}`, adminKey, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: form.title, squadSize: Number(form.squadSize), selectedDate: form.date || null }),
+      });
+      setEditFor(null); load();
+    } catch (e) { setErr(e instanceof Error ? e.message : "Could not save."); }
+    finally { setBusy(null); }
+  }
+
+  async function remove(t: PlannedTrip) {
+    if (!window.confirm(`Delete ${t.name}? ${t.owner?.name || t.owner?.email || "The organiser"} and their group won't see it any more.`)) return;
+    setBusy(t.tripId); setErr("");
+    try { await apiFetch(`/admin/planned-trips/${t.tripId}`, adminKey, { method: "DELETE" }); load(); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Could not delete."); }
     finally { setBusy(null); }
   }
 
@@ -1583,9 +1605,24 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
                     {t.cancelled ? "Refund everyone who paid" : "Refund all who asked"}
                   </button>
                 )}
+                {editFor === t.tripId ? (
+                  <div className="space-y-1.5 max-w-[16rem] text-xs">
+                    <label className="block">Name<input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="mt-0.5 w-full rounded border border-gray-300 px-2 py-1 text-sm" /></label>
+                    <label className="block">Group size<input value={form.squadSize} inputMode="numeric" onChange={e => setForm(f => ({ ...f, squadSize: e.target.value }))} className="mt-0.5 w-full rounded border border-gray-300 px-2 py-1 text-sm tabular-nums" /></label>
+                    <label className="block">Date<input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} className="mt-0.5 w-full rounded border border-gray-300 px-2 py-1 text-sm" /></label>
+                    <div className="flex gap-2">
+                      <button type="button" disabled={busy === t.tripId} onClick={() => saveEdit(t)} className="rounded bg-gray-900 text-white px-3 py-1 font-medium disabled:opacity-50">Save</button>
+                      <button type="button" onClick={() => setEditFor(null)} className="text-gray-600 underline">Cancel</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => { setEditFor(t.tripId); setForm({ title: t.name, squadSize: String(t.squadSize || ""), date: t.date || "" }); }}
+                    className="rounded border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-800 text-left">Edit trip</button>
+                )}
                 {!t.cancelled && (
                   <button type="button" disabled={busy === t.tripId} onClick={() => cancel(t)} className="text-xs text-red-700 underline text-left">Cancel this trip</button>
                 )}
+                <button type="button" disabled={busy === t.tripId} onClick={() => remove(t)} className="text-xs text-red-700 underline text-left">Delete trip</button>
               </div>
             </div>
           ))}

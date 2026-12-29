@@ -366,7 +366,7 @@ router.get('/planned-trips', requireAdmin, async (req, res) => {
               (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.paid = 1) AS paid_count,
               (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.trip_id = t.id) AS collected
          FROM trips t LEFT JOIN users u ON u.id = t.user_id
-        WHERE t.status = 'curated' AND t.agent_id IS NULL
+        WHERE t.status = 'curated' AND t.agent_id IS NULL AND t.deleted_at IS NULL
         ORDER BY t.created_at DESC LIMIT 300`);
     const fees = require('../services/fees');
     const feeMap = await fees.feesForOwners(rows.map((r) => fees.ownerKey(r)));
@@ -389,6 +389,69 @@ router.get('/planned-trips', requireAdmin, async (req, res) => {
     }) });
   } catch (err) {
     console.error('[admin] GET planned-trips failed:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── PATCH /admin/planned-trips/:id   Body: { title?, squadSize?, selectedDate? }
+// Admin can change any trip a user planned.
+router.patch('/planned-trips/:id', requireAdmin, async (req, res) => {
+  try {
+    const trip = await db.trips.get(req.params.id);
+    if (!trip || trip.deleted_at) return res.status(404).json({ error: 'Trip not found.' });
+    const b = req.body || {}; const sets = []; const args = [];
+    if (b.title !== undefined) {
+      const t = String(b.title || '').trim().slice(0, 120);
+      sets.push('title = ?'); args.push(t || null);
+    }
+    if (b.squadSize !== undefined) {
+      const n = Math.round(Number(b.squadSize));
+      if (!(n >= 1 && n <= 5000)) return res.status(400).json({ error: 'Group size must be between 1 and 5000.' });
+      sets.push('squad_size = ?'); args.push(n);
+      const plan = trip.plan ? JSON.parse(trip.plan) : null;
+      if (plan?.cost_breakdown) {
+        const pp = Number(plan.cost_breakdown.per_person) || 0;
+        plan.cost_breakdown = { ...plan.cost_breakdown, total: pp * n, activities_total: pp * n };
+        sets.push('plan = ?'); args.push(JSON.stringify(plan));
+      }
+    }
+    if (b.selectedDate !== undefined) {
+      const d = b.selectedDate ? String(b.selectedDate) : null;
+      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return res.status(400).json({ error: 'That date does not look right.' });
+      sets.push('selected_date = ?'); args.push(d);
+    }
+    if (!sets.length) return res.status(400).json({ error: 'Nothing to change.' });
+    await db.raw(`UPDATE trips SET ${sets.join(', ')} WHERE id = ?`, [...args, trip.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[admin] PATCH planned trip failed:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── DELETE /admin/planned-trips/:id ─────────────────────────────────────────────
+// Nobody ever paid: gone for good. Everyone paid was refunded: hidden, with
+// the payment history kept. Money still held: refund first.
+router.delete('/planned-trips/:id', requireAdmin, async (req, res) => {
+  try {
+    const trip = await db.trips.get(req.params.id);
+    if (!trip || trip.deleted_at) return res.status(404).json({ error: 'Trip not found.' });
+    const m = await db.raw(
+      `SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS held FROM participant_payments WHERE trip_id = ?`, [trip.id]);
+    const held = Number(m?.held || 0);
+    if (held > 0) {
+      return res.status(409).json({ code: 'MONEY_HELD',
+        error: `Karije still holds ₦${held.toLocaleString('en-NG')} for this trip. Refund everyone first (Cancel this trip, then Refund everyone who paid), then delete it.` });
+    }
+    if (Number(m?.n || 0) === 0) {
+      await db.raw('DELETE FROM participants WHERE trip_id = ?', [trip.id]);
+      await db.raw('DELETE FROM trips WHERE id = ?', [trip.id]);
+      return res.json({ ok: true, removed: 'deleted' });
+    }
+    await db.raw('UPDATE trips SET deleted_at = unixepoch(), cancelled_at = COALESCE(cancelled_at, unixepoch()) WHERE id = ?', [trip.id]);
+    res.json({ ok: true, removed: 'hidden' });
+  } catch (err) {
+    console.error('[admin] DELETE planned trip failed:', err.message);
     res.status(500).json({ error: err.message });
   }
 });

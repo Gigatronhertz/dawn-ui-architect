@@ -380,6 +380,9 @@ const MIGRATIONS = [
   `ALTER TABLE participants ADD COLUMN refunded_at         INTEGER`,
   `ALTER TABLE trips ADD COLUMN cancelled_at  INTEGER`,
   `ALTER TABLE trips ADD COLUMN cancel_reason TEXT`,
+  // Deleted by admin after everyone was refunded: hidden everywhere, rows
+  // kept so the payment and refund history still adds up.
+  `ALTER TABLE trips ADD COLUMN deleted_at INTEGER`,
   // Phase 15 — the attractions table started as a bare name+fee price sheet
   // for the AI planner; a real Lagos places import (Sept 2026) needs it to
   // carry a photo and contact details too, same as any other venue.
@@ -1518,7 +1521,7 @@ async function getUserPlans(userId) {
           (SELECT COUNT(*)                FROM participants p WHERE p.trip_id = t.id AND p.released_at IS NULL) AS participant_count,
           (SELECT COUNT(*)                FROM participants p WHERE p.trip_id = t.id AND p.paid=1)              AS paid_count,
           (SELECT COALESCE(SUM(pp.amount),0) FROM participant_payments pp WHERE pp.trip_id = t.id)              AS total_collected
-          FROM trips t WHERE t.user_id = ? ORDER BY t.created_at DESC`,
+          FROM trips t WHERE t.user_id = ? AND t.deleted_at IS NULL ORDER BY t.created_at DESC`,
     args: [userId],
   });
   return res.rows;
