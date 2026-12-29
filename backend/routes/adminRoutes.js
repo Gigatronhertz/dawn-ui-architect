@@ -499,6 +499,16 @@ router.get('/users', requireAdmin, async (req, res) => {
   }
 });
 
+// ── DELETE /admin/users/:id ────────────────────────────────────────────────────
+router.delete('/users/:id', requireAdmin, async (req, res) => {
+  try { res.json(await require('../services/accountDelete').deleteAccount(req.params.id)); }
+  catch (err) {
+    if (err.code && err.status) return res.status(err.status).json({ error: err.message, code: err.code });
+    console.error('[admin] DELETE user failed:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── GET /admin/users/:id ───────────────────────────────────────────────────────
 // One account's trips: the ones they planned, and the ones they joined.
 router.get('/users/:id', requireAdmin, async (req, res) => {

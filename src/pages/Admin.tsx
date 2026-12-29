@@ -1370,7 +1370,18 @@ function AccountsSection({ adminKey }: { adminKey: string }) {
   useEffect(() => {
     apiFetch<{ users: AdminUser[] }>("/admin/users", adminKey).then(d => setUsers(d.users)).catch(e => setErr(e.message));
   }, [adminKey]);
-
+  const [deleting, setDeleting] = useState<string | null>(null);
+  async function deleteAccount(u: AdminUser) {
+    const typed = window.prompt(`Delete ${u.email}'s account for good?\n\nThey're signed out everywhere, and their profile, posts and trips are removed. Payments stay on record. They can sign up again later as a new, empty account.\n\nType DELETE to confirm.`);
+    if (typed?.trim().toUpperCase() !== "DELETE") return;
+    setDeleting(u.id); setErr("");
+    try {
+      await apiFetch(`/admin/users/${u.id}`, adminKey, { method: "DELETE" });
+      setUsers(prev => prev?.filter(x => x.id !== u.id) ?? null);
+      if (openId === u.id) setOpenId(null);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Could not delete the account."); }
+    finally { setDeleting(null); }
+  }
 
   if (!users) return <div className="mx-auto max-w-6xl px-6 py-8 text-sm text-gray-400">{err || "Loading…"}</div>;
   const needle = q.trim().toLowerCase();
@@ -1409,7 +1420,15 @@ function AccountsSection({ adminKey }: { adminKey: string }) {
                 </div>
               )}
             </div>
-            {openId === u.id && <AccountDetail adminKey={adminKey} userId={u.id} />}
+            {openId === u.id && <>
+              <AccountDetail adminKey={adminKey} userId={u.id} />
+              <div className="mt-3 border-t border-gray-100 pt-3">
+                <button type="button" disabled={deleting === u.id} onClick={() => deleteAccount(u)}
+                  className="rounded border border-red-300 text-red-700 px-3 py-1.5 text-xs font-medium hover:bg-red-50 disabled:opacity-50">
+                  {deleting === u.id ? "Deleting…" : "Delete account"}
+                </button>
+              </div>
+            </>}
           </div>
         ))}
         {rows.length === 0 && <p className="text-sm text-gray-500">No accounts match.</p>}

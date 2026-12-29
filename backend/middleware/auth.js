@@ -1,4 +1,14 @@
 const jwt = require('../services/jwt');
+const db = require('../db/client');
+
+/** True when admin deleted this account after the token was issued. */
+async function deletedSince(uid, iat) {
+  if (!uid) return false;
+  try {
+    const row = await db.raw('SELECT deleted_at FROM deleted_accounts WHERE user_id = ?', [uid]);
+    return !!row && Number(iat || 0) <= Number(row.deleted_at);
+  } catch (_) { return false; }
+}
 
 /**
  * Resolve a Bearer token to a normalized user object { uid, email, name, picture }.
@@ -10,6 +20,7 @@ async function resolveUser(authHeader) {
   const raw = authHeader.slice(7);
 
   const own = jwt.verify(raw);
+  if (own && await deletedSince(own.uid, own.iat)) return null;
   if (own) {
     return { uid: own.uid, email: own.email, name: own.name || null, picture: own.picture || null };
   }

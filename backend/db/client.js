@@ -383,6 +383,13 @@ const MIGRATIONS = [
   // Deleted by admin after everyone was refunded: hidden everywhere, rows
   // kept so the payment and refund history still adds up.
   `ALTER TABLE trips ADD COLUMN deleted_at INTEGER`,
+  // Accounts admin deleted: any sign-in token issued before deleted_at is
+  // refused, so an old session can't bring the account back.
+  `CREATE TABLE IF NOT EXISTS deleted_accounts (
+    user_id    TEXT PRIMARY KEY,
+    email      TEXT,
+    deleted_at INTEGER NOT NULL
+  )`,
   // Phase 15 — the attractions table started as a bare name+fee price sheet
   // for the AI planner; a real Lagos places import (Sept 2026) needs it to
   // carry a photo and contact details too, same as any other venue.
