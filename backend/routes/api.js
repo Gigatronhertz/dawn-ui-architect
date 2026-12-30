@@ -394,6 +394,9 @@ router.get('/public/plan/:tripId', async (req, res) => {
     agency,
     tripId:           trip.id,
     cancelled:        !!trip.cancelled_at,
+    // Who runs a trip someone planned from a Karije listing: their name only.
+    organiserName:    (!trip.agent_id && trip.user_id)
+      ? ((await db.users.get(trip.user_id).catch(() => null))?.name || null) : null,
     // An organiser's own name and cover photo for the trip, when they set them.
     title:            trip.title || null,
     coverUrl:         trip.cover_image_id ? `/api/trip-image/${trip.cover_image_id}` : null,
@@ -2772,16 +2775,19 @@ router.post('/plan/:tripId/claim', requireAuth, async (req, res) => {
 // point at, and requiring a sign-in first is what left the WhatsApp share
 // message with no link in it at all — a squad was invited to a plan that did
 // not exist yet, with nowhere to say yes or pay.
-router.post('/experiences/:id/share-trip', async (req, res) => {
+router.post('/experiences/:id/share-trip', optionalAuth, async (req, res) => {
   try {
+    // Signed in: the person sharing it owns it, which makes them its organiser.
+    const userId = req.user?.uid || null;
+    if (userId) await db.users.upsert({ id: userId, email: req.user.email, name: req.user.name || null, photo_url: null }).catch(() => {});
     const result = await createCuratedTrip({
       experienceId: req.params.id,
       days:         Math.max(1, Number(req.body?.days)      || 1),
       squadSize:    Math.max(1, Number(req.body?.squadSize) || 1),
-      userId:       null,
+      userId,
     });
     if (!result) return res.status(404).json({ error: 'Trip not found.' });
-    res.json({ ok: true, ...result });
+    res.json({ ok: true, ...result, owned: !!userId });
   } catch (err) {
     console.error('[api/share-trip]', err.message);
     res.status(500).json({ error: err.message });

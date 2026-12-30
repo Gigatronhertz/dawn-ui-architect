@@ -835,7 +835,7 @@ function JoinSection({
             <p className={`text-sm mt-2 ${headcount >= groupMin ? "text-google-green font-bold" : "text-muted-foreground"}`}>
               {headcount >= groupMin
                 ? <span className="inline-flex items-center gap-1.5"><Check className="w-4 h-4" aria-hidden="true" /> Minimum reached — this trip is running</span>
-                : `${groupMin - headcount} more ${groupMin - headcount === 1 ? "person" : "people"} needed for this trip to run`}
+                : `${groupMin - headcount} more ${groupMin - headcount === 1 ? "person" : "people"} needed for this to go ahead`}
             </p>
           </div>
         )}
@@ -1272,7 +1272,7 @@ export default function PlanView() {
     perPerson: cb.per_person, selectedDate: data.selectedDate, enabled: data.installmentsEnabled,
     minMonths: data.installmentMinMonths, maxMonths: data.installmentMaxMonths, minAmount: data.installmentMinAmount,
   }) : null;
-  const organiserName = data?.agency?.name || (data?.curated ? "Karije" : null);
+  const organiserName = data?.agency?.name || data?.organiserName || (data?.curated ? "Karije" : null);
   const where = data ? (data.curated
     ? data.curated.location
     : data.origin && data.destination && data.origin !== data.destination
@@ -1688,7 +1688,9 @@ export default function PlanView() {
         <div className="tv-sticky lg:hidden print:hidden" data-hidden={!showSticky} aria-hidden={!showSticky}>
           <div className="mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] rounded-[22px] bg-ink text-white pl-5 pr-2 py-2 flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <div className="font-display text-xl leading-tight tabular-nums">{fmtNGN(cb.per_person)}</div>
+              <div className={`font-display leading-tight tabular-nums ${data.curated?.genderPrices ? "text-base" : "text-xl"}`}>
+                {data.curated?.genderPrices ? `M ${fmtNGN(data.curated.genderPrices.male)} · W ${fmtNGN(data.curated.genderPrices.female)}` : fmtNGN(cb.per_person)}
+              </div>
               <div className="text-xs text-white/75 truncate">
                 {quote?.monthlyFrom && data.paymentsEnabled ? `per person · or ${fmtNGN(quote.monthlyFrom)}/month` : "per person"}
               </div>

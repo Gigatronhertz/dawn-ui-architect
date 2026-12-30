@@ -1601,8 +1601,12 @@ export default function Explore() {
     if (!selected || shareId) return;
     setSharePrep(true);
     try {
-      const res = await api.createShareTrip(selected.id, { days, squadSize });
+      // Signed in: the trip is theirs from the start, so they're its organiser
+      // without having to press "Save" as well.
+      const token = user ? await getIdToken() : null;
+      const res = await api.createShareTrip(selected.id, { days, squadSize }, token);
       setShareTripId(res.tripId);
+      if (res.owned) setSavedId(res.tripId);
     } catch {
       // Leave the link out rather than blocking the share — the summary is
       // still worth sending, and they can retry from the plan page.
@@ -2130,7 +2134,7 @@ export default function Explore() {
             {/* ── Right: sticky config panel ────── */}
             <div id="configure" className="lg:sticky lg:top-24 self-start scroll-mt-24">
               <div className="kj-card p-6 space-y-6 shadow-soft">
-                <h2 className="text-2xl">Plan your trip</h2>
+                <h2 className="text-2xl">Plan your {selected.kind === "event" ? "event" : "trip"}</h2>
 
                 {/* Days slider */}
                 <div>
@@ -2251,16 +2255,16 @@ export default function Explore() {
           <div className="flex items-center gap-4 mb-6">
             <span aria-hidden="true" className="kj-mark" />
             <span className="kj-eyebrow">
-              Trip ready
+              {selected.kind === "event" ? "Event ready" : "Trip ready"}
             </span>
           </div>
 
           <h1 className="font-marcellus text-3xl text-foreground mb-2 leading-snug">
-            Your {city} trip is set.
+            Your {city} {selected.kind === "event" ? "event" : "trip"} is set.
           </h1>
           <p className="font-jost font-light text-base text-muted-foreground mb-10 leading-relaxed">
-            Karije runs this one — we're the organisers. Share it to your squad, and pick how
-            you want to handle payment below.
+            You're the organiser. Share it with your group: everyone pays Karije, and we send
+            you the money, less our fee.
           </p>
 
           {/* Summary card */}
@@ -2289,8 +2293,10 @@ export default function Explore() {
                   {[
                     { label: "Days",       value: String(days) },
                     { label: "People",     value: String(squadSize) },
-                    { label: "Per person", value: formatNGN(perPersonTotal) },
-                    { label: "Total",      value: formatNGN(totalCost), accent: true },
+                    selGender
+                      ? { label: "Per person", value: `M ${formatNGN(selGender.male * days)} · W ${formatNGN(selGender.female * days)}` }
+                      : { label: "Per person", value: formatNGN(perPersonTotal) },
+                    { label: selGender ? "Total from" : "Total", value: formatNGN(totalCost), accent: true },
                   ].map(({ label, value, accent }) => (
                     <div key={label}>
                       <div className="text-xs font-jost font-light text-muted-foreground mb-0.5">

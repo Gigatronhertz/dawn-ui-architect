@@ -142,6 +142,8 @@ export type Profile = { email: string; name: string | null; phone: string | null
 /** Returned by GET /api/public/plan/:tripId — safe to show without auth */
 export type PublicPlanResponse = {
   cancelled?: boolean;
+  /** The person running a trip they planned from a Karije listing. */
+  organiserName?: string | null;
   /** Present only when an agency owns the trip — null for a squad's own plan. */
   agency:           PlanAgency | null;
   tripId:           string;
@@ -665,9 +667,9 @@ export const api = {
    * curated trip to a squad. Sharing needs something to link to, and requiring
    * a sign-in first is what left the share message with no link in it.
    */
-  createShareTrip: (id: string, opts: { days: number; squadSize: number }) =>
-    keepOwnerKey(post<{ ok: boolean; tripId: string; perPerson: number; total: number; days: number; ownerKey?: string | null }>(
-      `/api/experiences/${encodeURIComponent(id)}/share-trip`, opts
+  createShareTrip: (id: string, opts: { days: number; squadSize: number }, token?: string | null) =>
+    keepOwnerKey(post<{ ok: boolean; tripId: string; perPerson: number; total: number; days: number; ownerKey?: string | null; owned?: boolean }>(
+      `/api/experiences/${encodeURIComponent(id)}/share-trip`, opts, token ? bearer(token) : undefined
     )),
 
   /**
