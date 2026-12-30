@@ -93,7 +93,13 @@ export default function PlanPayments() {
               </div>
             )}
 
-            <section aria-labelledby="money-h" className="mt-6 rounded-[22px] bg-foreground text-background p-5">
+            {data.karijeRuns && (
+              <div className="mt-6 rounded-[18px] bg-secondary p-4">
+                <div className="font-bold">Karije runs this {data.kind}</div>
+                <p className="text-sm mt-1">Everyone pays Karije and Karije looks after it. You can see who has joined and paid here. Want to run your own trips and get paid? <Link to="/pro/login?mode=signup" className="font-bold underline underline-offset-4">Become an organiser</Link></p>
+              </div>
+            )}
+            {data.money && <section aria-labelledby="money-h" className="mt-6 rounded-[22px] bg-foreground text-background p-5">
               <h2 id="money-h" className="font-display text-xl">Your money</h2>
               <p className="text-sm opacity-80 mt-1">Everyone pays Karije. We keep a {data.money.feePercent}% fee and send you the rest.</p>
               <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -117,7 +123,7 @@ export default function PlanPayments() {
                 </ul>
               )}
               <p className="text-sm mt-4"><Link to="/my-plans?tab=details#payout" className="font-bold underline underline-offset-4">Where we send your money</Link></p>
-            </section>
+            </section>}
 
             <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
@@ -160,7 +166,7 @@ export default function PlanPayments() {
                     <div className="text-right">
                       <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${STATUS[p.status].cls}`}>{STATUS[p.status].label}</span>
                       <div className="text-sm tabular-nums mt-1">{p.status === "refunded" ? "Money sent back" : `${naira(p.paidAmount)} of ${naira(p.price)}`}</div>
-                      {p.paidAmount > 0 && !["refund_requested", "refunded"].includes(p.status) && !data.cancelled && (
+                      {p.paidAmount > 0 && !data.karijeRuns && !["refund_requested", "refunded"].includes(p.status) && !data.cancelled && (
                         <button type="button" onClick={() => askRefund(p)} disabled={busy === p.id}
                           className="mt-2 text-sm font-bold underline underline-offset-4 disabled:opacity-50">
                           {busy === p.id ? "Asking…" : "Dropped out? Ask for a refund"}
@@ -174,7 +180,7 @@ export default function PlanPayments() {
             {actionErr && <p className="mt-4 rounded-[18px] bg-secondary p-4 text-sm" role="alert">{actionErr}</p>}
             <p className="mt-6"><Link to={`/plan/${data.tripId}`} className="text-sm font-bold underline underline-offset-4">Open the page your group sees</Link></p>
 
-            {!data.cancelled && (
+            {!data.cancelled && !data.karijeRuns && (
               <section aria-labelledby="cancel-h" className="mt-10 rounded-[18px] border border-border p-5">
                 <h2 id="cancel-h" className="font-display text-xl">Can't go ahead?</h2>
                 <p className="text-sm text-muted-foreground mt-1">Cancel the {data.kind}: nobody else can join or pay, we email everyone, and Karije refunds whoever has paid.</p>

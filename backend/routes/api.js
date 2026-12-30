@@ -399,7 +399,7 @@ router.get('/public/plan/:tripId', async (req, res) => {
     genderPrices:     collection.genderPrices(trip),
     location:         ((trip.plan && JSON.parse(trip.plan)) || {})?.location || null,
     // Who runs a trip someone planned from a Karije listing: their name only.
-    organiserName:    (!trip.agent_id && trip.user_id)
+    organiserName:    (!trip.agent_id && trip.user_id && !trip.karije_runs)
       ? ((await db.users.get(trip.user_id).catch(() => null))?.name || null) : null,
     // An organiser's own name and cover photo for the trip, when they set them.
     title:            trip.title || null,
@@ -1926,12 +1926,17 @@ router.get('/auth/plans', requireAuth, async (req, res) => {
     totalCollected:   Number(t.total_collected    ?? 0),
   }));
   const me = await db.users.get(uid);
+  // Only trips planned before Karije started running its own listings pay
+  // the planner out; those still need a bank account until they finish.
+  const payoutTrips = Number((await db.raw(
+    `SELECT COUNT(*) AS n FROM trips WHERE user_id = ? AND status = 'curated' AND agent_id IS NULL
+        AND COALESCE(karije_runs, 0) = 0 AND deleted_at IS NULL`, [uid]))?.n || 0);
   return res.json({
     plans,
-    // Planning a trip makes you its organiser: every planner gets the Payments page.
+    // Everyone who shares a trip can see who's joined and paid.
     organiserTools: true,
-    // Organisers need to tell Karije where to pay them.
-    needsPayoutAccount: plans.length > 0 && !me?.payout_account_no,
+    payoutTrips,
+    needsPayoutAccount: payoutTrips > 0 && !me?.payout_account_no,
   });
 });
 
@@ -1998,6 +2003,7 @@ router.get('/auth/plans/:tripId/payments', requireAuth, async (req, res) => {
       cancelled: trip.cancelled_at ? { at: Number(trip.cancelled_at), reason: trip.cancel_reason || null } : null,
       totals,
       money: await organiserMoney(trip),
+      karijeRuns: !!trip.karije_runs,
       people,
     });
   } catch (err) {
@@ -2008,6 +2014,7 @@ router.get('/auth/plans/:tripId/payments', requireAuth, async (req, res) => {
 
 /** What Karije has collected for an organiser's trip, its fee, and what's been sent to them. */
 async function organiserMoney(trip) {
+  if (trip.karije_runs) return null;
   const ledger = require('../services/ledger');
   const pos = await ledger.forTrip(trip.id);
   const payouts = await db.rawAll(
@@ -2038,6 +2045,7 @@ function refundErr(res, err, where) {
 router.post('/auth/plans/:tripId/people/:participantId/refund', requireAuth, async (req, res) => {
   try {
     const trip = await ownPlan(req, res); if (!trip) return;
+    if (trip.karije_runs) return res.status(409).json({ error: 'Karije runs this trip. Ask Karije to refund them.', code: 'KARIJE_RUNS' });
     res.json(await require('../services/refunds').requestRefund(trip, req.params.participantId));
   } catch (err) { refundErr(res, err, '[api/auth/refund-request]'); }
 });
@@ -2047,6 +2055,7 @@ router.post('/auth/plans/:tripId/people/:participantId/refund', requireAuth, asy
 router.post('/auth/plans/:tripId/cancel', requireAuth, async (req, res) => {
   try {
     const trip = await ownPlan(req, res); if (!trip) return;
+    if (trip.karije_runs) return res.status(409).json({ error: 'Karije runs this trip. Ask Karije if it needs cancelling.', code: 'KARIJE_RUNS' });
     res.json(await require('../services/refunds').cancelTrip(trip, { reason: req.body?.reason, by: 'organiser' }));
   } catch (err) { refundErr(res, err, '[api/auth/cancel]'); }
 });
@@ -2696,7 +2705,7 @@ async function createCuratedTrip({ experienceId, days, squadSize, userId }) {
   await db.trips.insert({ id: tripId, organiser_phone: 'karije' });
   await db.raw(
     `UPDATE trips SET user_id=?, origin=?, destination=?, days=?, squad_size=?,
-       status=?, plan=?, intake_json=?, service_fee_per_person=? WHERE id=?`,
+       status=?, plan=?, intake_json=?, service_fee_per_person=?, karije_runs=1 WHERE id=?`,
     [
       userId, exp.state, exp.state, cappedDays, squadSize,
       'curated',

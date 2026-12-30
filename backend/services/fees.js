@@ -44,12 +44,12 @@ function monthFee(collected) {
  * them what's collected, less the fee). Other trips carry no fee.
  */
 const OWNER_SQL = `CASE WHEN t.agent_id IS NOT NULL THEN t.agent_id
-                        WHEN t.status = 'curated' AND t.user_id IS NOT NULL THEN 'u:' || t.user_id END`;
+                        WHEN t.status = 'curated' AND t.user_id IS NOT NULL AND COALESCE(t.karije_runs, 0) = 0 THEN 'u:' || t.user_id END`;
 
 function ownerKey(trip) {
   if (!trip) return null;
   if (trip.agent_id) return trip.agent_id;
-  if (trip.status === 'curated' && trip.user_id) return `u:${trip.user_id}`;
+  if (trip.status === 'curated' && trip.user_id && !trip.karije_runs) return `u:${trip.user_id}`;
   return null;
 }
 

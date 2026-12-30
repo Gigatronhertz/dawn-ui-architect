@@ -383,6 +383,10 @@ const MIGRATIONS = [
   // Deleted by admin after everyone was refunded: hidden everywhere, rows
   // kept so the payment and refund history still adds up.
   `ALTER TABLE trips ADD COLUMN deleted_at INTEGER`,
+  // A trip planned from a Karije listing after Dec 2026: Karije runs it and
+  // keeps the money; whoever shared it isn't paid out. Older planned trips
+  // (0) keep their organiser payout until they finish.
+  `ALTER TABLE trips ADD COLUMN karije_runs INTEGER NOT NULL DEFAULT 0`,
   // Accounts admin deleted: any sign-in token issued before deleted_at is
   // refused, so an old session can't bring the account back.
   `CREATE TABLE IF NOT EXISTS deleted_accounts (

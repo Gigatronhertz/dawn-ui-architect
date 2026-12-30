@@ -106,8 +106,10 @@ export type PlanPayments = {
   genderPrices: { male: number; female: number } | null; monthly: boolean;
   totals: { joined: number; paidInFull: number; collected: number; expected: number; men: number; women: number; refundRequests: number; refunded: number };
   cancelled: { at: number; reason: string | null } | null;
-  /** Karije's fee comes off what's collected; the rest is sent to the organiser. */
-  money: {
+  /** Karije runs this trip (planned from a Karije listing): nobody is paid out. */
+  karijeRuns?: boolean;
+  /** Karije's fee comes off what's collected; the rest is sent to the organiser. Null when Karije runs it. */
+  money: null | {
     collected: number; karijeFee: number; feePercent: number; due: number; paidOut: number; outstanding: number;
     payouts: { amount: number; reference: string | null; at: number | null }[];
   };
@@ -720,7 +722,7 @@ export const api = {
 
   /** Fetch all plans saved by the authenticated user. */
   getMyPlans: (token: string) =>
-    get<{ plans: UserPlan[]; organiserTools?: boolean; needsPayoutAccount?: boolean }>('/api/auth/plans', bearer(token)),
+    get<{ plans: UserPlan[]; organiserTools?: boolean; needsPayoutAccount?: boolean; payoutTrips?: number }>('/api/auth/plans', bearer(token)),
   /** Where Karije pays me for trips I organise. */
   getPayout: (token: string) =>
     get<{ account: { bankCode: string; bankName: string; accountNumber: string; accountName: string } | null }>('/api/auth/payout', bearer(token)),

@@ -2195,6 +2195,10 @@ export default function Explore() {
                 {/* No squad to wait on: book it now and get a confirmation code */}
                 {selected && <BookNow experienceId={selected.id} />}
 
+                <p className="text-sm text-muted-foreground text-center">
+                  Want to run your own trips and get paid? <Link to="/pro/login?mode=signup" className="font-bold text-foreground underline underline-offset-4">Become an organiser</Link>
+                </p>
+
                 {/* Save it for later — needs an account, since it persists */}
                 {savedId ? (
                   <Link
@@ -2263,8 +2267,8 @@ export default function Explore() {
             Your {city} {selected.kind === "event" ? "event" : "trip"} is set.
           </h1>
           <p className="font-jost font-light text-base text-muted-foreground mb-10 leading-relaxed">
-            You're the organiser. Share it with your group: everyone pays Karije, and we send
-            you the money, less our fee.
+            Share it with your group. Everyone pays Karije and Karije runs it, so you don't
+            have to collect anyone's money.
           </p>
 
           {/* Summary card */}

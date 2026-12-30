@@ -1476,6 +1476,8 @@ type PlannedTrip = {
   tripId: string; name: string; kind: "trip" | "event"; date: string | null; squadSize: number | null; createdAt: number;
   joined: number; paidCount: number; collected: number; monthlyOff: boolean;
   money: { collected: number; karijeFee: number; due: number; paidOut: number; outstanding: number; overpaid: number };
+  /** Planned from a Karije listing after Karije started running its own: nobody is paid out. */
+  karijeRuns?: boolean;
   cancelled: { at: number; reason: string | null } | null;
   refundRequests: number;
   owner: { id: string; email: string | null; name: string | null; organiserTools: boolean;
@@ -1565,7 +1567,7 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
   const rows = needle ? trips.filter(t => [t.name, t.owner?.email, t.owner?.name].some(v => (v || "").toLowerCase().includes(needle))) : trips;
   return (
     <div className="mx-auto max-w-6xl px-6 py-8 space-y-4">
-      <p className="text-sm text-gray-600">Every trip someone planned from one of your listings. Whoever planned it runs it: everyone pays Karije, Karije keeps its fee{fee ? ` (${fee.percent}%${fee.cap ? `, at most ${naira(fee.cap)} per organiser a month` : ""})` : ""}, and you send them the rest at the bank account shown, then mark it settled here. Refunds go back through Paystack.</p>
+      <p className="text-sm text-gray-600">Every trip someone planned from one of your listings. New ones are run by Karije: everyone pays Karije and nobody is paid out. Older ones (no "Karije runs it" tag) are run by whoever planned them: everyone pays Karije, Karije keeps its fee{fee ? ` (${fee.percent}%${fee.cap ? `, at most ${naira(fee.cap)} per organiser a month` : ""})` : ""}, and you send them the rest at the bank account shown, then mark it settled here. Refunds go back through Paystack.</p>
       {err && <p className="text-sm text-red-600">{err}</p>}
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by trip or planner's email" className="w-full max-w-md rounded-lg border border-gray-300 px-3 py-2 text-sm" />
       {rows.length === 0 ? <p className="text-sm text-gray-500">No planned trips yet.</p> : (
@@ -1574,6 +1576,7 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
             <div key={t.tripId} className="bg-white border border-gray-200 rounded-xl p-4 flex flex-wrap gap-4 items-start justify-between">
               <div className="min-w-0">
                 <div className="font-semibold text-gray-900">{t.name} <span className="text-[10px] uppercase text-gray-400 ml-1">{t.kind}</span>
+                  {t.karijeRuns && <span className="ml-2 rounded bg-yellow-100 text-yellow-900 text-[11px] px-1.5 py-0.5 font-medium">Karije runs it</span>}
                   {t.cancelled && <span className="ml-2 rounded bg-red-100 text-red-700 text-[11px] px-1.5 py-0.5 font-medium">Cancelled</span>}
                   {t.refundRequests > 0 && <span className="ml-2 rounded bg-amber-100 text-amber-800 text-[11px] px-1.5 py-0.5 font-medium">{t.refundRequests} refund{t.refundRequests > 1 ? "s" : ""} asked for</span>}
                 </div>
@@ -1582,12 +1585,14 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
                   {t.owner ? <>Planned by <b>{t.owner.name || t.owner.email}</b>{t.owner.name && t.owner.email ? ` (${t.owner.email})` : ""}</> : "Planner not signed in"}
                   {" · "}{t.date || "no date"} · {t.joined} joined{t.squadSize ? ` of ${t.squadSize}` : ""} · {t.paidCount} paid · {naira(t.collected)}
                 </div>
-                <div className="mt-2 text-xs text-gray-700 tabular-nums">
+                {t.karijeRuns ? (
+                  <div className="mt-2 text-xs text-gray-700 tabular-nums">Collected <b>{naira(t.money.collected)}</b> for Karije · shared by {t.owner?.name || t.owner?.email || "a user"}, who isn't paid out</div>
+                ) : <div className="mt-2 text-xs text-gray-700 tabular-nums">
                   Collected {naira(t.money.collected)} − Karije fee {naira(t.money.karijeFee)} = <b>{naira(t.money.due)}</b> for the organiser · sent {naira(t.money.paidOut)} ·{" "}
                   {t.money.overpaid > 0
                     ? <b className="text-red-700">Organiser was paid {naira(t.money.overpaid)} too much (people were refunded after)</b>
                     : <b className={t.money.outstanding > 0 ? "text-amber-700" : "text-green-700"}>{t.money.outstanding > 0 ? `Owed ${naira(t.money.outstanding)}` : "Settled"}</b>}
-                </div>
+                </div>}
                 <a href={`/plan/${t.tripId}`} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline">Open trip page</a>
                 <TripPeople key={peopleKey} adminKey={adminKey} tripId={t.tripId} onChanged={load} />
               </div>
@@ -1596,10 +1601,10 @@ function PlannedTripsSection({ adminKey }: { adminKey: string }) {
                   <input type="checkbox" checked={!t.monthlyOff} onChange={e => setMonthly(t, !e.target.checked)} className="h-4 w-4" />
                   Monthly payments
                 </label>
-                <div className="text-xs text-gray-600 max-w-[16rem]">
+                {!t.karijeRuns && <div className="text-xs text-gray-600 max-w-[16rem]">
                   <div className="font-medium text-gray-800">Pay the organiser to</div>
                   {t.owner?.payout ? <>{t.owner.payout.accountName} · {t.owner.payout.bank || "Bank"} · <span className="font-mono">{t.owner.payout.accountNumber}</span></> : <span className="text-amber-700">No bank details yet</span>}
-                </div>
+                </div>}
                 {t.money.outstanding > 0 && !t.cancelled && (settleFor === t.tripId ? (
                   <div className="space-y-1.5 max-w-[16rem]">
                     <input value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" aria-label="Amount sent" placeholder="Amount sent"

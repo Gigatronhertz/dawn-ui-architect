@@ -358,7 +358,7 @@ router.get('/planned-trips', requireAdmin, async (req, res) => {
   try {
     const rows = await db.rawAll(
       `SELECT t.id, t.title, t.destination, t.status, t.selected_date, t.plan, t.squad_size, t.created_at, t.monthly_off, t.user_id, t.agent_id,
-              t.cancelled_at, t.cancel_reason,
+              t.cancelled_at, t.cancel_reason, t.karije_runs,
               (SELECT COALESCE(SUM(o.amount),0) FROM payouts o WHERE o.trip_id = t.id AND o.status = 'paid') AS paid_out,
               (SELECT COUNT(*) FROM participants p WHERE p.trip_id = t.id AND p.refund_requested_at IS NOT NULL AND p.refunded_at IS NULL) AS refund_requests,
               u.email AS owner_email, u.name AS owner_name, u.organiser_tools, u.payout_bank_name, u.payout_account_no, u.payout_account_name,
@@ -373,9 +373,11 @@ router.get('/planned-trips', requireAdmin, async (req, res) => {
     res.json({ feePercent: fees.percent(), feeCap: fees.monthlyCap(), trips: rows.map((r) => {
       const plan = r.plan ? JSON.parse(r.plan) : null;
       const collected = Number(r.collected); const karijeFee = feeMap.get(r.id) || 0;
-      const due = collected - karijeFee; const paidOut = Number(r.paid_out);
+      const karijeRuns = !!r.karije_runs;
+      const due = karijeRuns ? 0 : collected - karijeFee; const paidOut = Number(r.paid_out);
       return {
-        money: { collected, karijeFee, due, paidOut, outstanding: Math.max(0, due - paidOut), overpaid: Math.max(0, paidOut - due) },
+        karijeRuns,
+        money: { collected, karijeFee: karijeRuns ? 0 : karijeFee, due, paidOut, outstanding: Math.max(0, due - paidOut), overpaid: Math.max(0, paidOut - due) },
         cancelled: r.cancelled_at ? { at: Number(r.cancelled_at), reason: r.cancel_reason || null } : null,
         refundRequests: Number(r.refund_requests),
         tripId: r.id, name: r.title || plan?.curated?.name || r.destination || 'Trip',
@@ -590,6 +592,8 @@ router.post('/money/:tripId/payout', requireAdmin, async (req, res) => {
 
     const position = await ledger.forTrip(req.params.tripId);
     if (!position) return res.status(404).json({ error: 'Trip not found.' });
+    const tripRow = await db.trips.get(req.params.tripId);
+    if (tripRow?.karije_runs) return res.status(409).json({ error: 'Karije runs this trip, so nobody is paid out for it.' });
     // Guard against releasing more than the squad actually paid in.
     if (amount > position.outstanding) {
       return res.status(400).json({

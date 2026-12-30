@@ -36,6 +36,7 @@ export default function MyPlans() {
   const [plans, setPlans]     = useState<UserPlan[]>([]);
   const [organiserTools, setOrganiserTools] = useState(false);
   const [needsPayout, setNeedsPayout] = useState(false);
+  const [payoutTrips, setPayoutTrips] = useState(0);
   const [trips, setTrips]     = useState<MyTrip[]>([]);
   const [cityPlans, setCityPlans] = useState<Plan[]>([]);
   const [fetching, setFetching] = useState(false);
@@ -57,7 +58,7 @@ export default function MyPlans() {
     if (!token) { setError("Not signed in."); return; }
     setFetching(true);
     Promise.all([
-      api.getMyPlans(token).then(data => { setPlans(data.plans); setOrganiserTools(!!data.organiserTools); setNeedsPayout(!!data.needsPayoutAccount); }),
+      api.getMyPlans(token).then(data => { setPlans(data.plans); setOrganiserTools(!!data.organiserTools); setNeedsPayout(!!data.needsPayoutAccount); setPayoutTrips(Number(data.payoutTrips || 0)); }),
       api.getMyTrips(token).then(data => setTrips(data.trips)).catch(() => setTrips([])),
       community.myPlans().then(d => setCityPlans(d.plans)).catch(() => setCityPlans([])),
     ])
@@ -259,7 +260,7 @@ export default function MyPlans() {
 
         {tab === "details" && <>
         <YourDetails />
-        <PayoutDetails onSaved={() => setNeedsPayout(false)} />
+        {payoutTrips > 0 && <PayoutDetails onSaved={() => setNeedsPayout(false)} />}
 
         <a href="mailto:hello@karije.com?subject=Help%20with%20my%20trip" className="group kj-card kj-card-hover flex items-center gap-4 p-5 mt-4">
           <span className="w-12 h-12 shrink-0 rounded-full bg-signal text-ink grid place-items-center"><MessageCircle className="w-5 h-5" /></span>

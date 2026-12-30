@@ -32,7 +32,7 @@ async function payoutAccountFor(trip) {
     }
     return null;
   }
-  if (trip.user_id) {
+  if (trip.user_id && !trip.karije_runs) {
     const u = await db.users.get(trip.user_id);
     if (u?.payout_account_no) {
       return { bankCode: u.payout_bank_code, bankName: u.payout_bank_name || null, accountNo: u.payout_account_no, accountName: u.payout_account_name };
