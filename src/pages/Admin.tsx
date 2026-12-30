@@ -2621,6 +2621,16 @@ function AgentDetail({ agent, adminKey, onChange }: { agent: Agent; adminKey: st
       {note && <p className="text-xs text-green-700">{note}</p>}
       {err && <p className="text-xs text-red-600">{err}</p>}
 
+      {agent.verification_status !== "verified" && (
+        <div className="rounded-lg bg-green-50 border border-green-200 p-3 flex flex-wrap items-center gap-3">
+          <p className="text-xs text-green-900 flex-1 min-w-[200px]">
+            You can verify this organiser yourself, with or without their NIN, ID or CAC on file. Verified organisers' listed trips show in Explore.
+            {!agent.nin && !agent.id_document_image_id && !agent.business_doc_image_id ? " Nothing has been uploaded yet." : ""}
+          </p>
+          <button type="button" onClick={() => setStatus("verified")} disabled={busy}
+            className="rounded-lg bg-green-700 text-white text-xs font-medium px-4 py-2 disabled:opacity-50">Verify now</button>
+        </div>
+      )}
       <div className="flex items-center gap-2 pt-2 border-t border-gray-200">
         <span className="text-xs text-gray-500 mr-1">Verification:</span>
         {(["pending", "verified", "rejected"] as const).map(s => (

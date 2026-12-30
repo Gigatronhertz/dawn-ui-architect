@@ -15,6 +15,14 @@ import ProDemo from "./pages/ProDemo.tsx";
 import ProSetup from "./pages/ProSetup.tsx";
 import ProDashboard from "./pages/ProDashboard.tsx";
 import ProTripBuilder from "./pages/ProTripBuilder.tsx";
+import ProQuickTrip from "./pages/ProQuickTrip.tsx";
+import { useSearchParams } from "react-router-dom";
+
+/** New trip: the quick phone-first builder, or ?detailed for the day-by-day one. */
+function NewTripRoute() {
+  const [q] = useSearchParams();
+  return q.has("detailed") ? <ProTripBuilder /> : <ProQuickTrip />;
+}
 import ProTripDetail from "./pages/ProTripDetail.tsx";
 import MyPlans from "./pages/MyPlans.tsx";
 import PlanView from "./pages/PlanView.tsx";
@@ -78,7 +86,7 @@ const App = () => (
             <Route path="/pro/login" element={<ProLogin />} />
             <Route path="/pro/setup" element={<ProSetup />} />
             <Route path="/pro/dashboard" element={<ProDashboard />} />
-            <Route path="/pro/trips/new" element={<ProTripBuilder />} />
+            <Route path="/pro/trips/new" element={<NewTripRoute />} />
             <Route path="/pro/trips/:tripId" element={<ProTripDetail />} />
             <Route path="/pro/trips/:tripId/flyer" element={<ProFlyer />} />
             <Route path="/wallet" element={<Wallet />} />

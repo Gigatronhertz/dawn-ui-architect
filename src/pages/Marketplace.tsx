@@ -104,6 +104,9 @@ export default function Marketplace() {
               {orgs === null ? "\u00a0" : orgs.length === 0 ? "New organisers are being verified." : `${orgs.length} ${orgs.length === 1 ? "organiser" : "organisers"} · ${running} ${running === 1 ? "trip" : "trips"} on sale`}
               {" "}<a href="#trips" className="og-link">See every trip</a>
             </p>
+            <Link to="/pro/login?mode=signup" className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#0e0d0b] text-[#f6f3ee] px-5 py-3.5 font-bold text-[15px]">
+              Run trips or events? Sell them on Karije <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
           </div>
         </div>
 

@@ -1259,14 +1259,16 @@ export default function PlanView() {
     if (!tripId) return;
     const url = `${window.location.origin}/plan/${tripId}`;
     try {
-      if (navigator.share) { await navigator.share({ title: data ? tripTitle(data) : "Trip", text: shareText(data ? tripTitle(data) : null, url, data?.curated?.kind) }); return; }
+      if (navigator.share) { await navigator.share({ title: data ? tripTitle(data) : "Trip", text: shareText(data ? tripTitle(data) : null, url, noun) }); return; }
       await navigator.clipboard.writeText(url);
       setShared(true); setTimeout(() => setShared(false), 2000);
     } catch { /* closed the share sheet */ }
   }
 
   // A Karije listing set up as an event says "event" instead of "trip".
-  const noun = data?.curated?.kind === "event" ? "event" : "trip";
+  const noun = (data?.kind || data?.curated?.kind) === "event" ? "event" : "trip";
+  // Men's and women's prices: on a Karije listing or an organiser's own trip.
+  const gp = data?.genderPrices || data?.curated?.genderPrices || null;
   const cb = data?.cost_breakdown;
   const quote = data && cb ? installmentQuote({
     perPerson: cb.per_person, selectedDate: data.selectedDate, enabled: data.installmentsEnabled,
@@ -1275,6 +1277,8 @@ export default function PlanView() {
   const organiserName = data?.agency?.name || data?.organiserName || (data?.curated ? "Karije" : null);
   const where = data ? (data.curated
     ? data.curated.location
+    : data.location
+      ? (data.destination && !data.location.toLowerCase().includes(data.destination.toLowerCase()) ? `${data.location}, ${data.destination}` : data.location)
     : data.origin && data.destination && data.origin !== data.destination
       ? `${data.origin} to ${data.destination}`
       : data.destination) : null;
@@ -1283,8 +1287,8 @@ export default function PlanView() {
   const priceBlock = data && cb ? (
     <div>
       <div className="flex items-baseline gap-2 flex-wrap">
-        {data.curated?.genderPrices ? (
-          <span className="font-display text-[28px] leading-tight tabular-nums">Men {fmtNGN(data.curated.genderPrices.male)} · Women {fmtNGN(data.curated.genderPrices.female)}</span>
+        {gp ? (
+          <span className="font-display text-[28px] leading-tight tabular-nums">Men {fmtNGN(gp.male)} · Women {fmtNGN(gp.female)}</span>
         ) : (
           <>
             <span className="font-display text-[40px] leading-none tabular-nums">{fmtNGN(cb.per_person)}</span>
@@ -1504,7 +1508,7 @@ export default function PlanView() {
                   priceBlock={priceBlock}
                   openSignal={openSignal}
                   onStatus={setJoinStatus}
-                  genderPrices={data.curated?.genderPrices || null}
+                  genderPrices={gp || null}
                 />
               )}
 
@@ -1520,7 +1524,7 @@ export default function PlanView() {
               {/* Share + print */}
               <div className="tv-panel p-5 space-y-3">
                 <h2 className="font-display text-lg">Share with the squad</h2>
-                <ShareSection tripId={tripId!} name={tripTitle(data)} kind={data.curated?.kind} />
+                <ShareSection tripId={tripId!} name={tripTitle(data)} kind={noun} />
                 <button
                   onClick={() => window.print()}
                   className="w-full rounded-full py-3 text-sm font-bold bg-secondary hover:bg-secondary/70 active:scale-[0.98] transition inline-flex items-center justify-center gap-2"
@@ -1688,8 +1692,8 @@ export default function PlanView() {
         <div className="tv-sticky lg:hidden print:hidden" data-hidden={!showSticky} aria-hidden={!showSticky}>
           <div className="mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] rounded-[22px] bg-ink text-white pl-5 pr-2 py-2 flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <div className={`font-display leading-tight tabular-nums ${data.curated?.genderPrices ? "text-base" : "text-xl"}`}>
-                {data.curated?.genderPrices ? `M ${fmtNGN(data.curated.genderPrices.male)} · W ${fmtNGN(data.curated.genderPrices.female)}` : fmtNGN(cb.per_person)}
+              <div className={`font-display leading-tight tabular-nums ${gp ? "text-base" : "text-xl"}`}>
+                {gp ? `M ${fmtNGN(gp.male)} · W ${fmtNGN(gp.female)}` : fmtNGN(cb.per_person)}
               </div>
               <div className="text-xs text-white/75 truncate">
                 {quote?.monthlyFrom && data.paymentsEnabled ? `per person · or ${fmtNGN(quote.monthlyFrom)}/month` : "per person"}

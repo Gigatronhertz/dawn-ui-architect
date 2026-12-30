@@ -25,9 +25,9 @@ function tripFacts(trip) {
   const plan = parse(trip?.plan);
   return {
     itemName: trip?.title || plan?.curated?.name || trip?.destination || 'your trip',
-    kind:     plan?.curated?.kind === 'event' ? 'event' : 'trip',
+    kind:     (plan?.curated?.kind || plan?.kind) === 'event' ? 'event' : 'trip',
     date:     trip?.selected_date || null,
-    location: plan?.curated?.location || trip?.destination || null,
+    location: plan?.curated?.location || plan?.location || trip?.destination || null,
   };
 }
 

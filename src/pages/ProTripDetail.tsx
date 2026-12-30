@@ -434,7 +434,7 @@ export default function ProTripDetail() {
         <div className="min-w-0">
           <h1 className="kp-h1">{trip.title || trip.city}</h1>
           <p className="mt-1.5 text-[14px] sm:text-[15px] text-muted-foreground">
-            {[trip.city, `${trip.days} ${trip.days === 1 ? "day" : "days"}`, date, `${fmtNGN(trip.pricePerPerson || trip.perPerson)} a person`].filter(Boolean).join(" · ")}
+            {[trip.city, `${trip.days} ${trip.days === 1 ? "day" : "days"}`, date, trip.genderPrices ? `Men ${fmtNGN(trip.genderPrices.male)} · Women ${fmtNGN(trip.genderPrices.female)}` : `${fmtNGN(trip.pricePerPerson || trip.perPerson)} a person`].filter(Boolean).join(" · ")}
           </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             <Pill tone={trip.listed ? "good" : "neutral"}>{trip.listed ? "Listed on Karije" : "Link only"}</Pill>

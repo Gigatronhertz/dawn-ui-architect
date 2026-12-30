@@ -24,7 +24,15 @@ async function payoutAccountFor(trip) {
   if (trip.payout_account_no) {
     return { bankCode: trip.payout_bank_code, accountNo: trip.payout_account_no, accountName: trip.payout_account_name };
   }
-  if (!trip.agent_id && trip.user_id) {
+  // An organiser who added their bank account after creating the trip.
+  if (trip.agent_id) {
+    const a = await db.agents.getById(trip.agent_id).catch(() => null);
+    if (a?.payout_account_no) {
+      return { bankCode: a.payout_bank_code, bankName: a.payout_bank_name || null, accountNo: a.payout_account_no, accountName: a.payout_account_name };
+    }
+    return null;
+  }
+  if (trip.user_id) {
     const u = await db.users.get(trip.user_id);
     if (u?.payout_account_no) {
       return { bankCode: u.payout_bank_code, bankName: u.payout_bank_name || null, accountNo: u.payout_account_no, accountName: u.payout_account_name };

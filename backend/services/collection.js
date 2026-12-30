@@ -42,7 +42,8 @@ function collects(trip) {
  */
 function genderPrices(trip, plan) {
   const p = plan || parseJson(trip.plan);
-  const g = p?.curated?.genderPrices;
+  // A Karije listing keeps it under curated; an organiser's own trip at the top of the plan.
+  const g = p?.curated?.genderPrices || p?.genderPrices;
   return g && Number(g.male) > 0 && Number(g.female) > 0 ? { male: Number(g.male), female: Number(g.female) } : null;
 }
 const GENDERS = ['male', 'female'];

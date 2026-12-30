@@ -394,6 +394,10 @@ router.get('/public/plan/:tripId', async (req, res) => {
     agency,
     tripId:           trip.id,
     cancelled:        !!trip.cancelled_at,
+    // Trip or event, and men's/women's prices, whoever made it.
+    kind:             ((trip.plan && JSON.parse(trip.plan)) || {})?.curated?.kind === 'event' || ((trip.plan && JSON.parse(trip.plan)) || {})?.kind === 'event' ? 'event' : 'trip',
+    genderPrices:     collection.genderPrices(trip),
+    location:         ((trip.plan && JSON.parse(trip.plan)) || {})?.location || null,
     // Who runs a trip someone planned from a Karije listing: their name only.
     organiserName:    (!trip.agent_id && trip.user_id)
       ? ((await db.users.get(trip.user_id).catch(() => null))?.name || null) : null,
@@ -1378,22 +1382,40 @@ router.delete('/pro/templates/:templateId', requireAuth, requireAgent, async (re
 // Body: { title, summary?, city, squadSize, days[], listed?, selectedDate? }
 router.post('/pro/trips', requireAuth, requireAgent, async (req, res) => {
   try {
-    const { title, summary, city, squadSize, days, listed, selectedDate,
+    const { title, summary, city, squadSize, listed, selectedDate,
             pricePerPerson, included, payBy,
             saveAsTemplate, templateName,
-            installmentsEnabled, installmentMinMonths, installmentMaxMonths, installmentMinAmount } = req.body || {};
+            installmentsEnabled, installmentMinMonths, installmentMaxMonths, installmentMinAmount,
+            kind, genderPrices, location, schedule, dayCount } = req.body || {};
+    let { days } = req.body || {};
 
     if (!title || !String(title).trim()) return res.status(400).json({ error: 'Give the trip a name.' });
     if (!city  || !String(city).trim())  return res.status(400).json({ error: 'Pick a city first.' });
+    // The quick builder sends a plain schedule (time + what happens) instead
+    // of day-by-day stops; an event can have no schedule at all.
     if (!Array.isArray(days) || days.length === 0) {
-      return res.status(400).json({ error: 'Add at least one stop before saving.' });
+      const n = Math.min(30, Math.max(1, Math.round(Number(dayCount)) || 1));
+      const rows = (Array.isArray(schedule) ? schedule : [])
+        .map((r) => ({ time: String(r?.time || '').slice(0, 10), title: String(r?.title || '').trim().slice(0, 140), cost_per_person: 0 }))
+        .filter((r) => r.title).slice(0, 40);
+      days = Array.from({ length: n }, (_, i) => ({ activities: i === 0 ? rows : [] }));
     }
-    const price = cleanPrice(pricePerPerson);
+    // Men and women can be priced differently; each traveller picks when they join.
+    let gp = null;
+    if (genderPrices && typeof genderPrices === 'object') {
+      const m = cleanPrice(genderPrices.male), f = cleanPrice(genderPrices.female);
+      if (!m || !f) return res.status(400).json({ error: 'Set both the men\'s and the women\'s price.' });
+      gp = { male: m, female: f };
+    }
+    const price = gp ? Math.min(gp.male, gp.female) : cleanPrice(pricePerPerson);
     if (!price) return res.status(400).json({ error: 'Set a price per person.' });
     const includedList = cleanIncluded(included);
 
     const squad = Math.max(1, Number(squadSize) || 1);
     const built = buildAgencyPlan(days, squad, price);
+    built.plan.kind = kind === 'event' ? 'event' : 'trip';
+    if (gp) built.plan.genderPrices = gp;
+    if (typeof location === 'string' && location.trim()) built.plan.location = location.trim().slice(0, 140);
     const tripId = uuid();
 
     // One month can't be split into monthly payments, so the floor is 2
@@ -1541,6 +1563,8 @@ router.get('/pro/trips/:tripId', requireAuth, requireAgent, async (req, res) => 
         // in the plan. stopCosts is the agency's own running cost, never shown
         // to travellers.
         pricePerPerson: trip.price_per_person ? Number(trip.price_per_person) : perPerson,
+        genderPrices:   collection.genderPrices(trip),
+        kind:           (JSON.parse(trip.plan || '{}')?.kind === 'event') ? 'event' : 'trip',
         stopCosts:      (plan?.days || []).reduce((s, d) => s + (d.activities || []).reduce((t, a) => t + (Number(a.cost_per_person) || 0), 0), 0),
         priceLocked:    await priceLocked(trip.id),
         included:       (() => { try { return JSON.parse(trip.included_json || '[]'); } catch (_) { return []; } })(),

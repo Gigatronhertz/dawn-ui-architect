@@ -142,6 +142,10 @@ export type Profile = { email: string; name: string | null; phone: string | null
 /** Returned by GET /api/public/plan/:tripId — safe to show without auth */
 export type PublicPlanResponse = {
   cancelled?: boolean;
+  kind?: "trip" | "event";
+  genderPrices?: { male: number; female: number } | null;
+  /** Venue or meeting point an organiser set. */
+  location?: string | null;
   /** The person running a trip they planned from a Karije listing. */
   organiserName?: string | null;
   /** Present only when an agency owns the trip — null for a squad's own plan. */
@@ -544,6 +548,7 @@ export type AgencyTripDetail = {
   agency: { name: string; color: string | null; logoUrl: string | null };
   trip: {
     id: string; title: string | null; summary: string | null; city: string;
+    genderPrices?: { male: number; female: number } | null; kind?: "trip" | "event";
     days: number; squadSize: number; listed: boolean; status: string;
     selectedDate: string | null; createdAt: number; perPerson: number;
     completedAt: number | null; viewCount: number;
@@ -946,6 +951,12 @@ export const api = {
       listed?: boolean; selectedDate?: string | null;
       pricePerPerson: number; included?: string[]; payBy?: string | null;
       days: { activities: AgencyStop[] }[];
+      /** Quick builder: trip or event, men's/women's prices, venue, a plain schedule, and how many days. */
+      kind?: "trip" | "event";
+      genderPrices?: { male: number; female: number };
+      location?: string;
+      schedule?: { time: string; title: string }[];
+      dayCount?: number;
       /** Also keep this trip's shape as a reusable template. */
       saveAsTemplate?: boolean;
       templateName?: string;
